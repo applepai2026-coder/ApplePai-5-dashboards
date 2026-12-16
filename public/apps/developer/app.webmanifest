@@ -1,0 +1,30 @@
+{
+  "id": "/developer",
+  "name": "ApplePai Developer",
+  "short_name": "Developer",
+  "start_url": "/developer",
+  "scope": "/developer",
+  "display": "standalone",
+  "background_color": "#f7f7fb",
+  "theme_color": "#7047eb",
+  "icons": [
+    {
+      "src": "192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
