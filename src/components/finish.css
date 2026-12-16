@@ -1,0 +1,152 @@
+.adlLoading {
+  background: var(--adl-paper);
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  padding: 4vw;
+  align-content: start;
+}
+.adlLoading i {
+  border-radius: var(--adl-r);
+  height: 26vh;
+  background: var(--adl-muted);
+  border: 1px solid var(--adl-border);
+}
+.adlLoading i:first-child,
+.adlLoading i:last-child {
+  grid-column: 1/-1;
+  height: 12vh;
+}
+body:has(.adlChooser[open]) {
+  overflow: hidden;
+}
+.adlChooser {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 18px;
+  width: min(92vw, 410px);
+  max-height: 92dvh;
+  border-radius: var(--adl-r);
+  border: 1px solid var(--adl-border);
+  font: 550 14px/1.45 var(--adl-font);
+  color: var(--adl-ink);
+  background: var(--adl-surface);
+  box-shadow: var(--adl-high);
+}
+.adlChooser::backdrop {
+  background: #110b30a6;
+  backdrop-filter: blur(4px);
+}
+.adlChooser :is(a, div),
+body button.adlChoose {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border-radius: var(--adl-inner);
+  min-height: 46px;
+}
+.adlChooser div {
+  justify-content: space-between;
+  padding-block: 0 10px;
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.adlChooser div button {
+  width: 44px;
+  height: 44px;
+  background: var(--adl-muted);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.adlChooser svg,
+body button.adlChoose svg {
+  width: 19px;
+  height: 19px;
+  color: var(--adl-brand);
+}
+.adlChooser a svg:last-child {
+  margin-left: auto;
+}
+.adlChooser a:hover,
+.adlChooser a:focus-visible {
+  background: var(--adl-muted);
+  color: var(--adl-brand);
+}
+body button.adlChoose {
+  font: 570 13px var(--adl-font);
+  width: 100%;
+  background: var(--adl-tint);
+  color: var(--adl-brand);
+  justify-content: center;
+  margin: 10px 0;
+}
+body .dPop button.adlChoose {
+  margin: 0;
+  justify-content: flex-start;
+}
+body .adlOffline {
+  font: 560 13px var(--adl-font);
+  border-radius: 99px;
+  box-shadow: var(--adl-high);
+  padding: 10px 16px;
+  width: max-content;
+  max-width: 92vw;
+  background: var(--adl-ink);
+  color: var(--adl-surface);
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+:is(.desk, .partner, .devApp, .adminApp, .adl) :is(a, button, select, input, textarea, summary) {
+  scroll-margin-block: 92px;
+}
+:is(.desk, .partner, .devApp, .adminApp) :is(input, textarea)::placeholder {
+  color: var(--adl-sub);
+  opacity: 0.8;
+}
+:is(.desk, .partner, .devApp, .adminApp) .adlMenu button {
+  min-height: 44px;
+}
+@media (max-width: 700px) {
+  .adlChooser {
+    margin: auto auto 0;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 26px 26px 0 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  :is(.desk, .partner, .devApp, .adminApp) :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root {
+    scroll-behavior: auto;
+  }
+  body * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (prefers-contrast: more) {
+  :root[data-theme] {
+    --adl-sub: var(--adl-ink);
+    --adl-border: var(--adl-ink);
+    --adl-glass: var(--adl-surface);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .adlChooser::backdrop {
+    backdrop-filter: none;
+  }
+}
+@media print {
+  .adlChoose,
+  .adlOffline {
+    display: none !important;
+  }
+}

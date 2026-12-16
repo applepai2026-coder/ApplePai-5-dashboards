@@ -1,0 +1,928 @@
+.desk {
+  --ink: var(--adl-ink);
+  --accent: var(--adl-brand);
+  --purple: var(--accent);
+  --edge: var(--adl-border);
+  --dim: var(--adl-sub);
+  --line: var(--edge);
+  --surface: var(--adl-surface);
+  --warm: var(--adl-muted);
+  --tint: var(--adl-tint);
+  --muted: var(--dim);
+  --bg: var(--adl-paper);
+  color: var(--ink);
+  background: var(--bg);
+  font: 14px/1.5 var(--adl-font);
+  font-variant-numeric: tabular-nums;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+[data-theme='dark'] .desk {
+  color-scheme: dark;
+}
+.desk.shell {
+  background: radial-gradient(ellipse 90% 500px at 48% 0%, var(--tint), transparent), var(--bg);
+}
+.desk h1,
+.desk h2,
+.desk h3 {
+  font-family: var(--adl-font);
+  font-weight: 650;
+  letter-spacing: -0.032em;
+}
+.desk h1 {
+  font-size: clamp(26px, 2.5vw, 36px);
+  letter-spacing: -0.045em;
+}
+.desk .contextLine {
+  font-weight: 520;
+  margin-bottom: 2px;
+}
+.desk svg.lucide {
+  stroke-width: 1.8;
+  flex: none;
+}
+.desk :is(button, a, input, select, textarea) {
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.2s,
+    scale 0.25s var(--adl-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.desk :is(button, a):active {
+  scale: 0.974;
+  transition-duration: 60ms;
+}
+.desk :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.desk :disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.desk .dCard,
+.desk.dDialog,
+.desk .dPop,
+.desk aside,
+.desk .dBottom,
+.desk .taskTile {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--adl-r);
+  box-shadow: var(--adl-low);
+}
+.desk aside,
+.desk .dTop,
+.desk .dBottom,
+.desk .dPop {
+  background: var(--adl-glass);
+  backdrop-filter: blur(26px) saturate(150%);
+}
+.desk aside {
+  inset: 14px auto 14px 14px;
+  width: calc(var(--rail) - 14px);
+  padding: 22px 12px 14px;
+  color: inherit;
+  scrollbar-width: thin;
+  transition: width 0.32s var(--adl-spring);
+}
+.deskMain {
+  transition: margin-left 0.32s var(--adl-spring);
+}
+.desk .dBrand {
+  color: inherit;
+  padding: 0 9px 8px;
+  letter-spacing: -1.25px;
+  font-size: 23px;
+}
+.desk .dBrand img {
+  filter: none;
+}
+.desk .navGroup {
+  color: var(--dim);
+  font-size: 10px;
+  letter-spacing: 0.13em;
+}
+.desk aside button {
+  position: relative;
+  isolation: isolate;
+  min-height: 44px;
+  border-radius: 14px;
+  color: var(--dim);
+  letter-spacing: -0.02em;
+}
+.desk aside button:hover,
+.desk :is(.dIcon, .rank, .dRow, .dBtn):hover,
+.desk .dPop :is(button, a):hover {
+  background: var(--warm);
+  color: var(--ink);
+}
+.desk aside button.selected {
+  background: transparent;
+  color: white;
+  font-weight: 600;
+}
+.deskActive {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(120deg, #7750f2, #5a39cf);
+  box-shadow:
+    0 4px 12px #5524cf30,
+    inset 0 1px 1px #ffffff50;
+}
+.desk aside em {
+  color: inherit;
+  background: #9875ff36;
+  border-radius: 20px;
+  padding: 3px 7px;
+}
+.desk .dOrg {
+  background: var(--warm);
+  border: 0;
+  border-radius: 16px;
+  padding: 14px;
+  font-size: 13px;
+}
+.desk .dOrg small {
+  color: var(--dim);
+}
+.desk .dTop {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  gap: 16px;
+  border-color: var(--edge);
+}
+.desk .dIcon,
+.desk .appearance > .icon {
+  color: var(--dim);
+  height: 44px;
+  width: 44px;
+  border-radius: 50%;
+  flex: none;
+}
+.desk .appearance {
+  position: relative;
+}
+.desk .adlMenu button {
+  min-height: 44px;
+}
+.desk .profileBtn i,
+.dAvatar {
+  background: linear-gradient(135deg, #e5ddff, #ccbaff);
+  color: #462095;
+  font-weight: 650;
+}
+.desk :is(input, select, textarea, .dBtn) {
+  background: var(--surface);
+  border-color: var(--edge);
+  min-height: 44px;
+  border-radius: 14px;
+}
+.desk .dSearch {
+  max-width: 465px;
+  margin-right: auto;
+  background: var(--warm);
+  border-radius: 60px;
+  padding: 0 14px;
+  gap: 8px;
+}
+.desk .dSearch input {
+  background: none;
+  outline: 0;
+  max-width: none;
+}
+.desk .dSearch:focus-within {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.desk .dSearch kbd {
+  white-space: nowrap;
+  font: 500 11px var(--adl-font);
+  background: var(--surface);
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.desk .dPop {
+  max-height: 58dvh;
+  overflow: auto;
+  box-shadow: var(--adl-high);
+  border-radius: 20px;
+  padding: 8px;
+  background: var(--surface);
+}
+.desk .dPop :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  min-height: 44px;
+}
+.desk .dPop small {
+  margin-left: auto;
+}
+.desk .dPop p {
+  padding: 12px;
+}
+.desk .primaryD,
+.desk .primaryD:hover {
+  background: linear-gradient(120deg, #734bf0, #5633c7);
+  border-color: #5834ce;
+  color: white;
+  box-shadow:
+    0 4px 12px #532cd52b,
+    inset 0 1px #ffffff38;
+}
+.desk .primaryD:hover {
+  filter: brightness(1.05);
+}
+.desk .dContent {
+  padding-top: 24px;
+}
+.desk .titleBar {
+  overflow-wrap: anywhere;
+}
+.desk .titleBar .dActions {
+  max-width: 100%;
+}
+.desk .titleBar select {
+  max-width: min(230px, 100%);
+}
+.desk .metric {
+  --tone: var(--accent);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  transition:
+    transform 0.28s var(--adl-spring),
+    box-shadow 0.2s,
+    border-color 0.2s;
+  font-weight: 540;
+  letter-spacing: -0.018em;
+}
+.desk .metric:nth-child(2),
+.desk .metric:nth-child(7) {
+  --tone: var(--adl-positive);
+}
+.desk .metric:nth-child(3),
+.desk .metric:nth-child(6) {
+  --tone: #397ddd;
+}
+.desk .metric:nth-child(4) {
+  --tone: #d77712;
+}
+.desk .metric:nth-child(5) {
+  --tone: var(--adl-error);
+}
+.desk button.metric:hover {
+  box-shadow: var(--adl-high);
+}
+.desk .metric i {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tone) 11%, var(--surface));
+  color: var(--tone);
+}
+.desk .metric b {
+  grid-column: 1/-1;
+  color: var(--ink);
+  font-size: clamp(24px, 2.4vw, 34px);
+  font-weight: 640;
+  letter-spacing: -0.052em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.desk .metric span:only-child {
+  grid-column: 1/-1;
+}
+.desk .metric .spark {
+  position: absolute;
+  bottom: 18px;
+  right: 16px;
+  width: 36%;
+  color: var(--tone);
+  max-width: 122px;
+}
+.desk button.metric:last-child,
+.dWallet {
+  background:
+    radial-gradient(ellipse 60% 130% at 110% 120%, #ba8fff 0%, transparent 85%),
+    linear-gradient(130deg, #4831ab, #7140e3);
+  color: white;
+  border-color: #ffffff21;
+  box-shadow:
+    0 8px 22px #5827d820,
+    inset 0 1px #ffffff40;
+}
+.desk button.metric:last-child i {
+  background: #ffffff26;
+  color: white;
+}
+.desk button.metric:last-child b {
+  color: white;
+}
+.desk button.metric:last-child .spark {
+  color: #fff9;
+  width: 24%;
+}
+.desk .dWallet {
+  padding: clamp(20px, 3vw, 38px);
+  border-radius: 26px;
+  display: grid;
+  gap: 10px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.dWallet:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 25%;
+  background: repeating-radial-gradient(ellipse at 80% 145%, transparent 0px 11px, #fff2 12px 13px);
+  mask-image: linear-gradient(90deg, transparent, #000);
+}
+.dWallet div {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-weight: 520;
+}
+.dWallet strong {
+  font-size: clamp(32px, 4vw, 56px);
+  font-weight: 620;
+  letter-spacing: -0.05em;
+}
+.desk progress {
+  appearance: none;
+  border: 0;
+  height: 7px;
+  width: 100%;
+  border-radius: 20px;
+  overflow: hidden;
+  display: block;
+  margin-top: 6px;
+}
+.desk progress::-webkit-progress-bar {
+  background: var(--warm);
+}
+.desk progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 20px;
+}
+.dWallet progress {
+  max-width: 380px;
+}
+.dWallet progress::-webkit-progress-bar {
+  background: #ffffff45;
+}
+.dWallet progress::-webkit-progress-value {
+  background: white;
+}
+.desk .chart svg {
+  fill: var(--dim);
+  display: block;
+}
+.desk .chart rect[tabindex] {
+  cursor: crosshair;
+}
+.desk .funnel {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.desk .funnel section {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 78px 1fr 30px;
+  font-size: 13px;
+  gap: 10px;
+  flex: 1;
+}
+.funnel section strong {
+  text-align: right;
+}
+.funnel section i,
+.funnel section b {
+  display: block;
+  background: var(--warm);
+  height: 20px;
+  border-radius: 6px;
+}
+.funnel section b {
+  background: linear-gradient(90deg, #6840de, #906bff);
+  transform-origin: left;
+}
+.funnel section:nth-child(3) b {
+  opacity: 0.85;
+}
+.funnel section:nth-child(4) b {
+  opacity: 0.72;
+}
+.funnel section:nth-child(5) b {
+  opacity: 0.62;
+}
+.funnel section:last-of-type b {
+  background: #13a694;
+}
+.desk .funnel p {
+  margin: 4px 0 0;
+  text-align: left;
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+  font-size: 13px;
+}
+.desk .funnel p strong {
+  font-size: 18px;
+  color: var(--adl-positive);
+}
+.desk .dTag {
+  border-radius: 99px;
+}
+.desk .dTag:not(.green, .gold, .red) {
+  color: var(--accent);
+  background: var(--tint);
+}
+.desk .green {
+  color: var(--adl-positive);
+  background: color-mix(in srgb, #20c997 14%, var(--surface));
+}
+.desk .red {
+  color: var(--adl-error);
+  background: color-mix(in srgb, #ff5d73 12%, var(--surface));
+}
+.desk .dError {
+  color: var(--adl-error);
+}
+[data-theme='dark'] .desk .gold {
+  background: #493011;
+  color: #ffd19c;
+}
+.dAvatar {
+  float: left;
+  margin: 0 12px 0 0;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 13px;
+  font-style: normal;
+}
+.dRow:nth-child(3n + 2) .dAvatar {
+  background: #cdf4ea;
+  color: #116054;
+}
+.dRow:nth-child(3n) .dAvatar {
+  background: #ffe5d6;
+  color: #973f19;
+}
+.desk .recordGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+.desk .recordGrid .dRow {
+  border-radius: 18px;
+  border: 1px solid var(--edge);
+  padding: 18px;
+  grid-template-columns: 1fr auto;
+  box-shadow: var(--adl-low);
+  align-content: start;
+}
+.recordGrid .dRow > span:first-child {
+  grid-column: 1/-1;
+}
+.recordGrid .dRow > span:nth-child(2) {
+  grid-column: 1/-1;
+  color: var(--dim);
+}
+.recordGrid .dRow > span:nth-child(2):empty,
+.recordGrid .dRow svg {
+  display: none;
+}
+.desk .adlSegments {
+  margin-left: auto;
+}
+.desk .adlSegments button {
+  min-height: 38px;
+  font-size: 13px;
+}
+.desk .board {
+  padding: 4px 0 16px;
+  scroll-snap-type: x proximity;
+}
+.desk .lane {
+  scroll-snap-align: start;
+  background: var(--warm);
+  padding: 9px;
+  border-radius: 20px;
+  min-width: 182px;
+}
+.desk .lane > b {
+  display: block;
+  padding: 8px;
+}
+.desk .lane.dropTarget {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.desk .taskTile {
+  position: relative;
+  margin-top: 8px;
+  border-radius: 13px;
+}
+.desk .taskTile button {
+  border: 0;
+  background: none;
+  margin: 0;
+}
+.taskTile > i {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: grab;
+  color: var(--dim);
+  width: 44px;
+  height: 44px;
+}
+.desk .taskTile select {
+  font-size: 12px;
+  border-width: 1px 0 0;
+  border-radius: 0 0 13px 13px;
+  width: 100%;
+  color: var(--accent);
+}
+.desk .calendar button {
+  border-radius: 13px;
+  min-height: 52px;
+}
+.desk .calendar button:is(:hover, [aria-current]) {
+  color: var(--accent);
+  background: var(--tint);
+}
+.desk .calendar button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--surface);
+}
+.desk .calendar button[aria-pressed='true'] b {
+  color: inherit;
+}
+.dPipeline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 9px;
+  margin: 18px 0;
+}
+.dPipeline .dBtn {
+  flex-direction: column;
+  background: var(--warm);
+  color: var(--dim);
+}
+.dPipeline strong {
+  color: var(--accent);
+  font-size: 25px;
+}
+.desk.dDialog {
+  inset: 12px 12px 12px auto;
+  width: min(calc(100% - 24px), 560px);
+  box-shadow: var(--adl-high);
+  overscroll-behavior: contain;
+  animation: dReveal 0.3s var(--adl-spring);
+}
+@keyframes dReveal {
+  from {
+    opacity: 0;
+    translate: var(--entry, 24px 0);
+  }
+}
+.desk .dPop,
+.desk .dToast,
+.desk .dCard {
+  --entry: 0 6px;
+  animation: dReveal 0.24s ease-out;
+}
+.desk .dToast {
+  border-radius: 18px;
+  box-shadow: var(--adl-high);
+}
+.desk .dEvent {
+  border-left: 2px solid var(--accent);
+  padding-left: 12px;
+}
+.desk :is(form, .preferences) {
+  display: grid;
+  gap: 18px;
+}
+.desk label.inlineCheck {
+  text-transform: none;
+}
+.desk input[type='checkbox'] {
+  min-height: 0;
+}
+.desk .dClose {
+  background: var(--warm);
+  top: 15px;
+}
+.desk .dRow progress {
+  max-width: 126px;
+}
+.desk .dLink {
+  min-height: 36px;
+}
+.desk .rank {
+  padding-inline: 6px;
+}
+@media (min-width: 951px) {
+  .desk.shell:not(.collapsed) {
+    --rail: 242px;
+  }
+  .desk.collapsed aside {
+    padding-inline: 7px;
+  }
+  .desk.collapsed aside button {
+    justify-content: center;
+  }
+  .desk.collapsed .dBrand {
+    padding: 0 0 22px;
+    justify-content: center;
+  }
+}
+@media (max-width: 1180px) {
+  .desk .metric {
+    font-size: 12px;
+    gap: 7px;
+  }
+  .desk .metric .spark {
+    width: 30%;
+    bottom: 12px;
+    right: 10px;
+  }
+  .desk button.metric:last-child .spark {
+    display: none;
+  }
+  .desk .metric i {
+    width: 30px;
+    height: 30px;
+  }
+  .desk .metric i svg {
+    width: 17px;
+  }
+}
+@media (max-width: 950px) {
+  .desk aside {
+    width: 242px;
+    --entry: -20px 0;
+    animation: dReveal 0.26s var(--adl-spring);
+  }
+  .desk .drawer {
+    overflow: hidden;
+  }
+  .desk .lane {
+    min-width: 218px;
+  }
+}
+@media (max-width: 760px) {
+  .desk .dContent {
+    width: 93%;
+    padding-top: 16px;
+  }
+  .desk .dTop {
+    gap: 2px;
+    padding: 0 2%;
+  }
+  .desk .dSearch {
+    padding-inline: 10px;
+    gap: 3px;
+  }
+  .desk .dSearch input {
+    font-size: 16px;
+    padding: 4px 0;
+  }
+  .desk .dSearch input::placeholder {
+    font-size: 12px;
+  }
+  .dSearch kbd {
+    display: none;
+  }
+  .desk .dSearch .dPop {
+    width: min(75vw, 390px);
+    left: -32px;
+  }
+  .desk .dTop:has(.dSearch:focus-within) :is(.dRelative, .appearance) {
+    display: none;
+  }
+  .desk .dTop:has(.dSearch:focus-within) .dSearch .dPop {
+    width: 90vw;
+  }
+  .desk .dBottom {
+    inset: auto 2% calc(9px + env(safe-area-inset-bottom));
+    padding: 5px;
+    border-radius: 26px;
+    box-shadow: var(--adl-high);
+    color: var(--dim);
+  }
+  .desk .dBottom button {
+    position: relative;
+    isolation: isolate;
+    border-radius: 21px;
+    min-height: 52px;
+    align-items: center;
+    letter-spacing: -0.03em;
+    font-weight: 570;
+  }
+  .desk .dBottom [aria-current] {
+    background: transparent;
+    color: var(--accent);
+  }
+  .desk .dBottom .deskActive {
+    background: var(--tint);
+    box-shadow: none;
+  }
+  .desk .titleBar .dActions {
+    width: 100%;
+  }
+  .desk .titleBar .dActions > * {
+    flex: 1 1 auto;
+  }
+  .desk .titleBar .dBtn {
+    width: 100%;
+  }
+  .desk .titleBar .dRelative .dPop {
+    left: auto;
+    right: 0;
+  }
+  .desk .dCard {
+    border-radius: 20px;
+  }
+  .desk .metric {
+    padding: 13px;
+    grid-template-columns: auto 1fr;
+    line-height: 1.3;
+  }
+  .desk .metric i {
+    border-radius: 10px;
+  }
+  .desk .dActions input,
+  .desk label :is(select, textarea, input) {
+    font-size: 16px;
+  }
+  .desk .dCard .dActions input {
+    flex: 1 1 165px;
+    min-width: 0;
+    width: 100%;
+  }
+  .desk .dRow {
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+  }
+  .desk .dRow > span:nth-child(even) {
+    text-align: right;
+    max-width: 35vw;
+  }
+  .desk .dRow .dAvatar {
+    margin-right: 8px;
+    width: 32px;
+    height: 32px;
+    font-size: 11px;
+  }
+  .desk .chart svg {
+    min-height: 110px;
+    font-size: 15px;
+  }
+  .desk .chart select {
+    font-size: 12px;
+  }
+  .desk.dDialog {
+    inset: auto 0 0;
+    width: 100%;
+    max-height: 94dvh;
+    border-radius: 28px 28px 0 0;
+    --entry: 0 28px;
+    padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
+  }
+  .desk.dDialog:before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 4px;
+    background: var(--edge);
+    border-radius: 8px;
+    margin: -12px auto 16px;
+  }
+  .desk .dDialog h2 {
+    margin-right: 48px;
+  }
+  .desk .calendar {
+    gap: 2px;
+  }
+  .desk .calendar button {
+    font-size: 12px;
+  }
+  .desk .dActions .dBtn {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .desk .metric {
+    padding: 10px;
+    gap: 5px;
+    font-size: 11px;
+  }
+  .desk .metric b {
+    font-size: 21px;
+  }
+  .desk .dBottom button {
+    font-size: 9px;
+  }
+  .desk .dRow .dAvatar {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk,
+  .desk * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .desk :is(.dTop, .dBottom, aside) {
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .desk {
+    --dim: var(--ink);
+    --edge: var(--ink);
+  }
+}
+
+.desk .sheetGrip {
+  display: none;
+}
+.desk .taskTile:has(select) button {
+  cursor: grab;
+}
+@media (max-width: 760px) {
+  .desk .titleBar select {
+    max-width: 100%;
+  }
+  .desk .titleBar .dActions > .dBtn {
+    width: auto;
+  }
+  .desk.dDialog:before {
+    display: none;
+  }
+  .desk.dDialog .sheetGrip {
+    display: grid;
+    place-items: center;
+    margin: -20px 40px 3px;
+    touch-action: none;
+    height: 32px;
+  }
+  .sheetGrip:after {
+    content: '';
+    background: var(--edge);
+    height: 5px;
+    border-radius: 6px;
+    width: 44px;
+  }
+  .desk.dDialog h2 {
+    margin-right: 46px;
+  }
+}
+.shortHint {
+  display: none;
+}
+@media (max-width: 760px) {
+  .desk .dSearch input::placeholder {
+    color: transparent;
+  }
+  .desk .shortHint {
+    display: block;
+    position: absolute;
+    left: 34px;
+    font-size: 13px;
+    pointer-events: none;
+  }
+  .desk .dSearch:focus-within .shortHint {
+    display: none;
+  }
+}
+@media (max-width: 890px) {
+  .desk .dSearch:after {
+    display: none;
+  }
+}

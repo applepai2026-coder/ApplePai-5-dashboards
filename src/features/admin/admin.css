@@ -1,0 +1,1274 @@
+.adminApp,
+.acBanner {
+  --accent: var(--adl-brand);
+  --purple: var(--accent);
+  --ink: var(--adl-ink);
+  --muted: var(--adl-sub);
+  --edge: var(--adl-border);
+  --line: var(--edge);
+  --surface: var(--adl-surface);
+  --warm: var(--adl-muted);
+  --tint: var(--adl-tint);
+  --chartGreen: #0ca58e;
+  --gradient: linear-gradient(125deg, #724bf0, #5635c9);
+  --side: 260px;
+  color-scheme: light;
+  color: var(--ink);
+  background: radial-gradient(ellipse 98% 540px at 44% 0%, var(--tint), transparent), var(--adl-paper);
+  font: 14px/1.5 var(--adl-font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: anywhere;
+}
+.adminApp {
+  min-height: 100dvh;
+}
+[data-theme='dark'] :is(.adminApp, .acBanner) {
+  color-scheme: dark;
+  --chartGreen: #58d4bc;
+}
+.adminApp :is(h1, h2, h3) {
+  font: 650 20px/1.25 var(--adl-font);
+  letter-spacing: -0.035em;
+  color: inherit;
+  margin: 0;
+}
+.adminApp h1 {
+  font-size: clamp(26px, 2.6vw, 36px);
+  letter-spacing: -0.047em;
+  margin-bottom: 6px;
+}
+.adminApp h2 {
+  margin: 24px 0 12px;
+}
+.adminApp h3 {
+  font-size: 17px;
+  margin-bottom: 14px;
+}
+.adminApp b {
+  font-weight: 610;
+}
+.adminApp p,
+.adminApp small,
+.acCrumb {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 4px 0;
+  white-space: pre-line;
+}
+.adminApp small {
+  font-size: 12px;
+}
+.adminApp svg.lucide,
+.acBanner svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  stroke-width: 1.8;
+}
+.adminApp :is(a, button, select, input, summary, textarea) {
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.2s,
+    scale 0.24s var(--adl-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.adminApp :is(a, button):active {
+  scale: 0.976;
+  transition-duration: 65ms;
+}
+.adminApp :focus-visible,
+.acBanner :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.acBrand,
+.adminApp aside button,
+.acTop,
+.acSearch,
+.acLine,
+.acActions,
+.acStats span,
+.acBtn,
+.acPrimary,
+.acBanner,
+.acRow,
+.acHero,
+.acKeys,
+.acChartReadout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.adminApp aside,
+.acTop,
+.acBottom {
+  background: var(--adl-glass);
+  backdrop-filter: blur(24px) saturate(155%);
+}
+.adminApp aside {
+  position: fixed;
+  inset: 12px auto 12px 12px;
+  width: calc(var(--side) - 12px);
+  border-radius: var(--adl-r);
+  border: 1px solid var(--edge);
+  box-shadow: var(--adl-low);
+  padding: 0 12px 14px;
+  z-index: 12;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+  transition: width 0.32s var(--adl-spring);
+}
+.acBrand {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--adl-glass);
+  backdrop-filter: blur(22px);
+  padding: 17px 10px 12px;
+  font-size: 23px;
+  font-weight: 740;
+  letter-spacing: -1.2px;
+}
+.adminApp aside button {
+  position: relative;
+  isolation: isolate;
+  min-height: 43px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-weight: 540;
+  border-radius: 14px;
+  font-size: 13px;
+  margin: 2px 0;
+  gap: 11px;
+  white-space: nowrap;
+}
+.adminApp aside button:hover {
+  background: var(--warm);
+}
+.adminApp aside button.acGroup {
+  font-size: 10px;
+  font-weight: 675;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  margin-top: 7px;
+  min-height: 36px;
+}
+.adminApp .acGroup svg {
+  height: 14px;
+  width: 14px;
+  transition: rotate 0.2s;
+}
+.adminApp aside [data-folded='true'] svg {
+  rotate: -90deg;
+}
+.adminApp aside [data-folded='true'] > div {
+  display: none;
+}
+.adminApp aside [aria-current] {
+  color: white;
+}
+.acPill,
+.acTabs button i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--gradient);
+  box-shadow:
+    0 4px 12px #5c2ad328,
+    inset 0 1px #ffffff50;
+}
+.adminApp em,
+.acTag {
+  background: var(--tint);
+  color: var(--accent);
+  font: 610 12px/1.5 var(--adl-font);
+  padding: 4px 10px;
+  border-radius: 99px;
+}
+.adminApp aside em,
+.acRow .acTag {
+  margin-left: auto;
+}
+.acIdentity {
+  margin-top: 22px;
+  background: var(--warm);
+  padding: 15px;
+  border-radius: 16px;
+  font-size: 13px;
+}
+.acIdentity p {
+  font-size: 12px;
+}
+.acIdentity a {
+  display: block;
+  font-size: 12px;
+  text-align: center;
+}
+.acMain {
+  margin-left: var(--side);
+  transition: margin-left 0.32s var(--adl-spring);
+}
+.acTop {
+  position: sticky;
+  top: 0;
+  height: 72px;
+  z-index: 7;
+  border-bottom: 1px solid var(--edge);
+  padding: 0 3%;
+  gap: 14px;
+}
+.acTop > button,
+.acTop .icon,
+.adminApp dialog button[aria-label='Close'] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+  border-radius: 50%;
+}
+.acTop > button:hover,
+.acTop .icon:hover,
+.adminApp dialog button[aria-label='Close'] {
+  background: var(--warm);
+}
+.acTop .appearance {
+  position: relative;
+}
+.acTop .acAvatar {
+  background: linear-gradient(145deg, #e7dfff, #c6adff);
+  color: #442188;
+  font-weight: 680;
+  border: 2px solid var(--surface);
+}
+.acTop em {
+  position: absolute;
+  right: 1px;
+  top: 0;
+  background: #d13e64;
+  color: white;
+  font-size: 10px;
+  min-width: 17px;
+  padding: 1px 4px;
+}
+.acSearch {
+  margin-left: auto;
+  width: min(36vw, 440px);
+  padding: 0 14px;
+  min-width: 0;
+  background: var(--warm);
+  color: var(--muted);
+  border-radius: 50px;
+  position: relative;
+}
+.acSearch input {
+  height: 44px;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  outline: none !important;
+}
+.acSearch:focus-within {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.acSearch kbd {
+  font: 540 11px var(--adl-font);
+  white-space: nowrap;
+  padding: 4px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.acResults {
+  position: absolute;
+  inset: calc(100% + 8px) 0 auto auto;
+  width: min(80vw, 440px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 9px;
+  box-shadow: var(--adl-high);
+  max-height: 60dvh;
+  overflow: auto;
+}
+.acResults button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  min-height: 44px;
+  border-radius: 12px;
+  color: var(--ink);
+}
+.acResults button:hover {
+  background: var(--warm);
+}
+.acBody {
+  padding: 23px 3% 48px;
+  max-width: 1520px;
+  margin: auto;
+  animation: acIn 0.25s ease-out;
+}
+@keyframes acIn {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+.acCrumb {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 510;
+}
+.acLine,
+.acRow {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.acLine > div:first-child {
+  min-width: 0;
+  flex: 1 1 190px;
+}
+.acActions {
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.acBody > .acActions,
+.acBody > .acPrimary,
+.acBody > .acBtn,
+.acBody > .acCard {
+  margin: 16px 0;
+}
+.acBody select,
+.acBody input,
+.adminApp dialog :is(input, textarea, select),
+.acBanner select {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 10px 13px;
+  font: 470 14px/1.5 var(--adl-font);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+.acBody > .acLine select {
+  max-width: 215px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.acBody button:not(.acCard, .acRow),
+.acBtn,
+.acPrimary,
+.acBanner button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 590;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 14px;
+  padding: 9px 13px;
+  min-height: 44px;
+}
+.acBody .acActions button:hover,
+.acBtn:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.adminApp .acBody button.acPrimary,
+.adminApp button.acPrimary {
+  color: white;
+  background: var(--gradient);
+  box-shadow:
+    0 4px 14px #532dc024,
+    inset 0 1px #ffffff47;
+}
+.adminApp .acPrimary:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.adminApp .acBody .acTabs {
+  background: var(--warm);
+  padding: 5px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+}
+.adminApp .acBody .acTabs button {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  box-shadow: none;
+  min-height: 40px;
+  color: var(--muted);
+}
+.adminApp .acTabs button i {
+  background: var(--surface);
+  box-shadow: var(--adl-low);
+}
+.adminApp .acTabs button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.acHero {
+  position: relative;
+  isolation: isolate;
+  margin: 19px 0;
+  overflow: hidden;
+  color: white;
+  background:
+    radial-gradient(ellipse 50% 120% at 102% 110%, #9a75f7, transparent),
+    linear-gradient(118deg, #382184, #6237cd 68%, #6842d1);
+  border-radius: 26px;
+  padding: 25px clamp(22px, 2.4vw, 40px);
+  gap: 22px;
+  box-shadow:
+    0 8px 24px #5536a619,
+    inset 0 1px #fff4;
+}
+.acHero > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 0.8;
+  opacity: 0.16;
+  mask-image: linear-gradient(115deg, transparent, #000);
+}
+.acHero > div {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 520;
+}
+.acHero > div + div {
+  border-left: 1px solid #ffffff3a;
+  padding-left: 5%;
+}
+.acHero strong,
+.acHero b {
+  display: block;
+  font-size: clamp(23px, 2.1vw, 32px);
+  font-weight: 630;
+  letter-spacing: -0.045em;
+  margin-top: 3px;
+}
+.acHero strong {
+  font-size: clamp(30px, 2.85vw, 42px);
+  line-height: 1.23;
+}
+.adminApp .acHero small {
+  color: #fff;
+  display: inline-block;
+  background: #ffffff1c;
+  border-radius: 30px;
+  padding: 3px 9px;
+  margin: 7px 0 0;
+  font-weight: 530;
+}
+.acStats,
+.acPair {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 15px 0;
+}
+.acKeyStats .acStats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.acPair {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  margin: 19px 0;
+}
+.acCard,
+.acList,
+.adminApp dialog {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--adl-r);
+  padding: 20px 22px;
+  min-width: 0;
+  text-align: left;
+  box-shadow: var(--adl-low);
+}
+button.acCard:enabled:hover {
+  border-color: var(--accent);
+  box-shadow: var(--adl-high);
+}
+button.acCard:disabled {
+  cursor: default;
+}
+.acStats span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 555;
+  gap: 9px;
+  letter-spacing: -0.01em;
+}
+.adminApp .acStats svg {
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--tint);
+}
+.adminApp .acStats button:nth-child(3n + 2) svg {
+  color: #3984dc;
+  background: #4289ff18;
+}
+.adminApp .acStats button:nth-child(3n) svg {
+  color: var(--adl-positive);
+  background: #30c6991a;
+}
+.adminApp .acStats button:nth-child(4) svg {
+  color: #cf791d;
+  background: #e98b171a;
+}
+.acStats strong {
+  font-weight: 650;
+  letter-spacing: -0.048em;
+  font-size: clamp(24px, 2.1vw, 32px);
+  display: block;
+  margin: 8px 0 2px;
+  line-height: 1.24;
+}
+.acStage {
+  display: grid;
+  grid-template-columns: 85px 1fr 33px;
+  gap: 12px;
+  align-items: center;
+  margin: 19px 0;
+  font-size: 13px;
+}
+.acStage > div {
+  background: var(--warm);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.acStage i {
+  display: block;
+  background: var(--gradient);
+  height: 19px;
+  transform-origin: left;
+}
+.acStage:last-of-type i {
+  background: var(--chartGreen);
+}
+.acStage b {
+  text-align: right;
+}
+.acLine h3 {
+  margin: 0;
+}
+.acPending {
+  max-height: 390px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.acPending .acLine {
+  margin-bottom: 7px;
+}
+.acPending .acMore {
+  width: auto;
+  color: var(--accent);
+  padding: 6px;
+  font-size: 13px;
+  font-weight: 570;
+  min-height: 40px;
+}
+.acPending .acRow svg {
+  color: var(--muted);
+}
+.acChart {
+  display: flex;
+  flex-direction: column;
+}
+.acChart .acLine select {
+  font-size: 13px;
+  min-height: 40px;
+  padding: 7px;
+}
+.acChart > svg {
+  width: 100%;
+  max-height: 245px;
+  display: block;
+  margin: auto 0;
+  fill: var(--muted);
+  font-size: 12px;
+}
+.acChart rect {
+  cursor: crosshair;
+}
+.acKeys,
+.acChartReadout {
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 14px 0;
+}
+.acChartReadout {
+  margin: 12px 0 0;
+  border-top: 1px solid var(--edge);
+  padding-top: 13px;
+  color: var(--ink);
+  font-weight: 550;
+}
+.acChartReadout b {
+  margin-right: auto;
+}
+.acChart span:before {
+  content: '';
+  display: inline-block;
+  height: 9px;
+  width: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-right: 6px;
+}
+.acChart span:last-child:before {
+  background: var(--chartGreen);
+}
+.acRow,
+.acItem {
+  width: 100%;
+  border-top: 1px solid var(--edge);
+  padding: 15px 0;
+  text-align: left;
+}
+.acRow:hover:is(button) {
+  color: var(--accent);
+}
+.acList {
+  margin: 12px 0;
+}
+.acItem:first-child,
+.acRow:first-child {
+  border: 0;
+  padding-top: 0;
+}
+.acItem:last-child {
+  padding-bottom: 0;
+}
+.acItem .acLine + .acLine {
+  margin-top: 12px;
+}
+.acItem .acActions {
+  justify-content: flex-end;
+}
+.acTag {
+  display: inline-block;
+}
+.acTag:is(
+  [data-status='Active'],
+  [data-status='Approved'],
+  [data-status='Verified'],
+  [data-status='Completed'],
+  [data-status='Published'],
+  [data-status='Received'],
+  [data-status='Paid']
+) {
+  color: var(--adl-positive);
+  background: color-mix(in srgb, #21c589 13%, var(--surface));
+}
+.acTag:is(
+  [data-status='Rejected'],
+  [data-status='Overdue'],
+  [data-status='Suspended'],
+  [data-status='Revoked'],
+  [data-status='Cancelled'],
+  [data-status='Inactive']
+) {
+  color: var(--adl-error);
+  background: color-mix(in srgb, #f45070 12%, var(--surface));
+}
+.acTag:is([data-status='Pending'], [data-status='Scheduled'], [data-status='Submitted']) {
+  color: #8a480e;
+  background: #ffefdb;
+}
+[data-theme='dark']
+  .acTag:is([data-status='Pending'], [data-status='Scheduled'], [data-status='Submitted']) {
+  color: #ffd596;
+  background: #463118;
+}
+.acInitials {
+  display: grid;
+  float: left;
+  place-items: center;
+  margin-right: 12px;
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 650;
+  color: #4b2e9c;
+  background: #e7dfff;
+}
+.acItem:nth-child(3n + 2) .acInitials {
+  color: #116453;
+  background: #d0f6ed;
+}
+.acItem:nth-child(3n) .acInitials {
+  color: #23579b;
+  background: #dfedff;
+}
+.acItem details {
+  padding: 10px 0;
+  border-color: var(--line);
+  font-size: 13px;
+  margin-top: 9px;
+}
+.acItem summary,
+.acItem a {
+  color: var(--accent);
+  font-weight: 590;
+  font-size: 14px;
+}
+.acItem summary {
+  min-height: 40px;
+}
+.acItem summary:after {
+  content: '+';
+  font-size: 20px;
+}
+.acItem details[open] summary:after {
+  content: '−';
+}
+.acItem img {
+  max-height: 270px;
+  object-fit: contain;
+  border-radius: 16px;
+  margin-top: 12px;
+}
+.acItem .acCMSPreview[open] {
+  background: var(--warm);
+  border-radius: 16px;
+  border: 0;
+  padding: 18px;
+}
+.acCMSPreview h3 {
+  font-size: 23px;
+  margin-top: 12px;
+}
+.acItem .acEvent {
+  border-left: 2px solid var(--accent);
+  padding: 5px 12px;
+}
+.adminApp .acEmpty {
+  text-align: center;
+  padding: 28px 0;
+}
+.adminApp .acEmpty svg {
+  display: block;
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+  margin: 0 auto 12px;
+}
+.acDense :is(.acCard, .acList) {
+  padding: 12px;
+}
+.acDense .acItem {
+  padding: 8px 0;
+}
+.adminApp progress {
+  border: 0;
+  width: 100%;
+  height: 8px;
+  display: block;
+  border-radius: 8px;
+  overflow: hidden;
+  appearance: none;
+  margin: 10px 0 15px;
+  accent-color: var(--accent);
+}
+.adminApp progress::-webkit-progress-bar {
+  background: var(--warm);
+}
+.adminApp progress::-webkit-progress-value {
+  background: linear-gradient(110deg, #6b40de, #9574f6);
+  border-radius: 7px;
+  transition: width 0.3s ease-out;
+}
+.acScroll {
+  overflow: auto;
+}
+.acScroll table {
+  white-space: nowrap;
+  width: 100%;
+  font-size: 13px;
+  text-align: right;
+}
+.acScroll :is(td, th) {
+  border-bottom: 1px solid var(--edge);
+  padding: 13px;
+}
+.acScroll :is(td, th):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  box-shadow: 1px 0 var(--edge);
+  text-align: left;
+}
+.acScroll th {
+  color: var(--muted);
+  font-weight: 590;
+}
+.acScroll h3 {
+  position: sticky;
+  left: 0;
+}
+.adminApp dialog {
+  position: fixed;
+  inset: 0;
+  width: min(94vw, 510px);
+  margin: auto;
+  max-height: 91dvh;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  padding: 0 22px 20px;
+  overflow: auto;
+  box-shadow: var(--adl-high);
+  animation: acIn 0.25s ease-out;
+}
+.adminApp dialog::backdrop {
+  background: #130d3094;
+  backdrop-filter: blur(5px);
+}
+body:has(.adminApp dialog[open]),
+body:has(.adminApp.acOpen) {
+  overflow: hidden;
+}
+.adminApp dialog > .acLine {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  padding: 14px 0;
+  z-index: 2;
+  flex-wrap: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.adminApp dialog h2 {
+  margin: 0;
+}
+.adminApp dialog form,
+.adminApp dialog label {
+  display: grid;
+  gap: 16px;
+  margin: 16px 0 0;
+}
+.adminApp dialog label {
+  gap: 6px;
+  margin: 0;
+  font-weight: 570;
+  min-width: 0;
+}
+.adminApp dialog :is(input, textarea, select) {
+  width: 100%;
+  font-weight: 430;
+}
+.adminApp [role='alert'] {
+  color: var(--adl-error);
+}
+.acToast {
+  position: fixed;
+  z-index: 15;
+  bottom: 24px;
+  left: 50%;
+  translate: -50% 0;
+  background: var(--ink);
+  color: var(--surface);
+  padding: 13px 19px;
+  border-radius: 17px;
+  width: max-content;
+  max-width: 92vw;
+  pointer-events: none;
+  box-shadow: var(--adl-high);
+  animation: acIn 0.22s ease-out;
+}
+.acFoot {
+  text-align: center;
+  padding-top: 24px;
+}
+.acBottom,
+.acShade,
+.acPhone,
+.acGrip {
+  display: none;
+}
+.acBanner {
+  position: sticky;
+  top: 0;
+  background: linear-gradient(115deg, #39238c, #633bd6);
+  color: white;
+  justify-content: center;
+  padding: 10px;
+  z-index: 30;
+  flex-wrap: wrap;
+}
+.acBanner select {
+  max-width: 53vw;
+}
+.acReadOnly {
+  transform: translateZ(0);
+  height: calc(100dvh - 65px);
+  overflow: auto;
+  background: var(--adl-paper);
+}
+.acReadOnly :is(.dvBottom, .pWrap nav, .dBottom) {
+  display: none;
+}
+.acReadOnly :is(.desk aside, .devApp aside) {
+  position: absolute;
+  max-height: calc(100dvh - 94px);
+}
+@media (min-width: 931px) {
+  .acCompact {
+    --side: 91px;
+  }
+  .acCompact aside :is(span, .acGroup, em, .acIdentity) {
+    display: none;
+  }
+  .acCompact aside section[data-folded='true'] > div {
+    display: block;
+  }
+  .acCompact aside button,
+  .acCompact .acBrand {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}
+@media (max-width: 1150px) {
+  .adminApp:not(.acCompact) {
+    --side: 236px;
+  }
+  .acPair {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .acStats,
+  .acPair {
+    gap: 11px;
+  }
+  .acStats span {
+    font-size: 12px;
+  }
+  .acCard,
+  .acList {
+    padding: 16px;
+  }
+  .acStats strong {
+    font-size: 23px;
+  }
+  .acStats svg.lucide {
+    width: 29px;
+    height: 29px;
+    padding: 6px;
+  }
+  .acHero {
+    padding: 20px;
+  }
+}
+@media (max-width: 930px) {
+  .adminApp aside,
+  .acTop > b,
+  .acSearch kbd,
+  .acDesktop {
+    display: none;
+  }
+  .acMain {
+    margin: 0;
+  }
+  .acOpen aside {
+    display: block;
+    animation: acIn 0.25s ease-out;
+    width: min(83vw, 275px);
+    background: var(--surface);
+  }
+  .acShade {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: #170e346e;
+    z-index: 11;
+  }
+  .acPhone {
+    display: block;
+  }
+  .acSearch {
+    width: 100%;
+  }
+}
+@media (max-width: 700px) {
+  .acTop {
+    height: 64px;
+    gap: 2px;
+    padding-inline: 2%;
+  }
+  .acTop .acSearch {
+    padding-inline: 11px;
+    gap: 5px;
+  }
+  .acSearch input::placeholder {
+    font-size: 13px;
+  }
+  .acTop:has(.acSearch:focus-within) :is(.appearance, button[aria-label='Approval inbox'], .acAvatar) {
+    display: none;
+  }
+  .acResults {
+    right: 0;
+    width: 100%;
+  }
+  .acBody {
+    padding: 17px 14px calc(100px + env(safe-area-inset-bottom));
+  }
+  .acBody h1 {
+    font-size: 26px;
+  }
+  .acBody h2 {
+    font-size: 18px;
+  }
+  .acStats,
+  .acKeyStats .acStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .acPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .acBody .acCard,
+  .acBody .acList {
+    padding: 14px;
+    border-radius: 20px;
+  }
+  .acStats span {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .acStats strong {
+    font-size: clamp(20px, 5.3vw, 24px);
+  }
+  .acHero {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 18px;
+    gap: 13px;
+    border-radius: 22px;
+    margin: 16px 0;
+  }
+  .acHero > div {
+    font-size: 11px;
+  }
+  .acHero > div + div {
+    border: 0;
+    padding: 0;
+  }
+  .acHero > div:first-of-type {
+    grid-column: 1/-1;
+    border-bottom: 1px solid #ffffff36;
+    padding-bottom: 10px;
+    font-size: 13px;
+  }
+  .acHero b {
+    font-size: clamp(17px, 4.6vw, 22px);
+  }
+  .acHero strong {
+    font-size: 32px;
+  }
+  .acBody > .acLine select {
+    max-width: calc(50vw - 19px);
+    font-size: 13px;
+    padding: 10px 6px;
+  }
+  .acBody > .acLine > .acActions {
+    width: 100%;
+  }
+  .acBody > .acLine > .acActions select {
+    flex: 1;
+  }
+  .acStats .acCard:has(h3) {
+    grid-column: 1/-1;
+  }
+  .acStats:has(> button:last-child:nth-child(odd)) > button:last-child {
+    grid-column: 1/-1;
+  }
+  .acItem .acActions {
+    justify-content: start;
+    gap: 6px;
+  }
+  .acItem .acTag {
+    align-self: center;
+  }
+  .acInfo > div:first-child {
+    flex-basis: 100%;
+  }
+  .acBody .acActions button:not(.acRow, .acCard) {
+    font-size: 12px;
+    padding: 9px 11px;
+  }
+  .acBody .acTabs {
+    width: 100%;
+  }
+  .acBody .acTabs button {
+    flex: auto;
+  }
+  .acBottom {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    inset: auto 2% calc(9px + env(safe-area-inset-bottom));
+    border: 1px solid var(--edge);
+    box-shadow: var(--adl-high);
+    border-radius: 27px;
+    z-index: 6;
+    padding: 5px;
+  }
+  .acBottom button {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    font-weight: 570;
+    font-size: clamp(9px, 2.55vw, 12px);
+    min-height: 55px;
+    gap: 4px;
+    color: var(--muted);
+    border-radius: 22px;
+  }
+  .acBottom [aria-current] {
+    color: var(--accent);
+  }
+  .acBottom .acPill {
+    background: var(--tint);
+    box-shadow: none;
+  }
+  .acToast {
+    bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+  .acSearch input,
+  .adminApp dialog :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .acBanner {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .acBanner select {
+    max-width: 38vw;
+    padding: 7px;
+    font-size: 12px;
+  }
+  .acBanner svg {
+    display: none;
+  }
+  .acBanner button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .acChart > svg {
+    font-size: 16px;
+  }
+  .acChartReadout,
+  .acKeys {
+    gap: 9px;
+    font-size: 11px;
+  }
+  .adminApp dialog {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 27px 27px 0 0;
+    max-height: 94dvh;
+    padding: 0 18px calc(22px + env(safe-area-inset-bottom));
+  }
+  .adminApp dialog .acGrip {
+    display: grid;
+    place-items: center;
+    touch-action: none;
+    height: 26px;
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+  .acGrip:after {
+    content: '';
+    height: 5px;
+    background: var(--edge);
+    width: 44px;
+    border-radius: 14px;
+  }
+  .adminApp dialog > .acLine {
+    top: 25px;
+    padding-top: 0;
+  }
+}
+@media (max-width: 390px) {
+  .adminApp .acStats span {
+    align-items: start;
+    flex-direction: column;
+  }
+  .acBody .acChart h3 {
+    font-size: 15px;
+  }
+  .acBody .acChart select {
+    font-size: 12px;
+  }
+  .acBanner {
+    font-size: 10px;
+    padding: 6px;
+  }
+  .acTop .acSearch input::placeholder {
+    font-size: 11px;
+  }
+  .acBody .acStats small {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adminApp * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .adminApp :is(aside, .acTop, .acBottom, .acBrand) {
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+}
+@media print {
+  .adminApp:has(dialog[open]) :is(.acMain, aside, .acBottom, button) {
+    display: none;
+  }
+  .adminApp dialog {
+    position: static;
+    max-height: none;
+  }
+}

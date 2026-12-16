@@ -1,0 +1,105 @@
+nav a.active {color:var(--accent)}
+.snapshotCard {position:relative;margin-top:26px}
+.snapshotCard button {width:100%}
+.snapshotCard button::after {content:"";position:absolute;inset:0}
+.snapshotCard button:hover {color:var(--accent)}
+.snapshotViewport {background:var(--warm);border:1px solid var(--line);padding:clamp(6px,1.5vw,24px);border-radius:20px;overflow:auto}
+.snapshot {margin:auto;overflow:hidden;border-radius:12px;background:white;box-shadow:0 5px 20px #24172612}
+.snapshot iframe {display:block;max-width:none;transform-origin:top left;transform:scale(var(--preview-scale,1));border:none}
+.snapshotCard iframe {pointer-events:none}
+.lightbox.dashboardViewer {padding:24px 3vw}
+.dashboardViewer .snapshotViewport {margin-top:16px}
+@media(max-width:760px){
+  .dashboardViewer .widePreview {min-width:1040px}
+}
+.footLinks,.tools,.caption,.device,.choices,.mockBar,.summaryBox {display:flex;align-items:center}
+.footLinks {width:100%;gap:12px 26px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:24px;color:var(--muted);font-size:14px}
+.footLinks small {margin-right:auto}
+footer.wrap {border-top:1px solid var(--line)}
+.inner {padding-block:clamp(54px,6vw,96px);min-height:65vh}
+.inner h1 {font-size:clamp(58px,6.7vw,102px);text-wrap:balance}
+.inner p {max-width:55ch;font-size:18px}
+.inner h3+p {margin-top:8px;font-size:16px}
+.inner p+h3,.reading article {margin-top:26px}
+.inner .eyebrow {width:fit-content}
+.pair,.tiles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6%;align-items:center}
+.tiles {gap:40px 26px;margin-top:40px}
+.studio {width:100%;aspect-ratio:1.27;object-fit:cover;border-radius:24px;object-position:50% 35%}
+.tiles .studio {aspect-ratio:1.55}
+.productCard {margin-top:56px}
+.quote {background:var(--warm);padding:clamp(24px,5vw,70px);border-radius:26px;margin-top:70px}
+.quote h2 {margin-top:0}
+.reading {max-width:740px}
+.reading p {max-width:none}
+.choices,.tools {flex-wrap:wrap;gap:10px}
+.choices {margin:28px 0}
+.tools {justify-content:space-between;margin-top:34px;gap:18px}
+.tools .choices {margin:0}
+.choices button,.device button {font-size:14px;font-weight:600;padding:10px 18px;border-radius:30px;border:1px solid var(--line)}
+.choices button:hover,.device button:hover {background:var(--warm)}
+.choices button[aria-pressed=true],.device button[aria-pressed=true] {background:var(--ink);color:var(--bg)}
+.device {border:1px solid var(--line);padding:3px;border-radius:28px;background:var(--surface)}
+.device button {display:flex;align-items:center;gap:7px;border:0;padding:8px 14px}
+.tile {text-align:left;min-width:0}
+.caption {justify-content:space-between;margin-top:15px;font-size:21px;font-weight:600}
+.tile:hover .caption {color:var(--accent)}
+.canvas {background:#f5ded1;border-radius:24px;display:grid;place-items:center;min-height:410px;padding:7%;color:#262521;container-type:inline-size}
+.tiles>:nth-child(3n+2) .canvas,.tiles>.canvas:nth-child(2) {background:#d8e6df}
+.tiles>:nth-child(3n) .canvas {background:#e7e1f1}
+.mock {width:100%;max-width:550px;border-radius:15px;background:#fffefa;box-shadow:0 14px 36px #3b251b17;overflow:hidden;font-size:clamp(11px,3cqw,15px)}
+.mockBar {padding:1em 1.45em;font-weight:750;gap:6px;border-bottom:1px solid #ede8e1}
+.mockBar span {margin-left:auto;font-weight:500;font-size:.86em}
+.mockBody {padding:1.4em}
+.mockBody>strong {font-size:1.45em;letter-spacing:-.03em}
+.summaryBox {background:#faf2ea;justify-content:space-between;padding:1em;margin:1em 0;border-radius:12px;font-size:.92em}
+.summaryBox b {display:block;font-size:1.8em;letter-spacing:-.04em}
+.summaryBox .bars {width:38%}
+.mockRow {display:grid;grid-template-columns:1fr 1.3fr 1fr;align-items:center;gap:4px;border-top:1px solid #ede8e1;padding:.85em 0;font-size:.93em}
+.mockRow span:last-child {text-align:right;color:#22634e}
+.phone .mock {max-width:225px;border:6px solid #302d2a;border-radius:26px;font-size:12px}
+.phone .mockRow {grid-template-columns:1fr 1fr}
+.phone .mockRow span:first-of-type {grid-row:2;grid-column:1/-1}
+.phone .mockBody {padding:1em}
+.phone .summaryBox .bars {display:none}
+.lightbox {width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;padding:clamp(19px,3vw,36px) max(5%,calc((100% - 1020px)/2))}
+.lightbox .desktop .mock {max-width:740px;font-size:clamp(12px,2cqw,17px)}
+.lightbox .canvas {min-height:55dvh}
+.lightbox h2 {font-family:inherit;letter-spacing:-.03em;margin:0 30px 6px 0}
+.lightbox .canvas {margin-top:18px;padding:24px}
+.lightbox .tools {margin-top:16px}
+.enquiry {align-items:start;grid-template-columns:4fr 6fr;gap:5%}
+.enquiryForm {margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:clamp(22px,3vw,44px)}
+.enquiryForm .wide {grid-column:1/-1}
+.enquiryForm label {font-size:14px;font-weight:600}
+.enquiryForm input {padding-right:12px}
+.enquiryForm textarea,.enquiryForm select {display:block;width:100%;font-size:16px;font-weight:400;margin-top:7px;padding:13px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.enquiryForm .consent {display:flex;gap:10px;align-items:center;font-weight:500}
+.consent input {width:18px;height:18px;accent-color:var(--accent);flex:none}
+.enquiryForm small {color:var(--accent);display:block;margin-top:5px}
+.inner .notice {font-size:14px;background:var(--warm);border-radius:12px;padding:16px;margin-top:26px}
+.confirmation svg {color:var(--accent)}
+.confirmation .button svg {color:inherit}
+@media(max-width:960px){
+  .pair,.tiles {grid-template-columns:minmax(0,1fr);gap:36px}
+  .canvas {min-height:0;padding:6%}
+  .studio {aspect-ratio:1.6}
+  .tools {margin-top:24px}
+}
+@media(max-width:580px){
+  .inner h1 {font-size:clamp(46px,13vw,68px)}
+  .inner p {font-size:16px}
+  .enquiryForm {grid-template-columns:minmax(0,1fr)}
+  .choices {gap:6px}
+  .choices button {padding:9px 12px;font-size:13px}
+  .lightbox .canvas {padding:12px}
+  .mockBody {padding:1em}
+  .mockRow {font-size:11px}
+  .mock {font-size:12px}
+  .lightbox .tools {justify-content:center;gap:8px}
+  .footLinks small {width:100%}
+  .studio {aspect-ratio:1.24}
+}
+@media(max-width:360px){
+  .desktop .mockRow {font-size:10px}
+  .enquiryForm {padding:16px}
+}

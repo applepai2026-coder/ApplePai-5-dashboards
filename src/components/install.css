@@ -1,0 +1,118 @@
+body button.apInstall,
+body .apDialog button.apDone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  font: 600 13px var(--adl-font);
+  border-radius: 16px;
+  background: var(--adl-tint);
+  color: var(--adl-brand);
+  cursor: pointer;
+  border: 0;
+}
+body button.apInstall {
+  margin: 8px 0;
+  width: 100%;
+}
+body footer.wrap button.apInstall {
+  width: auto;
+}
+body .dPop button.apInstall {
+  margin: 0;
+  justify-content: flex-start;
+}
+body:has(.apDialog[open]) {
+  overflow: hidden;
+}
+.apDialog,
+.apApps {
+  font: 500 15px/1.55 var(--adl-font);
+  color: var(--adl-ink);
+  background: var(--adl-surface);
+  border: 1px solid var(--adl-border);
+  box-shadow: var(--adl-high);
+  border-radius: 28px;
+  padding: 26px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.apDialog {
+  position: fixed;
+  inset: 0;
+  width: min(92vw, 390px);
+  max-height: 90dvh;
+  margin: auto;
+}
+.apDialog::backdrop {
+  background: #110b3090;
+  backdrop-filter: blur(6px);
+}
+.apDialog img,
+.apApps img {
+  border-radius: 24%;
+  box-shadow: 0 2px 14px #23134815;
+  margin: auto;
+}
+.apDialog h2,
+.apApps h1 {
+  font: 680 24px/1.15 var(--adl-font);
+  letter-spacing: -0.04em;
+  margin: 18px 0 8px;
+}
+.apDialog p,
+.apApps p {
+  margin: 0 0 18px;
+}
+.apDialog p:empty {
+  display: none;
+}
+.apDialog button:first-child {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--adl-muted);
+}
+body .apDialog button.apInstall {
+  background: #603adb;
+  color: white;
+}
+body .apDialog button.apDone {
+  width: 100%;
+}
+.apApps {
+  margin: 5vh auto;
+  width: min(94vw, 480px);
+  padding: clamp(14px, 4vw, 28px);
+}
+.apApps a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 86px;
+  text-align: left;
+  font-weight: 650;
+  color: inherit;
+  border-top: 1px solid var(--adl-border);
+}
+.apApps a:hover {
+  color: var(--adl-brand);
+}
+.apApps small {
+  display: block;
+  font-weight: 450;
+}
+.apApps img {
+  margin: 0;
+}
+.apApps svg {
+  margin-left: auto;
+  flex-shrink: 0;
+}

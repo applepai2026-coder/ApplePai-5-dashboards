@@ -1,0 +1,155 @@
+import { day } from '../distributor/data'
+export const storageKey = 'applepai-developer-demo-1'
+export const path = (p, t = 'Overview') => '/developer/projects/' + p.id + '/' + t.toLowerCase()
+export const tabs = [
+  'Overview',
+  'Client',
+  'Requirements',
+  'Milestones',
+  'Assets',
+  'Credentials',
+  'Activity',
+  'Submission',
+  'Earnings',
+]
+export const statuses = [
+  'New assignment',
+  'In progress',
+  'Submitted',
+  'Completed',
+  'Cancelled',
+  'Revision requested',
+]
+export const working = (p) => ['In progress', 'Revision requested'].includes(p.status)
+export const late = (p) => (working(p) || p.status === statuses[0]) && p.due < day()
+export const progress = (p) => Math.round((100 * p.steps.filter((s) => s.done).length) / p.steps.length)
+export function month(offset = 0) {
+  const d = new Date(day())
+  d.setUTCDate(1)
+  d.setUTCMonth(d.getUTCMonth() + offset)
+  return d.toISOString().slice(0, 7)
+}
+export function initial() {
+  const saved = sessionStorage.getItem(storageKey)
+  if (saved) return JSON.parse(saved)
+  const names = [
+    'G-Spirit Salon',
+    'Elite Hair Studio',
+    'Bela Beauty',
+    'Muse Studio',
+    'Orchid Spa',
+    'Velvet Salon',
+    'Aura Salon',
+    'Style Lab',
+    'The Curl Room',
+    'Bloom Studio',
+    'Salon 21',
+    'Olive Salon',
+    'Iris Beauty',
+    'Luxe Hair',
+    'Mira Salon',
+    'Urban Glow',
+    'Rose Studio',
+    'Bella Spa',
+  ]
+  const projects = names.map((name, i) => {
+    const status = statuses[[1, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4][i]]
+    const id = 'AP-CRM-' + String([24, 28, 29, 27, 26, 25, 23, 22, 21][i] || 29 - i).padStart(3, '0')
+    const offset = [7, 15, 22, -2, 12, 18][i] ?? (i < 9 ? 3 : -i)
+    const fee =
+      [25000, 18000, 24000, 32000, 22000, 16000, 23000, 33000, 19000, 30000, 18000][i] || i * 1500
+    const scope = [
+      'Multi-branch salon management',
+      'Appointments & staff management',
+      'Client loyalty and membership',
+      'Service catalogue and billing',
+    ][i % 4]
+    const completed = status === 'Completed'
+    const date = completed ? (i < 11 ? day() : month(-Math.ceil((i - 10) / 1.5)) + '-12') : day(-i)
+    const payment = completed
+      ? i === 10
+        ? 'Eligible'
+        : i === 16
+          ? 'Reversed'
+          : 'Received'
+      : 'Estimated'
+    const steps = [
+      'UI/UX and dashboard design',
+      'Database and authentication',
+      'Staff permissions',
+      'Appointment scheduling',
+      'Client records',
+      scope,
+      'Integration testing',
+      'Deployment and handover',
+    ].map((title, j) => {
+      const done = j < ([6, 0, 0, 4, 3, 1][i] ?? 8)
+      return {
+        title,
+        done,
+        due: day(offset - 7 + j),
+        owner: j === 1 ? 'Aarav · Backend' : 'You',
+        evidence: done ? 'Verified in staging · ' + title : '',
+      }
+    })
+    const submitted = completed || status === 'Submitted'
+    return {
+      id,
+      name: name + ' CRM',
+      scope,
+      status,
+      fee,
+      due: day(offset),
+      priority: ['High', 'Medium', 'Low'][i % 3],
+      city: ['Mumbai', 'Pune', 'Thane'][i % 3],
+      branches: 1 + ((i + 2) % 4),
+      steps,
+      assets: [],
+      credentials: [],
+      blockers: [],
+      payment,
+      transactions: completed
+        ? [
+            { date, status: 'Approved' },
+            ...(payment === 'Reversed' ? [{ date, status: 'Received' }] : []),
+            { date, status: payment },
+          ]
+        : [],
+      deliveries: submitted
+        ? [
+            {
+              live: 'https://example.com/' + id,
+              demo: 'https://example.com/demo/' + id,
+              notes: 'CRM rollout and walkthrough complete.',
+              proof: 'Staging QA signed off',
+              date,
+            },
+          ]
+        : [],
+      events: [
+        {
+          date,
+          text: completed
+            ? 'Delivery approved · ' + payment
+            : status === 'New assignment'
+              ? 'Project assigned'
+              : status === 'Submitted'
+                ? 'Delivery submitted'
+                : 'Milestones updated · ' + steps.filter((s) => s.done).length + ' of 8',
+        },
+      ],
+    }
+  })
+  return {
+    projects,
+    profile: {
+      name: 'Tejas Sharma',
+      email: 'tejas@example.com',
+      role: 'Full-stack developer',
+      available: true,
+      notify: true,
+    },
+    read: [],
+    tickets: [],
+  }
+}
