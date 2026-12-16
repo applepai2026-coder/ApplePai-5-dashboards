@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="description" content="Manage salon bookings, teams, client history and revenue across every branch with ApplePai."/>
+  <meta name="theme-color" content="#7047eb"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-title" content="ApplePai"/>
+  <link rel="icon" href="/mark.svg"/>
+  <script>
+    try {
+      const choice = localStorage.getItem('applepai-theme')
+      const dark = choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+      document.documentElement.style.backgroundColor = dark ? '#101014' : '#f7f7fb'
+    } catch {}
+  </script>
+  <title>ApplePai | Salon management software</title>
+  <script type="module" crossorigin src="/assets/index-Di0eM8UQ.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-BdLPK8VD.css">
+</head>
+<body><div id="root"></div></body>
+</html>
