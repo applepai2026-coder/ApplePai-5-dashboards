@@ -1,0 +1,232 @@
+/* ADL 1.0 | Stylist workspace. Keep the alternate HR palette intact. */
+html:not(.admin-theme-hr):has([data-salon-staff]:not([data-staff-palette="ocean-teal"])) {
+  --night: #302031;
+  --gleam: #895574;
+  --foil: #ffe0ad;
+  --metal: linear-gradient(118deg,#ffe7b7,#eebc72 66%,#ffe1a0);
+  --metal-ink: #35200c;
+  --shade: 316 21% 14%;
+  --ring: 325 35% 45%;
+  --accent: 326 38% 93%;
+  --accent-foreground: 321 37% 29%;
+}
+html:not(.admin-theme-hr,.dark):has([data-salon-staff]:not([data-staff-palette="ocean-teal"])) {
+  --background: 333 17% 97%;
+  --foreground: 306 16% 14%;
+  --muted: 325 16% 94%;
+  --muted-foreground: 315 7% 36%;
+  --border: 323 14% 87%;
+  --input: 317 11% 77%;
+}
+html.dark:not(.admin-theme-hr):has([data-salon-staff]:not([data-staff-palette="ocean-teal"])) {
+  --background: 311 12% 8%;
+  --card: 310 10% 13%;
+  --border: 312 9% 25%;
+  --muted: 315 10% 18%;
+  --accent: 323 25% 23%;
+  --accent-foreground: 322 68% 87%;
+  --ring: 330 60% 76%;
+}
+[data-salon-staff] {
+  --surface-line: 1px solid hsl(var(--border));
+  --branch-accent: hsl(var(--accent-foreground));
+  --list-radius: 17px;
+}
+[data-salon-staff] [data-ui="staff-branch"] {
+  background: hsl(var(--card));
+  box-shadow: var(--panel-shadow);
+  border: var(--surface-line);
+  height: 38px;
+  border-radius: 14px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+[data-salon-staff] [data-ui="staff-branch"] .truncate { max-width: min(42vw,260px); }
+[data-salon-staff] [data-ui="staff-branch"] > span:last-child {
+  color: var(--branch-accent);
+  background: hsl(var(--accent));
+  border-radius: 7px;
+}
+[data-salon-staff] main { font-variant-numeric: tabular-nums; }
+[data-salon-staff] [data-staff-page] { padding: 0; }
+[data-salon-staff] main .font-black { font-weight: 680; }
+[data-salon-staff] main .font-mono { font-family: var(--face); }
+[data-salon-staff] main [data-ui="panel"] { min-width: 0; }
+[data-salon-staff] main [data-ui="panel-heading"] { letter-spacing: -.025em; }
+
+/* One visual anchor per screen. */
+html body [data-salon-staff] main [data-ui="staff-heading"],
+html body [data-salon-staff] [data-staff-install] {
+  color: white !important;
+  background:
+    radial-gradient(ellipse at 98% 0%, #ffffff17, transparent 56%),
+    repeating-radial-gradient(ellipse 68% 190% at 105% 190%, transparent 0 9px, #ffffff08 10px, transparent 11px),
+    linear-gradient(115deg, var(--night) 20%, var(--gleam) 145%) !important;
+  padding: clamp(17px, 3cqi, 32px);
+  border: 1px solid #ffffff1a !important;
+  border-radius: 23px;
+  box-shadow: var(--hover-shadow) !important;
+  overflow-wrap: anywhere;
+  backdrop-filter: none !important;
+}
+html body [data-salon-staff] main [data-ui="staff-heading"] h1 {
+  color: white !important;
+  font-size: clamp(20px,3cqi,30px);
+  font-weight: 680;
+  letter-spacing: -.04em;
+  line-height: 1.18;
+}
+html body [data-salon-staff] main [data-ui="staff-heading"] p {
+  color: #ffffffe0 !important;
+  max-width: 64ch;
+  margin-top: 7px;
+  line-height: 1.5;
+  font-size: clamp(12px,1.6cqi,14px);
+}
+[data-salon-staff] [data-ui="staff-heading"] > div:empty { display:none; }
+[data-salon-staff] [data-ui="staff-heading"] > div { min-width:0; }
+html body [data-salon-staff] main [data-ui="staff-heading"] :is(svg,.text-amber-600,.text-amber-400) {
+  color: var(--foil) !important;
+  flex-shrink: 0;
+}
+html body [data-salon-staff] main [data-ui="staff-heading"] :is(.inline-flex:not(button),.font-mono) {
+  background: #ffffff12 !important;
+  color: white !important;
+  border-color: #ffffff30 !important;
+  max-width: 100%;
+}
+html body [data-salon-staff] main [data-ui="staff-heading"] button:not([aria-label="Change profile photo"]) {
+  color: white !important;
+  border: 1px solid #ffffff50 !important;
+  background: #ffffff15 !important;
+  min-height: 42px;
+}
+html body [data-salon-staff] main [data-ui="staff-heading"] button:not([aria-label]):hover {
+  background: #ffffff26 !important;
+}
+[data-salon-staff] main [data-ui="staff-heading"] + [aria-hidden="true"] { margin-top: 0; }
+[data-salon-staff] main [data-ui="staff-heading"] + [aria-hidden="true"] + div { margin-top: 16px; }
+
+/* Appointments and service picker */
+[data-salon-staff] [data-ui="service-grid"] {
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,clamp(130px,30cqi,215px)),1fr));
+}
+[data-salon-staff] [data-ui="service-grid"] > [role="button"] {
+  min-width: 0;
+  border: var(--surface-line);
+  border-radius: 16px;
+  padding: clamp(11px,1.6cqi,17px);
+  transition: scale .24s var(--spring), background-color .18s, box-shadow .18s;
+  touch-action: manipulation;
+}
+[data-salon-staff] [data-ui="service-grid"] > div > div:last-child { flex-wrap: wrap; gap: 6px; }
+[data-salon-staff] [data-ui="service-grid"] h3 { overflow-wrap:anywhere; font-weight: 650; }
+html body [data-salon-staff] [data-ui="service-grid"] :is(h3,span.text-amber-500) { color: hsl(var(--foreground)) !important; }
+[data-salon-staff] [data-ui="service-grid"] > [aria-pressed="true"] {
+  background: hsl(var(--accent));
+  border-color: var(--branch-accent);
+  box-shadow: inset 0 0 0 1px var(--branch-accent);
+}
+[data-salon-staff] [data-ui="service-grid"] > div:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+[data-salon-staff] [data-ui="service-grid"] > div:active { scale: .98; }
+[data-salon-staff] [data-ui="selection-bar"] {
+  background: var(--night);
+  border: 1px solid #ffffff30;
+  box-shadow: var(--floating);
+}
+
+/* Shift, expenses and personal details */
+[data-salon-staff] [data-staff-page] :is(input:not(.sr-only),[role="combobox"]) {
+  min-height: 46px;
+  border-radius: 13px;
+  font-size: 15px;
+  background-color: hsl(var(--background));
+}
+[data-salon-staff] [data-staff-page] label { font-size: 13px; font-weight: 590; }
+html body [data-salon-staff] main :is([data-ui="punch"],[data-staff-page] form button[type="submit"]) {
+  min-height: 48px;
+  border-radius: 15px;
+  font-weight: 650;
+  font-size: 14px;
+  color: var(--metal-ink) !important;
+  background: var(--metal) !important;
+  box-shadow: var(--panel-shadow) !important;
+}
+[data-salon-staff] [data-staff-page="profile"] form button[type="button"] { width: 44px; height: 46px; }
+[data-salon-staff] [data-staff-page="profile"] button[aria-label="Change profile photo"] {
+  background: var(--night);
+  width: 32px;
+  height: 32px;
+}
+[data-salon-staff] [data-ui="shift-summary"] .h-2 > div {
+  background: linear-gradient(90deg,var(--gleam),#2eaa84);
+}
+[data-salon-staff] [data-staff-page="expenses"] .grid > div { min-width: 0; }
+[data-salon-staff] [data-staff-page="expenses"] .text-rose-500.font-mono { font-size: 16px; letter-spacing: -.025em; }
+[data-salon-staff] main [aria-label="Notification filters"] { scroll-snap-type: x proximity; }
+[data-salon-staff] main [aria-label="Notification filters"] button { min-height: 42px; scroll-snap-align: start; }
+html body [data-salon-staff] main nav button[aria-pressed="true"] {
+  background: var(--night) !important;
+  color: var(--foil) !important;
+  border-color: var(--gleam);
+}
+[data-salon-staff] main section[aria-labelledby^="notification-"] > .bg-card {
+  border-radius: 19px;
+  box-shadow: var(--panel-shadow);
+}
+@media (hover:hover) {
+  [data-salon-staff] [data-ui="service-grid"] > [aria-pressed="false"]:hover {
+    box-shadow: var(--hover-shadow);
+    border-color: hsl(var(--ring));
+  }
+}
+@container admin-content (max-width: 740px) {
+  [data-salon-staff] main [data-ui="staff-heading"] { flex-direction: column; align-items: stretch; gap: 12px; }
+  [data-salon-staff] [data-ui="shift-summary"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  [data-salon-staff] [data-ui="shift-summary"] > :first-child { grid-column: 1/-1; }
+  [data-salon-staff] [data-staff-page] input:not(.sr-only) { font-size:16px; }
+  [data-salon-staff] [data-staff-page="expenses"] > .grid { grid-template-columns: minmax(0,1fr); }
+  [data-salon-staff] [data-staff-page="expenses"] > .grid > div { grid-column: 1/-1; }
+}
+@container admin-content (max-width: 360px) {
+  [data-salon-staff] [data-ui="booking-nav"] { grid-template-columns: .7fr 1fr 1.25fr 1fr; }
+  [data-salon-staff] [data-ui="booking-nav"] button { padding-inline: 1px; gap: 2px; }
+  [data-salon-staff] [data-ui="shift-summary"] > div { padding: 12px; }
+}
+@media (max-width: 410px) {
+  [data-salon-staff] nav[data-testid] a span { font-size: clamp(9px,2.45vw,10px); letter-spacing:-.04em; }
+  [data-salon-staff] nav[data-testid] a:first-of-type span { white-space: normal; overflow-wrap: anywhere; text-align:center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-salon-staff] [data-ui="service-grid"] > div:active { scale: 1; }
+}
+@media (prefers-contrast: more) {
+  [data-salon-staff] { --surface-line: 1px solid currentColor; }
+}
+
+/* HR's hover transform makes the whole catalogue the containing block for
+   fixed checkout controls. Keep the panel stationary and animate tiles only. */
+html body [data-salon-adl] [data-ui="panel"]:has(.fixed) {
+  transform: none !important;
+  translate: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+html body [data-salon-staff] [data-ui="service-grid"] > div:hover {
+  transform: none !important;
+}
+html body [data-salon-staff] [data-ui="staff-branch"] > span:last-child {
+  color: var(--branch-accent) !important;
+  background: hsl(var(--accent)) !important;
+}
+@media (max-width: 639px) {
+  [data-salon-staff] header:has([data-ui="staff-branch"]) { padding-inline: 10px; }
+  [data-salon-staff] header:has([data-ui="staff-branch"]) > div { gap: 4px; }
+  [data-salon-staff] [data-ui="staff-branch"] { margin-left: 0; padding-inline: 6px; }
+  html body [data-salon-staff] [data-ui="staff-branch"] .bg-clip-text { font-size: 12px; }
+  [data-salon-staff] [data-ui="panel"]:has([data-ui="service-grid"]) > div { padding-inline: 14px; }
+  [data-salon-staff] [data-ui="panel"]:has([data-ui="service-grid"]) input { height: 44px; font-size: 16px; }
+}

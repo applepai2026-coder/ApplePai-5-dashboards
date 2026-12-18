@@ -3,9 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "postinstall": "npm ci --prefix crm-preview --no-audit --no-fund",
+    "dev": "npm run build:crm && vite",
+    "build:crm": "npm run build --prefix crm-preview",
+    "watch:crm": "npm run watch --prefix crm-preview",
+    "build": "npm run build:crm && vite build",
+    "preview": "vite preview",
+    "verify:crm": "npm run typecheck --prefix crm-preview && npm run build && node --test crm-preview/demo.test.js scripts/routing.test.js scripts/crm-preview.test.js"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

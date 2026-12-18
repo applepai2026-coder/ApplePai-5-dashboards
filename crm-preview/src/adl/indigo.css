@@ -1,0 +1,187 @@
+/* ADL 2.0 · Manager. Anchor tokens on the document for portalled controls. */
+html:has([data-manager-palette="deep-indigo"]) {
+  --background: 232 57% 97%;
+  --foreground: 237 48% 16%;
+  --card: 0 0% 100%;
+  --muted: 233 47% 94%;
+  --muted-foreground: 236 17% 39%;
+  --border: 233 38% 89%;
+  --input: 232 31% 78%;
+  --primary: 241 71% 53%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 235 91% 95%;
+  --accent-foreground: 242 67% 37%;
+  --ring: 238 82% 60%;
+  --night: #151445;
+  --gleam: #5047d7;
+  --foil: #d8e1ff;
+  --metal: linear-gradient(115deg,#5755ed,#3733bf);
+  --metal-ink: #fff;
+  --shade: 240 54% 23%;
+  --glass: hsl(var(--card)/.87);
+}
+html.dark:has([data-manager-palette="deep-indigo"]) {
+  --background: 235 38% 8%;
+  --foreground: 230 62% 96%;
+  --card: 235 34% 13%;
+  --muted: 236 28% 19%;
+  --muted-foreground: 228 27% 76%;
+  --border: 235 25% 26%;
+  --input: 233 25% 39%;
+  --primary: 231 100% 81%;
+  --primary-foreground: 241 52% 16%;
+  --accent: 238 46% 26%;
+  --accent-foreground: 230 100% 89%;
+  --ring: 230 100% 78%;
+  --shade: 241 68% 3%;
+}
+html body [data-manager-palette="deep-indigo"] {
+  & > aside {
+    background:radial-gradient(ellipse 135% 65% at 0 0,#34368a,transparent),linear-gradient(155deg,#1a1b54,#0e1033 84%) !important;
+    box-shadow:inset -1px 0 #fff1,8px 0 32px #18165614;
+  }
+  & aside nav a {color:#e3e6ff !important}
+  & header [data-ui="assigned-branch"] {
+    background:linear-gradient(120deg,hsl(var(--card)),hsl(var(--accent)/.62));
+    color:hsl(var(--foreground));
+    border-color:hsl(var(--primary)/.18);
+  }
+  & header [data-ui="assigned-branch"] svg,
+  & header .lucide-sparkles {color:hsl(var(--primary))}
+  & [data-ui="day-banner"] h1 {color:hsl(var(--foreground));text-shadow:none}
+  & [data-ui="day-banner"] [data-ui="day-stepper"] button:focus-visible {outline-color:hsl(var(--ring))}
+  & #dashboard-revenue-cards [data-revenue] {
+    background:linear-gradient(130deg,hsl(var(--card)) 55%,hsl(var(--accent)/.45)) !important;
+    border-color:hsl(var(--border)) !important;
+  }
+  & #dashboard-revenue-cards [data-revenue] > div > span {background:hsl(var(--accent));color:hsl(var(--primary))}
+  & [data-ui="revenue-divider"] { height:40px }
+  & [data-ui="revenue-divider"] button { border-radius:50%;width:40px;height:40px }
+  & [data-ui="booking-nav"] button[aria-pressed="true"] {
+    background:var(--metal) !important;
+    color:white !important;
+    box-shadow:inset 0 1px #fff4,0 3px 10px #25239230 !important;
+  }
+  & main [data-ui="service-grid"] > div { border-width:1px; box-shadow:var(--panel-shadow) }
+  & main [data-ui="service-grid"] > div.border-amber-500 { box-shadow:inset 0 0 0 1px hsl(var(--primary)),var(--panel-shadow) }
+  & main [data-ui="selection-bar"] { border:1px solid #898fff; border-radius:21px }
+  & main [data-ui="selection-bar"] button { min-height:42px }
+  & main [data-visit] {
+    border-radius:19px;
+    background-color:hsl(var(--card));
+  }
+  & main [data-visit="scheduled"] { box-shadow:inset 3px 0 hsl(var(--primary)),var(--panel-shadow) }
+  & main [data-ui="stock-totals"] [data-ui="panel"] { border-radius:19px;border-width:1px }
+  & main :is(input[type=search],input[placeholder*="Search" i]) {
+    border-radius:16px;min-height:44px;background-color:hsl(var(--card));
+  }
+  & main :is(th,td) {font-variant-numeric:tabular-nums}
+  & main thead tr {background-color:hsl(var(--muted)/.8)}
+  & main [data-ui="panel-heading"] {letter-spacing:-.025em}
+  & main [data-ui="panel"]:has(> [data-ui="panel-heading"]) {border-radius:22px}
+  & main :is([data-ui="panel-heading"],h1) svg {color:hsl(var(--primary))}
+  & main :is(button,[role=combobox]):not([disabled]):active {scale:.975}
+  & nav[data-testid="mobile-bottom-navbar"] > div::before {
+    background:linear-gradient(140deg,hsl(var(--accent)),hsl(var(--primary)/.12));
+    box-shadow:inset 0 1px var(--tip),inset 0 0 0 1px hsl(var(--primary)/.09);
+  }
+  & nav[data-testid="mobile-bottom-navbar"] a[data-selected] svg {color:hsl(var(--primary))}
+}
+[data-manager-palette] .ownerBrief {
+  background:radial-gradient(ellipse 55% 180% at 100% 115%,#648bff,transparent 76%),
+    radial-gradient(ellipse 65% 145% at 54% 120%,#5147e2,transparent 90%),
+    linear-gradient(115deg,#151445,#30278d 53%,#343bc6);
+  box-shadow:inset 0 1px #ffffff45,0 2px 5px #18116520,0 16px 32px -13px #2f299a65;
+}
+[data-manager-palette] .ownerBrief::before {
+  background:repeating-radial-gradient(ellipse 58% 133% at 90% -42%,transparent 0 10px,#e3e2ff29 11px,transparent 12px);
+  mask-image:linear-gradient(115deg,transparent 8%,black 70%);
+}
+[data-manager-palette] .ownerBrief .ownerMetric h2 {color:#f3f4ff}
+[data-manager-palette] .ownerBrief figure div:last-child i {background:#b2fff0}
+[data-manager-palette] .ownerBrief .ownerMetric span {color:#e6e8ff}
+[data-manager-palette] .ownerBrief .ownerArrows button {background-color:#16145250}
+.branchRatio {
+  display:grid;
+  grid-template:1fr 1fr / 1fr;
+  flex:0 0 clamp(84px,13cqi,112px);
+  aspect-ratio:1;
+  place-items:center;
+}
+.branchRatio svg {
+  grid-area:1/1/3/2;
+  width:100%;
+  fill:none;
+  stroke:#ffffff38;
+  stroke-width:3.4;
+  transform:rotate(-90deg);
+}
+.branchRatio circle+circle {stroke:#9ff5e9;stroke-linecap:round;transition:stroke-dasharray .45s var(--spring)}
+.branchRatio strong {grid-area:1/1;align-self:end;font-size:clamp(20px,3cqi,26px);line-height:1;translate:0 4px}
+.branchRatio small {grid-area:2/1;align-self:start;margin-top:6px;font-size:11px}
+@media(prefers-reduced-motion:no-preference) {
+  [data-manager-palette] .ownerBrief article[aria-hidden=false] i {animation:branchBars .36s var(--spring);transform-origin:bottom}
+  [data-manager-palette] .ownerBrief article[aria-hidden=false] .branchRatio circle+circle {animation:ownerRing .48s ease-out}
+  [data-manager-palette] [data-ui="day-stepper"] button:active {scale:.96}
+  [data-manager-palette] [data-visit] {transition:scale .26s var(--spring),box-shadow .2s,border-color .2s}
+}
+@keyframes branchBars {from{transform:scaleY(.15)}}
+@media(max-width:767px) {
+  [data-manager-palette] main [data-ui="day-banner"] {gap:12px}
+  [data-manager-palette] main [data-ui="day-stepper"] button {min-height:44px}
+  [data-manager-palette] main :is([role="tab"],[role="combobox"]) {min-height:42px}
+  [data-manager-palette] main [data-ui="service-grid"] {gap:10px}
+  [data-manager-palette] main [data-ui="service-grid"] > div {min-width:0;overflow-wrap:anywhere}
+  [data-manager-palette] main [data-visit] {overflow-wrap:anywhere}
+}
+@media(prefers-reduced-transparency:reduce) {
+  html:has([data-manager-palette="deep-indigo"]) {--glass:hsl(var(--card))}
+}
+
+.managerGrip {display:none}
+@media(max-width:767px) {
+  html:has([data-salon-manager],[data-salon-staff]) [data-ui="window"]:has(> .managerGrip) {
+    inset:auto 0 0 !important;
+    margin:0 auto;
+    width:100%;
+    inline-size:100% !important;
+    max-width:100%;
+    max-height:calc(94dvh - env(safe-area-inset-top));
+    transform:none !important;
+    translate:0 var(--pull,0px);
+    border-radius:26px 26px 0 0;
+    padding-top:36px;
+    padding-bottom:calc(22px + env(safe-area-inset-bottom));
+    scroll-padding-block:44px;
+    overscroll-behavior:contain;
+    scrollbar-width:none;
+    background:hsl(var(--card));
+    transition:translate .32s var(--spring);
+    animation:branchSheetIn .26s var(--spring);
+  }
+  html:has([data-salon-manager],[data-salon-staff]) [data-ui="window"]:has(> .managerGrip):not(.overflow-hidden,.overflow-y-hidden) {overflow-y:auto}
+  html:has([data-salon-manager],[data-salon-staff]) [data-ui="window"][data-moving]:has(> .managerGrip) {transition:none;animation:none}
+  html:has([data-salon-manager],[data-salon-staff]) [data-ui="window"][data-state=closed]:has(> .managerGrip) {animation:branchSheetOut .16s ease-in both}
+  .managerGrip {
+    display:grid;
+    place-items:center;
+    position:absolute;
+    top:0;
+    left:20%;
+    width:60%;
+    height:32px;
+    touch-action:none;
+    cursor:grab;
+    user-select:none;
+  }
+  .managerGrip::before {content:"";width:42px;height:5px;border-radius:8px;background:hsl(var(--muted-foreground)/.44)}
+  .managerGrip:active {cursor:grabbing}
+  html:has([data-salon-manager],[data-salon-staff]) [data-ui="window"] [data-sheet-close] {z-index:2}
+  html:has([data-salon-manager],[data-salon-staff]) [data-ui="window"] [role=heading] {overflow-wrap:anywhere}
+}
+@keyframes branchSheetIn {from{translate:0 40px;opacity:.25}}
+@keyframes branchSheetOut {to{translate:0 60px;opacity:0}}
+@media(prefers-reduced-motion:reduce) {
+  html:has([data-salon-manager],[data-salon-staff]) [data-ui="window"]:has(> .managerGrip) {animation:none !important;transition:none !important}
+  [data-salon-manager] .branchRatio circle {transition:none}
+}

@@ -25,9 +25,31 @@
           "value": "no-cache"
         }
       ]
+    },
+    {
+      "source": "/crm-preview/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/crm-preview/app/assets/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     }
   ],
   "rewrites": [
+    {
+      "source": "/crm-preview/app/:path*",
+      "destination": "/crm-preview/app/index.html"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"

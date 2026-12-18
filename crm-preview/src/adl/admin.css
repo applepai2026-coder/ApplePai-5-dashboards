@@ -1,0 +1,943 @@
+/* Salon ADL 1.0. Shared by Admin, Manager and Staff workspaces, including Radix portals.
+   Do not use the hostname or a saved theme to infer access or role. */
+@font-face {
+  font-family: SalonInter;
+  src: url('./inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+html:has([data-salon-adl]) {
+  --background: 40 27% 96%;
+  --foreground: 34 16% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: var(--foreground);
+  --muted: 39 26% 93%;
+  --muted-foreground: 31 7% 37%;
+  --border: 35 19% 87%;
+  --input: 35 16% 79%;
+  --primary: 36 86% 29%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 36 86% 38%;
+  --accent: 40 75% 92%;
+  --accent-foreground: 32 80% 23%;
+  --metal: linear-gradient(118deg, #ffdf92, #dfae53 56%, #efc778);
+  --metal-ink: #332108;
+  --night: #221d16;
+  --gleam: #906627;
+  --foil: #ffdf9c;
+  --tip: rgb(255 255 255/0.82);
+  --shade: 36 32% 12%;
+  --panel-shadow:
+    inset 0 1px 0 var(--tip), 0 1px 2px hsl(var(--shade)/0.04), 0 6px 22px -9px hsl(var(--shade)/0.11);
+  --hover-shadow: 0 2px 4px hsl(var(--shade)/0.04), 0 12px 36px -12px hsl(var(--shade)/0.17);
+  --floating: 0 1px 2px hsl(var(--shade)/0.08), 0 10px 36px hsl(var(--shade)/0.13), inset 0 1px var(--tip);
+  --spring: cubic-bezier(0.2, 0.84, 0.23, 1.12);
+  --face: SalonInter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --glass: hsl(var(--card)/0.88);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --gradient-primary: var(--metal);
+  --gradient-card: linear-gradient(hsl(var(--card)), hsl(var(--card)));
+  --radius: 0.95rem;
+}
+html.dark:has([data-salon-adl]) {
+  --background: 30 6% 7%;
+  --foreground: 42 21% 93%;
+  --card: 34 7% 12%;
+  --muted: 34 7% 17%;
+  --muted-foreground: 36 10% 71%;
+  --border: 35 7% 22%;
+  --input: 33 7% 32%;
+  --primary: 40 80% 71%;
+  --primary-foreground: 32 65% 10%;
+  --ring: 39 81% 68%;
+  --accent: 36 35% 19%;
+  --accent-foreground: 41 92% 79%;
+  --tip: rgb(255 255 255/0.055);
+  --shade: 0 0% 0%;
+}
+html.admin-theme-hr:has([data-salon-adl]) {
+  --metal: linear-gradient(115deg, #ddd6ff, #afa7fa);
+  --metal-ink: #201749;
+  --night: #171730;
+  --gleam: #6049ab;
+  --foil: #ded6ff;
+  --primary: 248 62% 48% !important;
+  --background: 248 36% 97% !important;
+  --foreground: 240 28% 14%;
+  --accent: 248 90% 95% !important;
+  --accent-foreground: 247 57% 36%;
+  --border: 245 24% 89% !important;
+  --muted: 246 34% 95% !important;
+  --muted-foreground: 242 10% 39%;
+}
+html.admin-theme-hr.dark:has([data-salon-adl]) {
+  --primary: 250 97% 81% !important;
+  --background: 235 25% 8% !important;
+  --foreground: 242 40% 95%;
+  --card: 236 24% 13% !important;
+  --border: 240 16% 24% !important;
+  --muted: 239 17% 18% !important;
+  --muted-foreground: 236 18% 75%;
+  --accent: 248 40% 24% !important;
+  --accent-foreground: 246 96% 88%;
+}
+html:has([data-salon-adl]) body,
+html:has([data-salon-adl]) [data-salon-adl] {
+  font-family: var(--face) !important;
+  font-optical-sizing: auto;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--background));
+}
+html.dark:has([data-salon-adl]),
+html.dark:has([data-salon-adl]) body {
+  color-scheme: dark;
+}
+html:has([data-salon-adl]) :is(button, input, select, textarea, h1, h2, h3, .font-serif) {
+  font-family: var(--face) !important;
+}
+[data-salon-adl='workspace'] {
+  background-image: radial-gradient(ellipse 85% 480px at 90% -170px, hsl(var(--primary) / 0.12), transparent);
+}
+[data-salon-adl] .admin-content-container {
+  width: 100%;
+  max-width: 1920px;
+  margin-inline: auto;
+}
+[data-salon-adl] main h1 {
+  font-size: clamp(1.25rem, 2.1vw, 1.95rem);
+  line-height: 1.18;
+  letter-spacing: -0.042em;
+  font-weight: 690;
+  text-wrap: balance;
+}
+[data-salon-adl] main :is(h2, h3) {
+  letter-spacing: -0.023em;
+  font-weight: 650;
+  line-height: 1.3;
+}
+[data-salon-adl] :is(h1, h2, h3) svg {
+  stroke-width: 1.8;
+}
+[data-salon-adl] .lucide {
+  flex-shrink: 0;
+}
+
+/* Branch navigation */
+html body [data-salon-adl] > aside {
+  inset-block: 10px;
+  left: 0;
+  border-radius: 0 26px 26px 0;
+  background:
+    radial-gradient(ellipse 125% 44% at 0 0, color-mix(in srgb, var(--gleam) 34%, transparent), transparent),
+    var(--night) !important;
+  color: white !important;
+  border: 1px solid #ffffff12 !important;
+  box-shadow:
+    0 8px 34px #100c0721,
+    inset 0 1px #ffffff12;
+  transition:
+    transform 340ms var(--spring),
+    width 300ms var(--spring);
+}
+[data-salon-adl] > aside > div > div:first-child {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+[data-salon-adl] > aside > div > div:last-child {
+  background: #0002;
+  border-color: #ffffff17;
+}
+[data-salon-adl] > aside > div > div:first-child > div:first-child {
+  border-color: #ffffff17;
+  min-height: 74px;
+}
+html body [data-salon-adl] aside h2 {
+  color: white !important;
+  letter-spacing: -0.04em;
+  font-size: 19px;
+  font-weight: 660;
+}
+html body [data-salon-adl] aside :is(h2 + p, .text-gray-500) {
+  color: #d4cfc7 !important;
+}
+[data-salon-adl] aside nav {
+  max-height: none;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff36 transparent;
+  overscroll-behavior: contain;
+}
+html body [data-salon-adl] aside nav a {
+  min-height: 43px;
+  font-size: 13px;
+  font-weight: 530;
+  letter-spacing: -0.012em;
+  border-radius: 14px;
+  color: #e7e4de !important;
+  transition:
+    background-color 0.18s,
+    color 0.15s,
+    scale 0.28s var(--spring);
+}
+html body [data-salon-adl] aside nav a svg {
+  color: var(--foil) !important;
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+html body [data-salon-adl] aside nav a:hover {
+  background-color: #ffffff13 !important;
+}
+html body [data-salon-adl] aside nav a[data-selected] {
+  background: var(--metal) !important;
+  color: var(--metal-ink) !important;
+  box-shadow:
+    0 3px 9px #0002,
+    inset 0 1px #ffffff50 !important;
+  font-weight: 660;
+}
+html body [data-salon-adl] aside nav a[data-selected] svg {
+  color: inherit !important;
+}
+html body [data-salon-adl] header {
+  color: hsl(var(--foreground)) !important;
+  background: var(--glass) !important;
+  border-bottom: 1px solid hsl(var(--border)) !important;
+  box-shadow: 0 1px 8px #16110a05;
+  backdrop-filter: saturate(155%) blur(22px) !important;
+}
+html body [data-salon-adl] header button:not([class*='bg-sky']):not([class*='bg-amber']) {
+  color: hsl(var(--foreground)) !important;
+  background: transparent;
+  border-color: hsl(var(--border));
+}
+html body [data-salon-adl] header button:not([class*='bg-sky']):not([class*='bg-amber']):hover {
+  background: hsl(var(--muted)) !important;
+}
+html body [data-salon-adl] header button:has(.lucide-map-pin) {
+  background: hsl(var(--card)) !important;
+  box-shadow: var(--panel-shadow);
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 14px;
+}
+html body [data-salon-adl] header .bg-clip-text {
+  background: none;
+  color: hsl(var(--foreground));
+  font-weight: 650;
+  font-size: 13px;
+}
+html body [data-salon-adl] header :is(.lucide-map-pin, .lucide-chevron-down, .lucide-palette) {
+  color: hsl(var(--primary)) !important;
+}
+[data-salon-adl] header [aria-label="Today's salon status"] button {
+  border-radius: 13px;
+  min-height: 42px;
+}
+[data-salon-adl] header [aria-label="Today's salon status"] button span span:first-child {
+  font-size: 10px;
+}
+[data-salon-adl] header [aria-label="Today's salon status"] button span span:last-child {
+  font-size: 13px;
+}
+/* Daily overview and the two independent revenue groups */
+html body [data-salon-adl] [data-ui='day-banner'] {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 85% 200% at 95% 100%, var(--gleam), transparent 90%), var(--night) !important;
+  border: 0;
+  box-shadow: var(--hover-shadow);
+  border-radius: 24px;
+  color: white;
+  padding: clamp(16px, 2vw, 30px);
+}
+[data-salon-adl] [data-ui='day-banner'] {
+  min-width: 0;
+}
+[data-salon-adl] [data-ui='day-banner']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: url('./filaments.svg') center/100% 100% no-repeat;
+  box-shadow: inset 0 1px #ffffff27;
+}
+[data-salon-adl] [data-ui='day-banner'] > div:first-child {
+  min-width: 0;
+}
+[data-salon-adl] [data-ui='day-banner'] h1 span {
+  white-space: normal;
+}
+[data-salon-adl] [data-ui='day-banner'] p {
+  color: #ffffffcd;
+  font-size: 13px;
+  line-height: 1.55;
+  margin-top: 7px;
+}
+html body [data-salon-adl] [data-ui='day-banner'] h1 svg {
+  color: var(--foil) !important;
+  animation: none;
+}
+html body [data-salon-adl] [data-ui='day-banner'] [data-ui='day-stepper'] {
+  height: auto;
+  border-radius: 16px;
+  border: 1px solid #ffffff38 !important;
+  padding: 3px;
+  background: #151321cc !important;
+  box-shadow: inset 0 1px #ffffff14 !important;
+}
+html body [data-salon-adl] [data-ui='day-stepper'] button {
+  border: 0;
+  border-radius: 12px;
+  background: transparent !important;
+  color: white !important;
+  height: 40px;
+  min-width: 39px;
+  padding-inline: 8px;
+  font-size: 12px;
+  letter-spacing: -0.01em;
+}
+html body [data-salon-adl] [data-ui='day-stepper'] button:hover {
+  background: #ffffff20 !important;
+}
+html body [data-salon-adl] [data-ui='day-stepper'] button :is(svg, .rounded) {
+  color: var(--foil) !important;
+}
+[data-salon-adl] #dashboard-revenue-cards h2 {
+  font-size: clamp(16px, 1.4vw, 20px);
+  line-height: 1.45;
+}
+[data-salon-adl] #dashboard-revenue-cards h2 + p {
+  font-size: 12px;
+  line-height: 1.55;
+}
+[data-salon-adl] #dashboard-revenue-cards .grid > div {
+  min-width: 0;
+}
+html body [data-salon-adl] #dashboard-revenue-cards [data-revenue] {
+  --tone: hsl(var(--primary));
+  position: relative;
+  height: 100%;
+  min-height: 138px;
+  container-type: inline-size;
+  background: hsl(var(--card)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--panel-shadow) !important;
+}
+html body [data-salon-adl] #dashboard-revenue-cards [data-revenue='appointment'] {
+  --tone: #147665;
+}
+html.dark body [data-salon-adl] #dashboard-revenue-cards [data-revenue='appointment'] {
+  --tone: #79d5bd;
+}
+[data-salon-adl] [data-revenue] > div {
+  display: block;
+  padding: clamp(12px, 8cqi, 20px);
+}
+[data-salon-adl] [data-revenue] > div > span {
+  position: absolute;
+  right: clamp(12px, 8cqi, 20px);
+  top: clamp(12px, 8cqi, 20px);
+  width: 31px;
+  height: 31px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  color: var(--tone);
+}
+[data-salon-adl] [data-revenue] p:first-child {
+  text-wrap: balance;
+  padding-right: 36px;
+  display: block;
+  overflow: visible;
+  font-weight: 580;
+  color: hsl(var(--muted-foreground));
+  font-size: clamp(11px, 6.4cqi, 13px);
+}
+[data-salon-adl] [data-revenue] [data-ui='amount'] {
+  font-weight: 670;
+  letter-spacing: -0.045em;
+  line-height: 1.24;
+  font-size: clamp(18px, 13cqi, 32px);
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+[data-salon-adl] [data-revenue] p:last-child {
+  display: block;
+  color: var(--tone);
+  font-size: 11.5px;
+  min-height: 0;
+  font-weight: 540;
+  overflow: visible;
+}
+@container admin-content (max-width:815px) {
+  [data-salon-adl] #dashboard-revenue-cards section > .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-salon-adl] [data-ui='day-banner'] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  [data-salon-adl] [data-ui='day-banner'] > div:last-child {
+    width: 100%;
+    align-items: stretch;
+  }
+  [data-salon-adl] [data-ui='day-stepper'] button:nth-child(2) {
+    flex: 1;
+  }
+}
+@container (max-width:165px) {
+  [data-salon-adl] [data-revenue] > div > span {
+    width: 24px;
+    height: 24px;
+    border-radius: 9px;
+  }
+  [data-salon-adl] [data-revenue] p:first-child {
+    padding-right: 31px;
+  }
+}
+
+/* Shared presentation for operations, catalog, reporting and settings */
+html body [data-salon-adl] [data-ui='panel'] {
+  border-radius: 21px !important;
+  box-shadow: var(--panel-shadow) !important;
+  transition:
+    box-shadow 0.24s,
+    border-color 0.2s !important;
+  backdrop-filter: none !important;
+}
+html
+  body
+  [data-salon-adl]
+  [data-ui='panel']:is(.bg-card, .bg-gradient-card):not([class*='bg-gradient-to']) {
+  background: hsl(var(--card)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+}
+[data-salon-adl] [data-ui='panel-heading'] {
+  font-size: clamp(16px, 1.3vw, 20px);
+  font-weight: 660;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
+}
+[data-salon-adl] [data-ui='panel'] .rounded-lg {
+  border-radius: 12px;
+}
+[data-salon-adl] main [class*='rounded-2xl']:has(> div h1) {
+  border-radius: 22px;
+}
+[data-salon-adl] main :is(.overflow-x-auto, .overflow-auto) {
+  scrollbar-width: thin;
+  scroll-padding-inline: 12px;
+}
+[data-salon-adl] main table {
+  font-variant-numeric: tabular-nums;
+  border-spacing: 0;
+}
+[data-salon-adl] main thead tr:not([class*='bg-']) {
+  background: hsl(var(--muted));
+}
+[data-salon-adl] main th {
+  font-size: 12px;
+  font-weight: 630;
+  letter-spacing: 0.005em;
+}
+[data-salon-adl] main tr {
+  transition: background-color 0.15s ease;
+  border-color: hsl(var(--border));
+}
+[data-salon-adl] main td {
+  line-height: 1.45;
+}
+[data-salon-adl] main td.text-xs {
+  font-size: 13px;
+}
+[data-salon-adl] main :is(th, td):not([class*='p-']):not([class*='py-']) {
+  padding-block: 12px;
+}
+[data-salon-adl] main :is(th, td) .rounded-full {
+  font-variant-numeric: tabular-nums;
+}
+[data-salon-adl] main [role='tablist'] {
+  background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border));
+  padding: 4px;
+  gap: 3px;
+  border-radius: 17px;
+  scroll-padding-inline: 4px;
+  scrollbar-width: thin;
+  min-height: 46px;
+}
+[data-salon-adl] main [role='tablist'] [role='tab'] {
+  border: 0;
+  margin: 0;
+  border-radius: 12px;
+  min-height: 36px;
+  letter-spacing: -0.012em;
+  font-weight: 580;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background 0.18s,
+    box-shadow 0.2s,
+    color 0.15s;
+}
+html body [data-salon-adl] main [role='tablist'] [role='tab'][data-state='active'] {
+  background: hsl(var(--card)) !important;
+  color: hsl(var(--primary)) !important;
+  box-shadow:
+    0 1px 5px #15111018,
+    inset 0 1px var(--tip);
+}
+[data-salon-adl] main [role='tablist'] + .absolute.bottom-1 {
+  opacity: 0 !important;
+}
+html:has([data-salon-adl])
+  :is([data-ui='control'], button[role='combobox']):not(.rounded-full, .rounded-none, [role='switch']) {
+  border-radius: 13px;
+  letter-spacing: -0.012em;
+  font-weight: 590;
+}
+html:has([data-salon-adl]) :is(button, a[href]) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    scale 0.28s var(--spring),
+    background-color 0.16s,
+    box-shadow 0.2s,
+    color 0.15s;
+}
+html:has([data-salon-adl]) :is(button:enabled, a[href]):active {
+  scale: 0.978;
+  transition-duration: 60ms;
+}
+html:has([data-salon-adl]) :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+html:has([data-salon-adl])
+  :is(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+    textarea,
+    select
+  ) {
+  border-radius: 12px;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+html:has([data-salon-adl]) :is(input, textarea):focus {
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 4px hsl(var(--ring) / 0.12);
+}
+html:has([data-salon-adl])
+  :is([role='menu'], [role='listbox'], [data-radix-popper-content-wrapper] > [role='dialog']) {
+  background: hsl(var(--popover)) !important;
+  color: hsl(var(--popover-foreground)) !important;
+  border-radius: 17px;
+  border: 1px solid hsl(var(--border));
+  box-shadow: var(--floating);
+  max-height: min(78dvh, var(--radix-popper-available-height, 78dvh));
+  overflow-y: auto;
+}
+html:has([data-salon-adl]) :is([role='menuitem'], [role='option']) {
+  border-radius: 11px;
+  min-height: 38px;
+}
+html:has([data-salon-adl]) [data-ui='branch-menu'] [role='menuitem'] {
+  color: hsl(var(--foreground));
+}
+html:has([data-salon-adl]) [data-ui='branch-menu'] [role='menuitem']:is(:hover, [data-highlighted]) {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+html:has([data-salon-adl]) [data-ui='branch-menu'] :is(.text-amber-400, .text-amber-500, .text-transparent) {
+  background-image: none;
+  color: hsl(var(--primary));
+}
+html:has([data-salon-adl]) [data-ui='branch-menu'] .text-gray-400 {
+  color: hsl(var(--muted-foreground));
+}
+html:has([data-salon-adl]) [data-ui='scrim'] {
+  background: rgb(13 11 9/0.48);
+  backdrop-filter: blur(6px);
+}
+html:has([data-salon-adl]) [data-ui='window'] {
+  border-radius: 25px;
+  box-shadow: var(--floating);
+  overscroll-behavior: contain;
+}
+html:has([data-salon-adl]) [data-ui='window'] > button.absolute:has(.lucide-x) {
+  padding: 9px;
+  top: 9px;
+  right: 9px;
+  border-radius: 50%;
+  background: hsl(var(--muted));
+}
+/* Authentication */
+html body [data-salon-adl='loading'] {
+  background: hsl(var(--background));
+}
+[data-salon-adl='loading'] svg {
+  color: hsl(var(--primary));
+}
+html body [data-salon-adl='login'] {
+  min-height: 100dvh;
+  padding: clamp(16px, 4vw, 48px) 16px;
+  background:
+    radial-gradient(
+      ellipse 70% 55% at 50% -5%,
+      color-mix(in srgb, var(--gleam) 27%, transparent),
+      transparent
+    ),
+    hsl(var(--background)) !important;
+}
+[data-salon-adl='login']::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 48%;
+  background:
+    url('./filaments.svg') center/cover,
+    var(--night);
+  mask-image: linear-gradient(#000, transparent);
+  opacity: 0.06;
+  pointer-events: none;
+}
+[data-salon-adl='login'] > div.absolute {
+  opacity: 0;
+}
+[data-salon-adl='login'] > div:last-child {
+  position: relative;
+}
+html body [data-salon-adl='login'] .h-16.w-16 {
+  background: var(--metal) !important;
+  color: var(--metal-ink) !important;
+  border-radius: 21px;
+  box-shadow:
+    inset 0 2px 1px #ffffff70,
+    0 6px 14px -6px var(--gleam),
+    0 16px 44px -16px var(--gleam);
+}
+[data-salon-adl='login'] h1 {
+  font-size: 34px;
+  font-weight: 710;
+  letter-spacing: -0.055em;
+}
+[data-salon-adl='login'] h1 + p {
+  letter-spacing: 0.15em;
+  font-size: 11px;
+}
+html body [data-salon-adl='login'] [data-ui='panel'] {
+  border-radius: 28px !important;
+  box-shadow: var(--floating) !important;
+}
+[data-salon-adl='login'] [data-ui='panel'] > div {
+  padding-inline: clamp(18px, 6vw, 32px);
+}
+[data-salon-adl='login'] [data-ui='panel-heading'] {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+[data-salon-adl='login'] :is(label, p.text-xs) {
+  font-size: 13px;
+}
+html body [data-salon-adl='login'] :is(input, button.w-full) {
+  height: 48px;
+  font-size: 14px;
+  border-radius: 14px;
+}
+html body [data-salon-adl='login'] button[type='submit'] {
+  background: var(--metal) !important;
+  color: var(--metal-ink) !important;
+  box-shadow:
+    inset 0 1px #ffffff60,
+    0 4px 12px -6px var(--gleam);
+  font-weight: 660;
+}
+[data-salon-adl='login'] button[type='submit']:hover {
+  filter: brightness(1.045);
+}
+html body [data-salon-adl='login'] :is(.text-amber-600, .text-amber-700) {
+  color: hsl(var(--primary)) !important;
+}
+[data-salon-adl='login'] form button.text-\[11px\] {
+  font-size: 12px;
+  padding-block: 3px;
+}
+html body [data-salon-adl='recovery'] {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse 65% 75% at 100% 0%, var(--gleam), transparent), var(--night) !important;
+  color: #fff;
+}
+html body [data-salon-adl='recovery'] [data-ui='panel'] {
+  background: #18181cea !important;
+  border: 1px solid #ffffff24 !important;
+}
+[data-salon-adl='recovery'] input {
+  height: 46px;
+  color: white;
+  background: #ffffff0d;
+}
+[data-salon-adl='recovery'] form button[type='submit'] {
+  min-height: 46px;
+}
+
+/* Floating mobile dock. Keep the actual tab list and active-state logic. */
+html body [data-salon-adl] nav[data-testid='mobile-bottom-navbar'] {
+  inset-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  margin-inline: auto;
+  max-width: 490px;
+  padding: 4px 1px;
+  border-radius: 24px;
+  border: 1px solid hsl(var(--border)) !important;
+  background: var(--glass) !important;
+  box-shadow: var(--floating) !important;
+  backdrop-filter: blur(24px) saturate(160%);
+}
+[data-salon-adl] nav[data-testid='mobile-bottom-navbar'] > div {
+  height: 57px;
+  padding-inline: 2px;
+  position: relative;
+  isolation: isolate;
+}
+[data-salon-adl] nav[data-testid='mobile-bottom-navbar'] a {
+  min-width: 0;
+  position: relative;
+  border-radius: 19px;
+}
+html body [data-salon-adl] nav[data-testid='mobile-bottom-navbar'] a :is(div, span) {
+  color: hsl(var(--muted-foreground)) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: clamp(9px, 2.6vw, 11px);
+  font-weight: 540;
+}
+html body [data-salon-adl] nav[data-testid='mobile-bottom-navbar'] a[data-selected] :is(div, span) {
+  color: hsl(var(--accent-foreground)) !important;
+  font-weight: 680;
+}
+[data-salon-adl] nav[data-testid='mobile-bottom-navbar'] a[data-selected] {
+  background: hsl(var(--accent));
+}
+[data-salon-adl] nav[data-testid='mobile-bottom-navbar'] a svg {
+  transition: scale 0.32s var(--spring);
+}
+[data-salon-adl] nav[data-testid='mobile-bottom-navbar'] a[data-selected] svg {
+  scale: 1.05;
+  stroke-width: 2.15;
+}
+@media (max-width: 767px) {
+  [data-salon-adl] .admin-content-container {
+    padding-bottom: calc(102px + env(safe-area-inset-bottom));
+  }
+  [data-salon-adl] header {
+    padding-top: calc(8px + env(safe-area-inset-top));
+  }
+  [data-salon-adl] header button {
+    min-height: 36px;
+  }
+  [data-salon-adl] header button:has(.lucide-map-pin) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  [data-salon-adl] header button:has(.lucide-map-pin) > span {
+    flex-shrink: 1;
+  }
+  [data-salon-adl] main [role='tablist'] [role='tab'] {
+    min-height: 40px;
+  }
+  html:has([data-salon-adl])
+    :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select):focus {
+    font-size: 16px;
+  }
+  html:has([data-salon-adl]) [data-ui='window']:not(.overflow-hidden, .overflow-y-hidden, [class*='max-h-']) {
+    inline-size: min(94vw, 100%);
+    max-height: calc(96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    scroll-padding-block: 20px;
+  }
+  html:has([data-salon-adl]) [data-ui='window'] [role='combobox'],
+  html:has([data-salon-adl]) :is([role='menuitem'], [role='option']) {
+    min-height: 44px;
+  }
+  html body [data-salon-adl] > aside {
+    inset-block: 0;
+    border-radius: 0 24px 24px 0;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  }
+}
+@media (max-width: 375px) {
+  [data-salon-adl] nav[data-testid='mobile-bottom-navbar'] a span {
+    letter-spacing: -0.045em;
+  }
+  html body [data-salon-adl] [data-ui='day-stepper'] button {
+    padding-inline: 4px;
+    min-width: 32px;
+    font-size: 11px;
+  }
+  [data-salon-adl] [data-ui='day-stepper'] button:nth-child(2) {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes salon-rise {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  [data-salon-adl] main > [class]:first-child,
+  [data-salon-adl='login'] > div:last-child,
+  [data-salon-adl] [role='tabpanel'][data-state='active'] {
+    animation: salon-rise 0.26s cubic-bezier(0.2, 0.82, 0.28, 1);
+  }
+  [data-salon-adl] [data-revenue] {
+    animation: salon-rise 0.34s var(--spring) backwards;
+  }
+  [data-salon-adl] :nth-child(2) > [data-revenue] {
+    animation-delay: 35ms;
+  }
+  [data-salon-adl] :nth-child(3) > [data-revenue] {
+    animation-delay: 70ms;
+  }
+  [data-salon-adl] :nth-child(4) > [data-revenue] {
+    animation-delay: 105ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has([data-salon-adl]) body * {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html:has([data-salon-adl]) {
+    --glass: hsl(var(--card));
+    --border: 35 6% 50% !important;
+  }
+  html body [data-salon-adl] :is(header, nav[data-testid]) {
+    backdrop-filter: none !important;
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  html:has([data-salon-adl]) {
+    --glass: hsl(var(--card));
+  }
+}
+@supports (corner-shape: squircle) {
+  [data-salon-adl] :is([data-ui='panel'], [data-ui='day-banner'], aside nav a) {
+    corner-shape: superellipse(1.45);
+  }
+}
+/* Keep legacy HR utility overrides from dimming actions on dark surfaces. */
+html.admin-theme-hr:has([data-salon-adl]) body,
+html.admin-theme-hr:has([data-salon-adl]) [data-salon-adl].admin-theme-hr {
+  --primary: 248 62% 48% !important;
+}
+html.admin-theme-hr.dark:has([data-salon-adl]) body,
+html.admin-theme-hr.dark:has([data-salon-adl]) [data-salon-adl].admin-theme-hr {
+  --primary: 250 97% 81% !important;
+  --primary-foreground: 250 48% 14%;
+  --accent-foreground: 246 96% 88% !important;
+  --muted-foreground: 236 18% 75%;
+  --foreground: 242 40% 95%;
+}
+html.dark.admin-theme-hr:has([data-salon-adl])
+  :is(button, a, svg):is(.text-amber-500, .text-amber-600, .text-amber-400, .text-indigo-500) {
+  color: var(--foil) !important;
+}
+html body [data-salon-adl] [data-ui='day-banner'] > div > button {
+  color: #fff !important;
+  background: #17120f66 !important;
+  border-color: #ffffff55 !important;
+  border-width: 1px;
+}
+html body [data-salon-adl] [data-ui='day-banner'] > div > button:hover {
+  background: #17120faa !important;
+}
+html body [data-salon-adl] [data-ui='day-banner'] > div > button:focus-visible,
+html body [data-salon-adl] aside a:focus-visible {
+  outline-color: var(--foil);
+}
+html body [data-salon-adl] header [aria-label="Today's salon status"] button > span > span:first-child {
+  font-size: 10px;
+}
+[data-salon-adl] [data-ui='day-banner'] [data-ui='day-stepper'] button span {
+  min-width: 0;
+}
+html body [data-salon-adl] nav[data-testid='mobile-bottom-navbar'] a[data-selected] {
+  background: transparent;
+}
+[data-salon-adl] nav[data-testid='mobile-bottom-navbar'] > div::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 2px;
+  width: calc((100% - 4px) / 5);
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 18px;
+  background: hsl(var(--accent));
+  box-shadow: inset 0 1px var(--tip);
+  transition:
+    translate 0.38s var(--spring),
+    opacity 0.15s;
+  opacity: 0;
+}
+[data-salon-adl] nav[data-testid='mobile-bottom-navbar'] > div:has(a[data-selected])::before {
+  opacity: 1;
+}
+[data-salon-adl] nav[data-testid='mobile-bottom-navbar'] > div:has(a:nth-child(2)[data-selected])::before {
+  translate: 100% 0;
+}
+[data-salon-adl] nav[data-testid='mobile-bottom-navbar'] > div:has(a:nth-child(3)[data-selected])::before {
+  translate: 200% 0;
+}
+[data-salon-adl] nav[data-testid='mobile-bottom-navbar'] > div:has(a:nth-child(4)[data-selected])::before {
+  translate: 300% 0;
+}
+[data-salon-adl] nav[data-testid='mobile-bottom-navbar'] > div:has(a:nth-child(5)[data-selected])::before {
+  translate: 400% 0;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  html:has([data-salon-adl]) {
+    --spring: linear(0, 0.063 4%, 0.24 8%, 0.54 18%, 0.78 29%, 0.93 40%, 1.008 55%, 1.016 65%, 1);
+  }
+}
+@media (max-height: 440px) and (max-width: 767px) {
+  html body [data-salon-adl] nav[data-testid='mobile-bottom-navbar'] {
+    bottom: env(safe-area-inset-bottom);
+    padding: 1px;
+  }
+  [data-salon-adl] nav[data-testid='mobile-bottom-navbar'] > div {
+    height: 48px;
+  }
+}
+
+/* Reserve room for both floating controls while booking on a phone. */
+@media (max-width: 767px) {
+  [data-salon-adl] [data-ui="selection-bar"],
+  html:has([data-salon-adl]) [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+  [data-salon-adl] main:has([data-ui="selection-bar"]) {
+    padding-bottom: calc(180px + env(safe-area-inset-bottom, 0px));
+  }
+  html:has([data-salon-adl] [data-ui="selection-bar"]) [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(158px + env(safe-area-inset-bottom, 0px));
+  }
+}

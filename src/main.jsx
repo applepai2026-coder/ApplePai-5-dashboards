@@ -17,6 +17,7 @@ const Distributor = lazy(() => import('./features/distributor/Distributor'))
 const Partner = lazy(() => import('./features/partner/Partner'))
 const Admin = lazy(() => import('./features/admin/Admin'))
 const Developer = lazy(() => import('./features/developer/Developer'))
+const CRMPreview = lazy(() => import('./features/CRMPreview'))
 
 function Loading() {
   return (
@@ -85,8 +86,13 @@ function App() {
   return (
     <>
       <Connection />
-      <InstallDialog />
+      {!pathname.startsWith('/crm-preview') && <InstallDialog />}
       <Routes>
+        <Route path="/crm-preview/:role?" element={
+          <PageBoundary>
+            <Suspense fallback={<Loading />}><CRMPreview /></Suspense>
+          </PageBoundary>
+        } />
         <Route path="/install" element={<InstallPage />} />
         <Route
           path="/admin/:page?/:focus?"

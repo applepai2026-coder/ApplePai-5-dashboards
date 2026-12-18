@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+import { Button } from '../components/ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
@@ -78,6 +80,13 @@ export default function Gallery({ embedded = false }) {
   function step(n) {
     choose(roles[(roles.indexOf(role) + n + 4) % 4])
   }
+  const launch = (
+    <Button asChild>
+      <Link to={'/crm-preview/' + role.toLowerCase() + (mobile ? '?view=mobile' : '')}>
+        Try {role} demo <Maximize2 size={16} aria-hidden="true" />
+      </Link>
+    </Button>
+  )
   function controls() {
     return (
       <div className="tools">
@@ -103,8 +112,9 @@ export default function Gallery({ embedded = false }) {
       <Heading>
         Inside <em>ApplePai.</em>
       </Heading>
-      <p>Switch roles and devices to explore the salon CRM. Open a preview for a closer look.</p>
+      <p>Choose a role and screen size. Enlarge the sample screen or try the working demo with fictional data.</p>
       {controls()}
+      <div className="buttons">{launch}</div>
       <Dialog.Root
         open={open}
         onOpenChange={(v) => {
@@ -159,6 +169,7 @@ export default function Gallery({ embedded = false }) {
                   <ChevronRight />
                 </button>
               </div>
+              <div className="buttons">{launch}</div>
               <DashboardPreview key={role} {...{ role, mobile, step, zoom }} expanded />
             </motion.div>
           </Dialog.Content>

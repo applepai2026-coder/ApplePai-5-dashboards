@@ -1,0 +1,290 @@
+/* Branch Manager · Classic Gold pairs champagne controls with deep green.
+   HR Modern inherits the shared indigo palette, including its dark materials. */
+html:not(.admin-theme-hr):has([data-salon-manager]:not([data-manager-palette="deep-indigo"])) {
+  --night: #102c29;
+  --gleam: #29685b;
+  --foil: #ffe4ab;
+  --metal: linear-gradient(116deg,#ffe7b7,#efc77d 62%,#f6d89d);
+  --metal-ink: #322509;
+  --shade: 165 30% 13%;
+  --accent: 162 30% 92%;
+  --accent-foreground: 166 52% 21%;
+  --ring: 168 52% 32%;
+}
+html:not(.admin-theme-hr,.dark):has([data-salon-manager]:not([data-manager-palette="deep-indigo"])) {
+  --background: 150 11% 96%;
+  --border: 155 11% 86%;
+  --muted: 158 13% 93%;
+  --foreground: 163 23% 13%;
+  --muted-foreground: 162 8% 36%;
+  --input: 157 11% 78%;
+}
+html.dark:not(.admin-theme-hr):has([data-salon-manager]:not([data-manager-palette="deep-indigo"])) {
+  --background: 166 15% 7%;
+  --card: 164 14% 12%;
+  --border: 165 10% 23%;
+  --muted: 163 10% 17%;
+  --accent: 163 26% 19%;
+  --accent-foreground: 160 55% 79%;
+  --ring: 164 46% 64%;
+}
+[data-salon-manager] {
+  --branch-accent: hsl(var(--accent-foreground));
+  --surface-line: 1px solid hsl(var(--border));
+  --inset: clamp(14px, 2cqi, 24px);
+}
+[data-salon-manager] [data-ui="assigned-branch"] {
+  background: hsl(var(--card));
+  border: var(--surface-line);
+  border-radius: 14px;
+  max-width: min(32vw,310px);
+  min-height: 39px;
+  box-shadow: var(--panel-shadow);
+}
+html body [data-salon-manager] header [data-ui="assigned-branch"] > span:last-child {
+  background: hsl(var(--accent)) !important;
+  color: var(--branch-accent) !important;
+  letter-spacing: .06em;
+  border-radius: 7px;
+  padding: 4px 7px;
+  font-size: 9px;
+}
+[data-salon-manager] header [aria-label="Today's salon status"] button > span > span:last-child {
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+}
+[data-salon-manager] header [aria-label="Today's salon status"] button > span > span:first-child > span {
+  font-size: 10px;
+}
+[data-salon-manager] header button:has(.lucide-bell) {
+  border-radius: 50%;
+}
+[data-salon-manager] header button:has([role="img"]) {
+  min-width: 0;
+}
+[data-salon-manager] main {
+  --list-radius: 17px;
+  padding-inline: clamp(14px, 2.2vw, 40px);
+}
+[data-salon-manager] main h1 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-salon-manager] main h1 + p {
+  line-height: 1.55;
+  max-width: 76ch;
+}
+[data-salon-manager] main:not([data-manager-page="overview"]) h1 > svg {
+  color: var(--branch-accent);
+  width: 1.55em;
+  height: 1.55em;
+  padding: .3em;
+  background: hsl(var(--accent));
+  border-radius: .48em;
+}
+[data-salon-manager] [data-ui="day-banner"] h1 {
+  color: #fff;
+  text-shadow: 0 1px 5px #0002;
+}
+[data-salon-manager] [data-ui="day-banner"]::before {
+  opacity: .72;
+}
+[data-salon-manager] [data-ui="day-banner"] [data-ui="day-stepper"] {
+  box-shadow: inset 0 1px 0 #ffffff14,0 3px 10px #0001;
+}
+html body [data-salon-manager] #dashboard-revenue-cards [data-revenue="appointment"] {
+  --tone: var(--branch-accent);
+  background: linear-gradient(130deg,hsl(var(--card)) 54%,hsl(var(--accent)/.38)) !important;
+}
+html body [data-salon-manager] #dashboard-revenue-cards .grid > :first-child [data-revenue],
+html body [data-salon-manager] #dashboard-revenue-cards .grid > [data-revenue]:first-child {
+  border-color: color-mix(in srgb,var(--branch-accent) 26%,hsl(var(--border))) !important;
+  background: linear-gradient(115deg,hsl(var(--accent)),hsl(var(--card))) !important;
+}
+[data-salon-manager] [data-ui="revenue-divider"] {
+  height: 52px;
+}
+[data-salon-manager] [data-ui="revenue-divider"] > div {
+  border-bottom: var(--surface-line);
+}
+html body [data-salon-manager] [aria-controls="dashboard-revenue-cards"] {
+  height: 36px;
+  width: 40px;
+  border: var(--surface-line);
+  box-shadow: var(--panel-shadow);
+  color: var(--branch-accent);
+  background: hsl(var(--card));
+}
+[data-salon-manager] #tabs-section [role="tablist"] {
+  height: auto;
+  padding: 5px;
+  gap: 4px;
+  scroll-snap-type: x proximity;
+}
+[data-salon-manager] #tabs-section [role="tab"] {
+  margin-inline: 0;
+  scroll-snap-align: start;
+  min-height: 40px;
+}
+[data-salon-manager] #tabs-section [role="tab"] > span {
+  box-shadow: none;
+  min-width: 18px;
+  line-height: 1.3;
+}
+[data-salon-manager] #tabs-section [data-ui="panel"] > div:first-child.border-b {
+  border-color: hsl(var(--border));
+  padding: var(--inset);
+}
+:is([data-salon-manager],[data-salon-staff]) [data-visit] {
+  border-radius: var(--list-radius);
+  border: var(--surface-line);
+  box-shadow: inset 3px 0 0 hsl(var(--primary)/.65);
+  padding: 15px 15px 15px 18px;
+  min-width: 0;
+  transition: box-shadow .2s, border-color .2s, scale .24s var(--spring);
+}
+:is([data-salon-manager],[data-salon-staff]) [data-visit="completed"] {
+  box-shadow: inset 3px 0 0 #269975;
+}
+:is([data-salon-manager],[data-salon-staff]) [data-visit="cancelled"] {
+  box-shadow: inset 3px 0 0 #d45567;
+}
+:is([data-salon-manager],[data-salon-staff]) [data-visit] .font-black {
+  font-weight: 680;
+}
+:is([data-salon-manager],[data-salon-staff]) [data-visit] .lucide-clock {
+  stroke-width: 1.8;
+}
+@media (hover:hover) {
+  :is([data-salon-manager],[data-salon-staff]) [data-visit].cursor-pointer:hover,
+  :is([data-salon-manager],[data-salon-staff]) [data-visit]:focus-within {
+    border-color: var(--branch-accent);
+  }
+  [data-salon-manager] main tbody tr:hover {
+    background-color: hsl(var(--accent)/.6);
+  }
+}
+:is([data-salon-manager],[data-salon-staff]) [data-visit].cursor-pointer:active {
+  scale: .995;
+}
+ :is([data-salon-manager] [data-manager-page="booking"],[data-salon-staff] main) div:has(> [data-ui="booking-nav"]) {
+  border: var(--surface-line);
+  border-radius: 19px;
+  background: var(--glass);
+  box-shadow: var(--panel-shadow);
+  padding: 5px;
+}
+:is([data-salon-manager],[data-salon-staff]) [data-ui="booking-nav"] {
+  gap: 4px;
+}
+:is([data-salon-manager],[data-salon-staff]) [data-ui="booking-nav"] button {
+  min-height: 44px;
+  font-weight: 620;
+  border-radius: 14px;
+}
+html body :is([data-salon-manager],[data-salon-staff]) [data-ui="booking-nav"] [aria-pressed=true] {
+  background: var(--night) !important;
+  color: var(--foil) !important;
+  box-shadow: inset 0 1px 0 #ffffff35,0 3px 6px #0001 !important;
+}
+[data-salon-manager] main:is([data-manager-page="customers"],[data-manager-page="inventory"],[data-manager-page="purchases"]) input[type="search"],
+[data-salon-manager] main input[placeholder*="Search" i] {
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--input));
+  height: 44px;
+  border-radius: 15px;
+}
+[data-salon-manager] main table th {
+  letter-spacing: .015em;
+  white-space: nowrap;
+}
+[data-salon-manager] main td {
+  vertical-align: middle;
+}
+[data-salon-manager] main:is([data-manager-page="payments-tally"],[data-manager-page="expenses"],[data-manager-page="tally"]) :is(td,input) {
+  font-variant-numeric: tabular-nums;
+}
+[data-salon-manager] main:is([data-manager-page="schedule"],[data-manager-page="attendance"]) .grid.grid-cols-2 > [data-ui="panel"] {
+  min-width: 0;
+}
+[data-salon-manager] main:is([data-manager-page="schedule"],[data-manager-page="attendance"]) .grid.grid-cols-2 > [data-ui="panel"] .text-2xl {
+  font-weight: 670;
+  letter-spacing: -.035em;
+}
+[data-salon-manager] [aria-label="Export Center"] > h2 {
+  color: var(--branch-accent);
+}
+[data-salon-manager] main [data-ui="panel"] > .border-b-2 {
+  border-bottom-width: 1px;
+  border-color: hsl(var(--border));
+}
+[data-salon-manager] main:is([data-manager-page="notifications"],[data-manager-page="settings"],[data-manager-page="profile"]) {
+  max-width: 1380px;
+}
+@container admin-content (max-width: 960px) {
+  [data-salon-manager] [data-ui="stock-totals"] {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+[data-salon-manager] [data-ui="stock-totals"] h3.truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+@container admin-content (max-width: 480px) {
+  [data-salon-manager] [data-ui="stock-totals"] .justify-between > div:has(> svg) {
+    display: none;
+  }
+}
+@container admin-content (max-width: 660px) {
+  [data-manager-page="customers"] .grid.items-stretch.grid-cols-2 {
+    grid-template-columns: minmax(0,1fr);
+  }
+  [data-salon-manager] main [data-ui="panel"] > .p-6 {
+    padding-inline: 14px;
+  }
+  :is([data-salon-manager],[data-salon-staff]) [data-ui="booking-nav"] {
+    grid-template-columns: minmax(48px,.82fr) minmax(62px,1fr) minmax(78px,1.22fr) minmax(57px,.96fr);
+    scroll-snap-type: x proximity;
+  }
+  :is([data-salon-manager],[data-salon-staff]) [data-ui="booking-nav"] button {
+    scroll-snap-align: center;
+    font-size: clamp(10px, 3cqi, 12px);
+  }
+  :is([data-salon-manager],[data-salon-staff]) [data-ui="booking-nav"] button > svg {
+    display:none;
+  }
+  :is([data-salon-manager],[data-salon-staff]) [data-visit] {
+    padding: 13px 12px 13px 15px;
+  }
+  [data-salon-manager] main [role="tablist"].flex {
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 767px) {
+  [data-salon-manager] [data-ui="assigned-branch"] {
+    max-width: 100%;
+    min-height: 36px;
+    padding-inline: 7px;
+  }
+  html body [data-salon-manager] [data-ui="assigned-branch"] .bg-clip-text {
+    font-size: 12px;
+  }
+  [data-salon-manager] [data-ui="assigned-branch"] > span:first-of-type {
+    max-width: none;
+    flex-shrink: 1;
+  }
+  [data-salon-manager] :is(input:not([type=checkbox],[type=radio]),textarea,select) {
+    font-size: 16px;
+  }
+  [data-salon-manager] [data-ui="day-stepper"] button,
+  [data-salon-manager] #tabs-section [role="tab"] {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+  :is([data-salon-manager],[data-salon-staff]) [data-ui="booking-nav"] { background: hsl(var(--card)); }
+  :is([data-salon-manager],[data-salon-staff]) [data-visit] { border-color: currentColor; }
+}

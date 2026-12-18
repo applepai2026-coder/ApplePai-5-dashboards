@@ -1,0 +1,8 @@
+/ApplePai*/
+/public/crm-preview/app/
+node_modules/
+dist/
+.env*
+.git/
+.vercel/
+*.log

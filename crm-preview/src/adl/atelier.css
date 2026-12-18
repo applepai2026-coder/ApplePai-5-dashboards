@@ -1,0 +1,135 @@
+/* Salon ADL 2.0 · Plum, champagne and warm ivory */
+html:has([data-salon-client]),.salon-client-loader {
+  --ink:#321731;
+  --bronze:#743451;
+  --cream:#fbf7f6;
+  --foreground:304 34% 15%;
+  --background:12 33% 98%;
+  --primary:328 41% 32%;
+  --ring:330 45% 40%;
+  --border:338 23% 89%;
+  --input:328 16% 77%;
+  --muted:340 29% 95%;
+  --accent:337 43% 93%;
+  --accent-foreground:322 37% 26%;
+  --plum:linear-gradient(117deg,#371734,#803758);
+  --champagne:linear-gradient(122deg,#fff0dc,#efc198 70%,#ffdeba);
+  --client-panel:inset 0 1px #fffd,0 1px 3px #35112809,0 12px 28px -15px #511a3626;
+  --client-float:inset 0 1px #fffd,0 2px 6px #3511280c,0 15px 34px -10px #38162b36;
+}
+@supports (animation-timing-function:linear(0,1)) {
+  html:has([data-salon-client]) {--client-ease:linear(0,.055,.178,.335,.51,.665,.78,.87,.94,.982,1.006,1.015,1.013,1.006,1)}
+}
+[data-salon-client]:not([data-salon-client=styles]) {background-color:var(--cream);color:var(--ink)}
+html:has([data-salon-client]) :is(button,a,input,select,textarea,[tabindex]):focus-visible {outline-color:var(--bronze)}
+[data-salon-client] :is(.no-scrollbar,.overflow-x-auto,.overflow-x-scroll,.salonRail) {scrollbar-width:none}
+[data-salon-client] :is(.no-scrollbar,.overflow-x-auto,.overflow-x-scroll,.salonRail)::-webkit-scrollbar {display:none}
+[data-salon-client] header.sticky {box-shadow:inset 0 -1px #ffffff85,0 4px 20px #35112808}
+[data-salon-client] header nav {background:#4214360a}
+[data-salon-client] header nav a[aria-current] {color:#fff;background:var(--plum)}
+[data-salon-client] .glass-footer ul::before {background:var(--plum);box-shadow:inset 0 1px #fff5,0 4px 10px -3px #42143255}
+[data-salon-client] .glass-footer a[aria-current] {color:white}
+[data-salon-client] .glass-footer a[aria-current] svg {color:#ffe1c0}
+[data-salon-client] :is([data-client-action=book],[data-client-product] > button:enabled,[data-client-booking] button[type=submit]:enabled) {
+  background:var(--plum);color:white;border-color:#43102d24;
+  box-shadow:inset 0 1px #ffffff38,0 2px 3px #36152e09,0 7px 16px -6px #45133354;
+}
+[data-salon-client] [data-client-action=book] svg {color:#ffe3bf}
+.salonSlides {width:100%;position:relative;isolation:isolate;overflow:hidden;background:#271326;user-select:none;aspect-ratio:9/10;min-height:300px;max-height:460px}
+.salonSlides.studioSlides {aspect-ratio:auto;max-height:none;height:520px}
+@media(min-width:1280px){.salonSlides.studioSlides {height:540px}}
+@media(min-width:640px) and (max-width:1023px){.salonSlides {aspect-ratio:21/10;min-height:380px}}
+.salonViewport {position:absolute;inset:0;overflow:hidden;cursor:grab}
+.salonViewport:active {cursor:grabbing}
+.salonTrack {display:flex;height:100%;touch-action:pan-y pinch-zoom}
+.salonTrack picture {flex:0 0 100%;min-width:0;overflow:hidden}
+.salonTrack img {width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.salonControls {
+  position:absolute;left:50%;translate:-50% 0;bottom:46px;max-width:94%;
+  display:flex;align-items:center;padding:0 3px;
+  border-radius:28px;border:1px solid #ffffff54;
+  background:#1b0b1fc4;color:white;
+  backdrop-filter:blur(16px) saturate(145%);
+  box-shadow:inset 0 1px #ffffff21,0 5px 14px #16071638;
+}
+.studioSlides .salonControls {bottom:18px}
+.salonControls button,.railControls button {display:grid;place-items:center;height:42px;width:40px;cursor:pointer;border-radius:50%}
+.salonControls button:last-child {border-left:1px solid #ffffff42;border-radius:0 22px 22px 0}
+.salonControls .salonDot {width:30px}
+.salonControls .salonDot::before {content:"";border-radius:10px;width:7px;height:7px;background:#ffffff96;transition:width .3s var(--client-ease)}
+.salonControls .salonDot[aria-current] {background:none}
+.salonControls .salonDot[aria-current]::before {width:23px;background:var(--champagne)}
+[data-client-hero] .salonControls .salonDot::after {display:none}
+[data-client-hero] .salonControls button:focus-visible {outline:2px solid white;outline-offset:-4px;box-shadow:none}
+.railControls {display:flex;justify-content:center;gap:10px;margin-top:10px}
+.railControls button {background:hsl(var(--accent));color:var(--ink)}
+.railControls button:disabled {opacity:.45}
+@media(max-width:639px) {
+  .salonRail:has([data-client-product]) {display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:2px 2px 10px}
+  .salonRail [data-client-product] {height:auto;flex:0 0 65%;scroll-snap-align:start}
+  .salonRail [data-client-product] > a > div:first-child {aspect-ratio:1.4;height:auto}
+}
+[data-client-sheet]::before {background:#70304740}
+[data-client-segment] {background:#f4ecee;isolation:isolate;position:relative}
+[data-client-segment] button {flex:1 1 50%;min-width:0;min-height:38px;transition:color .2s}
+[data-client-segment] button[aria-pressed=true] {background:transparent;box-shadow:none;color:white}
+[data-client-segment]::before {
+  content:"";position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);z-index:-1;
+  border-radius:30px;background:var(--plum);box-shadow:0 3px 9px #49163324;transition:translate .34s var(--client-ease)
+}
+[data-client-segment]:has(button:nth-child(2)[aria-pressed=true])::before {translate:100%}
+[data-salon-client] [data-client-treatment] .bg-gradient-to-t {background:linear-gradient(0deg,#180819ef,transparent 80%)}
+[data-salon-client] [data-client-product] button[aria-label$="wishlist"] {
+  background:#fffffff2;box-shadow:0 2px 5px #3217311c;min-height:36px;min-width:36px
+}
+[data-salon-client] [data-client-product] button[aria-label$="wishlist"] svg {width:16px;height:16px}
+[data-salon-client] [data-client-product] button[aria-label="Add to wishlist"] svg {color:var(--ink)}
+[data-client-cart] button.bg-gradient-to-r,[data-client-detail] button.bg-gradient-to-r {background:var(--champagne);color:var(--ink)}
+[data-salon-client=styles] > div:has(> [data-client-reels]) {background:radial-gradient(ellipse at center,#632d4b,#1c0e1d 76%)}
+[data-client-reels] button[aria-pressed=true] {box-shadow:inset 0 1px #ffffff87,0 4px 12px #1e061d40}
+[data-client-branch] :is(a,button) {border-radius:15px;min-height:44px}
+[data-salon-client] #service-catalog article[aria-pressed=true] button {background:var(--plum);color:white;border-color:var(--bronze)}
+[data-salon-client] [data-client-segment] {min-width:166px}
+[data-salon-client] [data-client-segment] button {padding-inline:7px;justify-content:center}
+
+[data-client-treatment] {box-shadow:inset 0 1px #fff5,0 4px 9px -3px #37152832}
+[data-client-featured] a[href$="/products"] {flex-shrink:0}
+[data-salon-client] :is([data-client-product],[data-client-branch],#service-catalog article) {
+  transition:box-shadow .22s,border-color .2s,scale .28s var(--client-ease);
+  overflow-wrap:anywhere;
+}
+[data-salon-client] #service-catalog article[aria-pressed=true],
+[data-client-booking] :is([aria-current=step],button[aria-pressed=true]) {background:#fcf1f4;border-color:var(--bronze)}
+[data-salon-client] #service-catalog article button {width:38px;height:38px}
+[data-client-product] button[class*="border-stone"]:not([aria-label]):enabled {background:var(--plum);color:white;border-color:transparent;min-height:34px}
+[data-client-branch] {background:linear-gradient(130deg,#fff 65%,#fcf1f4)}
+[data-salon-client=account] main [data-client-profile].bg-card,[data-client-selection] > div {
+  background:radial-gradient(ellipse 70% 140% at 100% 110%,#a35b63,transparent),linear-gradient(120deg,#241026,#623050);
+  box-shadow:inset 0 1px #fff4,0 12px 26px -12px #4c1f4066;
+}
+[data-client-profile] {border-radius:26px}
+[data-client-tabs] {background:#210d244a}
+[data-client-booking] section {transition:background-color .22s,border-color .22s,box-shadow .22s}
+[data-client-cart] {border-radius:26px 0 0 26px}
+[data-client-cart] button[type=submit]:enabled {background:var(--plum);color:white}
+[data-salon-client] footer {background:linear-gradient(#faf4f3,#f0e6e7)}
+@media(hover:hover) {
+  .salonControls button:hover {background-color:#ffffff20}
+  [data-salon-client] :is([data-client-product],[data-client-branch],#service-catalog article:not([aria-pressed=true])):hover {box-shadow:var(--client-float)}
+}
+@media(max-width:767px) {
+  html:has([data-salon-client]),html:has([data-salon-client]) body,[data-salon-client] .overflow-y-auto {scrollbar-width:none}
+  [data-salon-client] :is(input,textarea,select) {font-size:16px}
+  [data-client-cart] {border-radius:0}
+  [data-client-featured] {margin-inline:0}
+  [data-client-sheet] {padding-top:22px}
+}
+@supports(corner-shape:squircle) {
+  :is(.studioSlides,[data-client-profile],[data-client-services],[data-client-featured],[data-client-booking] section,[data-client-selection] > div) {corner-shape:squircle}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  .salonControls {background:#281328;backdrop-filter:none}
+}
+@media(prefers-reduced-motion:reduce) {
+  [data-salon-client] *::before,[data-salon-client] *::after {transition:none!important;animation:none!important}
+}
