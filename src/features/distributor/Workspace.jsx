@@ -1,3 +1,4 @@
+import {ResetAccess} from '../ManageAccess'
 import { active, assignmentStatus, canAssign, saleStatus } from './sales'
 export { active } from './sales'
 import { motion, useDragControls } from 'motion/react'
@@ -300,7 +301,7 @@ export function RecordDialog({ modal, close }) {
                   <>
                     {field('name', 'Full name')}
                     {field('email', 'Work email', 'email')}
-                    {field('phone', 'Phone (optional)', 'tel', { optional: true })}
+                    {field('phone', 'Mobile username', 'tel', { pattern:'[6-9][0-9]{9}',readOnly:!!row.phone })}
                     {row.id ? (
                       row.status === 'Pending' ? <p>Awaiting Admin approval</p> : field('status', 'Membership', ['Active', 'Inactive'])
                     ) : (
@@ -365,6 +366,10 @@ export function RecordDialog({ modal, close }) {
             ) : (
               <>
                 <div className="dActions">
+                  {remote&&!remote.readOnly&&type==='partners'&&row.status==='Active'&&<>
+                    <button className="dBtn" onClick={()=>remote.inspect(row.id)}>View dashboard</button>
+                    <ResetAccess remote={remote} user={row}/>
+                  </>}
                   {canEdit && (
                     <button className="dBtn" onClick={() => show(type, row, true)}>
                       Edit {labels[type].toLowerCase()}

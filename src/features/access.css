@@ -1,0 +1,48 @@
+.apAccess{--c:#274fda;--deep:#102475;--bright:#649aff;--surface:#fff;--text:#121c35;--soft:#596680;--line:#dce2ee;min-height:100dvh;display:grid;place-items:center;padding:clamp(16px,4vw,72px);background:radial-gradient(ellipse at 22% 10%,color-mix(in srgb,var(--bright) 16%,transparent),transparent 56%),#f3f6fc;color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif}
+.apAccess[data-role=Distributor]{--c:#5040c8;--deep:#251677;--bright:#9783ff}
+.apAccess[data-role=Partner]{--c:#075bd2;--deep:#06358e;--bright:#33bbff}
+.apAccess[data-role=Developer]{--c:#613ac6;--deep:#311473;--bright:#bc86ff}
+.apPane{display:grid;grid-template-columns:46% 54%;width:min(990px,100%);min-height:578px;padding:10px;background:var(--surface);box-shadow:0 3px 8px #10173508,0 24px 78px #17265517;border:1px solid var(--line);border-radius:38px}
+.apScene{position:relative;isolation:isolate;overflow:hidden;color:white;display:flex;flex-direction:column;justify-content:space-between;padding:36px;border-radius:28px;background:radial-gradient(ellipse at 94% 7%,var(--bright),transparent 55%),linear-gradient(155deg,var(--c) 15%,var(--deep));box-shadow:inset 0 1px 1px #fff6}
+.apBrand,.apRole,.apInput,.apSubmit{display:flex;align-items:center;gap:10px}
+.apBrand{font-size:22px;font-weight:700;letter-spacing:-.045em}
+.apBrand img{width:28px;filter:brightness(0) invert(1)}
+.apOrbit{position:relative;display:grid;place-items:center;width:min(100%,320px);aspect-ratio:1;margin:auto}
+.apOrbit>*{position:absolute;border:1px solid #ffffff45;display:grid;place-items:center}
+.apOrbit i{width:68%;aspect-ratio:1;border-radius:50%}
+.apOrbit i:nth-child(2){width:104%;opacity:.7}
+.apOrbit i:nth-child(3){width:142%;opacity:.44}
+.apOrbit b,.apOrbit span{width:38%;aspect-ratio:1;border-radius:30%;background:linear-gradient(140deg,#ffffff50,#ffffff0a);backdrop-filter:blur(14px);box-shadow:inset 1px 2px 2px #fffb,0 14px 40px #08114854;transform:rotate(-9deg);animation:apRise .65s cubic-bezier(.15,.8,.25,1)}
+.apOrbit span{width:18%;left:0;bottom:21%;transform:rotate(10deg)}
+.apOrbit span:last-child{inset:14% 6% auto auto;transform:rotate(14deg)}
+.apOrbit svg{width:52%;height:52%;stroke-width:1.6}
+.apCaption strong{font-size:clamp(22px,2.2vw,32px);letter-spacing:-.045em}
+.apCaption p{margin:6px 0 0;opacity:.9;max-width:29ch}
+.apLogin{align-self:center;padding:clamp(28px,5vw,76px)}
+.apRole{color:var(--c);font-weight:650;font-size:13px}
+.apLogin h1{font-size:clamp(29px,3vw,40px);line-height:1.12;letter-spacing:-.055em;margin:16px 0 10px;color:inherit;font-family:inherit;font-weight:670}
+.apLogin p,.apLogin [role=status]{color:var(--soft);margin:0;font-size:14px}
+.apLogin form{display:grid;gap:20px;margin:30px 0 12px}
+.apLogin label{display:grid;gap:7px;font-size:13px;font-weight:600}
+.apInput{height:53px;padding:0 14px;color:var(--soft);border:1px solid var(--line);border-radius:15px;transition:box-shadow .18s,border-color .18s}
+.apInput:focus-within{border-color:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 13%,transparent)}
+.apInput input{min-width:0;width:0;flex:1;background:none;color:var(--text);padding:0;outline:none;border:0;box-shadow:none;font:inherit;font-size:16px;font-weight:400}
+.apInput button{display:grid;place-items:center;width:44px;height:44px;margin-right:-10px}
+.apLogin button,.apLogin summary{cursor:pointer}
+.apSubmit,.apLogin>button{display:flex;align-items:center;justify-content:center;height:52px;border-radius:15px;background:var(--c);color:white;font-weight:600;box-shadow:inset 0 1px 1px #fff5,0 6px 15px color-mix(in srgb,var(--c) 20%,transparent);transition:transform .22s,filter .2s;margin-top:6px;width:100%}
+.apSubmit:hover{filter:brightness(1.07)}.apSubmit:active{transform:scale(.98)}.apSubmit:disabled{opacity:.65}
+.apLogin [role=status]:not(:empty){margin-top:14px;color:var(--text)}
+.apLogin summary{list-style:none;text-align:center;font-size:13px;color:var(--c);padding:12px 0;font-weight:600}
+.apDialog{margin:auto;width:min(420px,92vw);padding:26px;background:Canvas;color:CanvasText;border:none;border-radius:24px;box-shadow:0 25px 70px #0003;font:15px/1.5 Inter,system-ui}
+.apDialog::backdrop{background:#09143477;backdrop-filter:blur(5px)}
+.apDialog code{display:block;overflow-wrap:anywhere;margin:16px 0;user-select:all}
+.apDialog button{margin:12px 8px 0 0;padding:12px 18px;background:#234cd5;color:white;border-radius:14px}
+@keyframes apRise{from{opacity:0;translate:0 14px}}
+@media(max-width:760px){.apAccess{padding:16px;align-items:center}.apPane{max-width:465px;grid-template-columns:100%;min-height:0;padding:7px;border-radius:29px}.apScene{min-height:128px;border-radius:22px;padding:22px;justify-content:center}.apCaption{display:none}.apOrbit{position:absolute;width:166px;right:0}.apBrand{font-size:20px}.apLogin{padding:28px 18px 16px}.apLogin form{margin-top:22px}}
+[data-theme=dark] .apAccess{--surface:#141a2a;--text:#f4f6ff;--soft:#bdc8de;--line:#354059;background:#0d111e;color-scheme:dark}
+[data-theme=dark] .apLogin :is(summary,.apRole){color:#b6c9ff}
+@media(prefers-reduced-motion:reduce){.apAccess *{animation:none!important;transition:none!important}}
+
+.apViewing{position:sticky;top:0;z-index:99999;display:flex;justify-content:center;align-items:center;gap:14px;padding:10px;background:#152248;color:white;font-size:14px}
+.apViewing button{padding:8px 14px;background:#ffffff24;border-radius:14px}
+.apInspect{position:relative;transform:translateZ(0);min-height:100dvh}

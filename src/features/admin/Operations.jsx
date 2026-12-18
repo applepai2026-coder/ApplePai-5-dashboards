@@ -1,3 +1,4 @@
+import {ResetAccess} from '../ManageAccess'
 import { CRM, approveDelivery, fullyPaid, markPaid, successful } from '../business'
 import { assignmentStatus } from '../distributor/sales'
 import { useSearchParams } from 'react-router-dom'
@@ -12,7 +13,7 @@ const priority = ['priority', 'Priority', ['High', 'Medium', 'Low']]
 export function Users() {
   const {
     db: { s, a, d },
-    people,
+    people, remote,
     page,
     form,
     commit,
@@ -35,6 +36,7 @@ export function Users() {
       [
         ['name', 'Full name', 'text', user?.name],
         ['email', 'Email', 'email', user?.email],
+        ['phone','Mobile username','tel',user?.phone,{pattern:'[6-9][0-9]{9}',readOnly:!!user?.phone}],
         ['role', 'Role', choices, user?.role || roleFilter || 'Distributor'],
         ['team', 'Team for marketing partners', opts(s.teams), user?.team, { forRole: 'Partner' }],
         ['area', 'Territory (optional)', 'text', user?.area, optional],
@@ -121,10 +123,11 @@ export function Users() {
           <Info
             avatar
             title={u.name}
-            sub={[u.role, u.email, by(s.teams, u.team)?.name, u.area].filter(Boolean).join(' · ')}
+            sub={[u.role, u.phone, u.email, by(s.teams, u.team)?.name, u.area].filter(Boolean).join(' · ')}
             status={u.status}
           >
             <button onClick={() => edit(u)}>Edit</button>
+            {!remote?.readOnly&&<ResetAccess remote={remote} user={u}/>}
             {u.id !== 'admin' && (
               <>
                 {u.status === 'Active' ? (

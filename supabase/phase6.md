@@ -1,6 +1,6 @@
 # ApplePai operations
 
-Only the four business dashboards use this backend. One company, one workspace. Never import sessionStorage samples. Supabase Auth verifies email accounts. A server-side membership binding pins a verified Auth UUID to one active business account. The initial owner is the confirmed APPLEPAI_ADMIN_EMAIL. All subsequent memberships must be added by Admin or approved after distributor invitation.
+Only the four business dashboards use this backend. One company, one workspace. Never import sessionStorage samples. Mobile usernames map to internal Supabase Auth aliases. Access requires the correct role, an active membership, a matching Auth UUID and a current password version. Only the server provisions accounts.
 
 ## Supabase schema
 
@@ -24,9 +24,17 @@ The browser session used for provisioning is separate from application sign-in. 
 - VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY select the Supabase project. Use the public publishable key.
 - DATABASE_URL is the server-only Supabase PostgreSQL transaction pooler URI with the password URL-encoded. Use a backend connection authorized for the private schema. The server disables prepared statements.
 - CLOUDINARY_URL is the server-only connection string for the edrhskoy environment. This is the Test environment selected during provisioning.
-- APPLEPAI_ADMIN_EMAIL must be the intended first Admin address. Verify this before activation.
+- SUPABASE_SECRET_KEY is a server-only Supabase secret for account administration. Do not use a VITE_ prefix.
+- APPLEPAI_ADMIN_EMAIL is the initial administrator's contact address.
 
-Use Supabase email/password with email confirmation enabled. Confirm the owner account first, then sign in on /admin. An empty workspace only bootstraps the configured owner. Create or approve memberships with their exact email addresses. Share the appropriate dashboard link separately. Each user creates and confirms their own Supabase account and signs in on the correct dashboard. Login addresses remain bound to their Auth UUID. Editing a business profile does not change a Supabase login.
+## First use
+
+For an empty workspace put APPLEPAI_ADMIN_PHONE, APPLEPAI_DISTRIBUTOR_PHONE, APPLEPAI_PARTNER_PHONE and APPLEPAI_DEVELOPER_PHONE in the ignored .vercel/account-setup.env file. Supply the corresponding _NAME and _EMAIL contact fields where applicable. Use distinct Indian mobile numbers. Run the following locally with Node 22.
+
+    node --env-file=.vercel/account-setup.env scripts/provision-business.js --prepare-only
+    node --env-file=.env.local --env-file=.vercel/account-setup.env scripts/provision-business.js --initialize-empty-workspace
+
+The script refuses a nonempty database. Existing teams require an explicit migration before moving from email login. The initial password handoff is in .env.initial-logins.csv and must be kept private. Remove it after secure distribution. Supabase Auth manages permanent passwords. Dashboard sign-in requires changing the temporary password. Admin can reset other active users and inspect their dashboards. Distributors can do the same for active marketing partners in teams they own. Access is read-only and logged. For an administrator who has lost access, use the project owner's recovery process.
 
 ## Release verification
 

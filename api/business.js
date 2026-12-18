@@ -4,6 +4,8 @@ import {v2 as cloudinary} from 'cloudinary'
 import {randomUUID} from 'node:crypto'
 import {assemble,groups,members,scope,merge,check} from '../server/domain.js'
 
+import {managedMember,issuePassword,changePassword} from '../server/access.js'
+import {loginAlias} from '../src/features/mobile.js'
 let pool
 const env=process.env
 const folders={Admin:'expenses',Partner:'visits quotes',Developer:'projects'}
@@ -44,7 +46,7 @@ export default async function business(req,res){
     check(req.method==='POST',405)
     const token=req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
     check(token,401)
-    check(env.DATABASE_URL&&env.VITE_SUPABASE_URL&&env.VITE_SUPABASE_PUBLISHABLE_KEY,503)
+    check(/^postgres(ql)?:\/\//.test(env.DATABASE_URL)&&env.VITE_SUPABASE_URL&&env.VITE_SUPABASE_PUBLISHABLE_KEY,503)
     const auth=createClient(env.VITE_SUPABASE_URL,env.VITE_SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}})
     const {data:{user},error}=await auth.auth.getUser(token)
     check(!error&&user?.email_confirmed_at&&user.email&&!user.is_anonymous,401)
@@ -55,14 +57,39 @@ export default async function business(req,res){
       const [{revision,preferences:prefs}]=await sql`select revision,preferences from applepai_ops.workspace where singleton for update`
       const rows=await sql`select * from applepai_ops.records order by position`
       let db=assemble(rows,prefs)
-      const email=user.email.toLowerCase()
-      const bootstrap=!rows.length&&email===env.APPLEPAI_ADMIN_EMAIL?.toLowerCase()
-      if(bootstrap)db.a.users.push({id:'admin',name:'ApplePai Admin',email,role:'Admin',status:'Active'})
-      const me=members(db).find(m=>m.email.toLowerCase()===email)
-      check(me?.status==='Active'&&me.role===body.role,403)
-      await sql`insert into applepai_ops.identities(user_id,member_id) values(${user.id},${me.id}) on conflict do nothing`
-      const links=await sql`select member_id from applepai_ops.identities where user_id=${user.id} and member_id=${me.id}`
-      check(links.length,403)
+      const [binding]=await sql`select member_id from applepai_ops.identities where user_id=${user.id}`
+      const me=members(db).find(m=>m.id===binding?.member_id)
+      check(me?.status==='Active'&&me.role===body.role&&user.email===loginAlias(me.phone),403)
+      // getUser above verifies the token. Compare its issuance version with current Auth metadata.
+      const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url'))
+      check(user.app_metadata.applepai_member===me.id&&user.app_metadata.password_version&&
+        claims.app_metadata?.password_version===user.app_metadata.password_version,401)
+      let version=Number(revision)
+      async function log(action){
+        version++
+        await sql`update applepai_ops.workspace set revision=${version} where singleton`
+        await sql`insert into applepai_ops.audit(revision,actor,action) values(${version},${user.id},${action})`
+      }
+      if(body.op==='changePassword'){
+        await changePassword(user,body.password)
+        await log('Password changed')
+        return {changed:true}
+      }
+      if(user.app_metadata.change_required){
+        check(body.op==='load',403)
+        return {changeRequired:true}
+      }
+      if(['reset','inspect'].includes(body.op)){
+        const target=managedMember(db,me,body.target)
+        if(body.op==='reset'){
+          check(body.revision===version,409)
+          const temporary=await issuePassword(sql,db,target)
+          await log('Reset password for '+target.id)
+          return {temporary,revision:version}
+        }
+        await log('Viewed dashboard of '+target.id)
+        return {inspection:{me:target,data:scope(db,target,prefs)},revision:version}
+      }
       const view=scope(db,me,prefs)
       if(body.op==='upload'||body.op==='download'){
         check(env.CLOUDINARY_URL,503)
@@ -85,9 +112,8 @@ export default async function business(req,res){
         await sql`insert into applepai_ops.media(id,owner_id,folder,url) values(${id},${user.id},${folder},${asset.secure_url})`
         return {mediaId:id}
       }
-      let version=Number(revision)
       if(body.op==='save'){
-        check(!bootstrap&&body.revision===version,409)
+        check(body.revision===version,409)
         validate(body.data)
         const allowed=mediaIds(view)
         for(const id of mediaIds(body.data))if(!allowed.has(id)){
@@ -96,7 +122,7 @@ export default async function business(req,res){
         }
         try{db=merge(db,me,prefs,body.data)}catch(e){check(false,e.status||422)}
       }else check(body.op==='load',400)
-      if(bootstrap||body.op==='save'){
+      if(body.op==='save'){
         await sync(sql,db,rows)
         version++
         await sql`update applepai_ops.workspace set preferences=${sql.json(prefs)},revision=${version} where singleton`
@@ -107,6 +133,6 @@ export default async function business(req,res){
     send(200,result)
   }catch(e){
     const status=e.status|| (e.code==='23505'?409:500)
-    send(status,{error:({401:'Sign in again.',403:'No active access for this account and dashboard.',409:'Records changed or a duplicate exists. Refresh before retrying.',422:'Check assignment, payment eligibility and required fields.',503:'Server configuration is incomplete.'})[status]||'Could not complete the operation.'})
+    send(status,{error:({401:'Sign in again.',403:'No active access for this account and dashboard.',409:'Records changed or a duplicate exists. Refresh before retrying.',422:'Check assignment, payment eligibility and required fields.',502:'Supabase could not provision this account.',503:'Server configuration is incomplete.'})[status]||'Could not complete the operation.'})
   }
 }

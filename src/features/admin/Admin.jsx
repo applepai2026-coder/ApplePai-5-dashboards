@@ -256,6 +256,7 @@ export default function Admin({remote}) {
     }
   }
   function view(id) {
+    if(remote)return remote.inspect(id)
     commit('Read-only preview · ' + by(users, id).name, () => {}, true)
     go('view', id)
   }

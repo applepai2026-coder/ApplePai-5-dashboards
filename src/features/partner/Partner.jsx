@@ -789,7 +789,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                     <HelpCircle />Contact distributor <ArrowRight />
                   </button>
                 </div>
-                <details className="pCard">
+                {!remote&&<>                <details className="pCard">
                   <summary>Preview options</summary>
                   <PreviewMenu />
                   <label>
@@ -805,7 +805,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                       ))}
                     </select>
                   </label>
-                </details>
+                </details></>}
               </>
             )}
           </main>
@@ -911,7 +911,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                   ) : title === 'Profile & settings' ? (
                     <>
                       <Field name="name" label="Full name" defaultValue={me.name} />
-                      <Field name="phone" label="Mobile" type="tel" optional defaultValue={me.phone} />
+                      <Field name="phone" label="Mobile" type="tel" readOnly={!!remote} optional defaultValue={me.phone} />
                       <Field name="email" label="Email" type="email" readOnly={!!remote} defaultValue={me.email} />
                       <Field
                         name="reminders"

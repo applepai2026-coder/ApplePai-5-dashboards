@@ -1,10 +1,14 @@
 import {cloneElement,useEffect,useRef,useState} from 'react'
 import {createClient} from '@supabase/supabase-js'
+import AccessScreen from './AccessScreen'
+import InspectDashboard from './InspectDashboard'
+import {loginAlias} from './mobile'
 const {VITE_SUPABASE_URL:url,VITE_SUPABASE_PUBLISHABLE_KEY:key}=import.meta.env
 const client=url&&key?createClient(url,key):null
 const style={padding:18,borderRadius:18,background:'Canvas',color:'CanvasText',boxShadow:'0 4px 24px #1232',display:'grid',gap:12}
 export default function Business({role,children}){
   const [snapshot,set]=useState(null), [session,login]=useState(null), [message,say]=useState(''), [busy,wait]=useState(false)
+  const [change,requireChange]=useState(false),[inspection,inspect]=useState(null)
   const active=useRef(null)
   const lock=useRef(false), generation=useRef(0)
   useEffect(()=>{
@@ -14,7 +18,7 @@ export default function Business({role,children}){
       if(event==='SIGNED_IN'&&value?.user.id===active.current)return
       active.current=value?.user.id
       generation.current++
-      set(null);login(value);say('')
+      inspect(null);requireChange(false);set(null);login(value);say('')
     })
     return ()=>{generation.current++;data.subscription.unsubscribe()}
   },[])
@@ -32,7 +36,9 @@ export default function Business({role,children}){
         if([401,403].includes(res.status))set(null)
         throw Error(result.error)
       }
+      if(result.changeRequired)requireChange(true)
       if(result.data)set(result)
+      else if(result.revision)set(prev=>prev&&({...prev,revision:result.revision}))
       return result
     }catch(e){
       say(e.message||'Unable to save. Please retry.')
@@ -43,15 +49,29 @@ export default function Business({role,children}){
   useEffect(()=>{if(session)refresh()},[session,role])
   async function submit(e){
     e.preventDefault()
-    const create=e.nativeEvent.submitter.value==='create'
-    const form=Object.fromEntries(new FormData(e.currentTarget))
+    const {phone,password,confirm}=Object.fromEntries(new FormData(e.currentTarget))
+    if(change){
+      if(password!==confirm)return say('Passwords do not match.')
+      try{
+        await request({op:'changePassword',password})
+        await client.auth.signOut({scope:'local'})
+        say('Password saved. Sign in again.')
+      }catch(e){say(e.message)}
+      return
+    }
+    const email=loginAlias(phone)
+    if(!email)return say('Enter your 10-digit Indian mobile number.')
     wait(true)
     try{
-      const {error,data}=await client.auth[create?'signUp':'signInWithPassword'](form)
-      say(error?.message||(data.session?'':'Check your email to confirm your account, then sign in here.'))
+      const {error}=await client.auth.signInWithPassword({email,password})
+      if(error)say(error.status===429?'Too many attempts. Please wait before trying again.':'Check your mobile number and password.')
     }catch{say('Could not reach Supabase. Try again.')}finally{wait(false)}
   }
   const remote={...snapshot,refresh,
+    reset:target=>request({op:'reset',target,revision:snapshot.revision}),
+    inspect:async target=>{
+      try{const result=await request({op:'inspect',target});inspect(result.inspection)}catch{}
+    },
     save:async(data)=>{await request({op:'save',revision:snapshot.revision,data});say('Saved')},
     upload:async(file,folder)=>{
       if(file.size>3000000)throw Error('Choose a file up to 3 MB.')
@@ -68,23 +88,13 @@ export default function Business({role,children}){
     }
   }
   const controls=session&&<><button disabled={busy} onClick={refresh}>Refresh</button><button onClick={()=>client.auth.signOut({scope:'local'})}>Sign out</button></>
-  if(!snapshot)return <main className="adl wrap inner" style={{maxWidth:460,margin:'8vh auto'}}>
-    <h1>ApplePai · {role}</h1>
-    {!client?<p>Business sign-in is awaiting server configuration.</p>:session?controls:
-    <form onSubmit={submit} style={style}>
-      <label>Email <input type="email" autoComplete="email" name="email" required/></label>
-      <label>Password <input type="password" name="password" autoComplete="current-password" required/></label>
-      <button disabled={busy} style={{background:'#154cdb',color:'white',borderRadius:14,padding:14}}>Sign in</button>
-      <button disabled={busy} value="create">First visit · Create account</button>
-      <small>Use your assigned email. Dashboard access requires an active membership.</small>
-    </form>}
-    <p role="status">{busy?'Connecting…':message}</p>
-  </main>
+  if(!snapshot)return <AccessScreen key={String(change)} {...{change,role,submit,busy,message,session,controls}} configured={!!client}/>
+  if(inspection)return <InspectDashboard inspection={inspection} exit={()=>{inspect(null);refresh()}}/>
   return <>
     {cloneElement(children,{remote})}
     <details style={{...style,position:'fixed',right:10,bottom:'calc(88px + env(safe-area-inset-bottom))',padding:9,zIndex:9999,fontSize:13}}>
       <summary style={{cursor:'pointer'}}>{busy?'Saving…':message||'Account'}</summary>
-      <div style={style}>{session.user.email}{controls}</div>
+      <div style={style}>{snapshot.me.name}{controls}</div>
     </details>
   </>
 }

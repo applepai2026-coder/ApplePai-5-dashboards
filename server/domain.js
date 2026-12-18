@@ -1,4 +1,5 @@
 import { isDeepStrictEqual as same } from 'node:util'
+import { mobile } from '../src/features/mobile.js'
 import { randomUUID } from 'node:crypto'
 import { CRM, paid, fullyPaid, reconcile, partnerTransfer, confirmTransfer } from '../src/features/business.js'
 
@@ -83,11 +84,11 @@ function authorize(key,old,r,me,view,next){
   }
   if(!partner&&key==='teams'){r.distributor=me.id;return}
   if(key==='partners'){
-    if(partner){check(old&&r.id===me.id);only(old,r,['name','phone','reminders','area','goal']);return}
+    if(partner){check(old&&r.id===me.id);only(old,r,['name','reminders','area','goal']);return}
     check(by(view.teams,r.team))
     if(!old){check(r.status==='Pending'&&r.email&&!r.notices);r.role='Partner'}
     else {
-      only(old,r,['name','area','phone','team','status','target','territory'])
+      only(old,r,['name','area','team','status','target','territory'])
       check(old.status===r.status||(old.status==='Active'&&r.status==='Inactive'))
       if(old.team!==r.team||old.status!==r.status)check(!view.tasks.some(t=>t.partner===r.id&&['Assigned','Accepted','In progress'].includes(t.status)))
     }
@@ -191,6 +192,8 @@ export function merge(db,me,prefs,input){
   }
   for(const project of next.d.projects)check(Array.isArray(project.credentials)&&!project.credentials.length)
   const users=members(next)
+  const phones=users.filter(u=>u.phone).map(u=>mobile(u.phone))
+  check(phones.every(Boolean)&&new Set(phones).size===phones.length)
   check(new Set(users.map(u=>u.id)).size===users.length&&users.every(u=>u.email?.trim()))
   check(users.some(u=>u.role==='Admin'&&u.status==='Active'))
   if(admin){
