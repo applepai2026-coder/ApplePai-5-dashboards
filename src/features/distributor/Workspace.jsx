@@ -1,8 +1,10 @@
+import { active, assignmentStatus, canAssign, saleStatus } from './sales'
+export { active } from './sales'
 import { motion, useDragControls } from 'motion/react'
 import { createContext, useContext, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X, ChevronRight } from 'lucide-react'
-import { day, dateText, states, sources, stages, money, overdue } from './data'
+import { day, dateText, sources, stages, money, overdue } from './data'
 
 export const Workspace = createContext(null)
 export const useDesk = () => useContext(Workspace)
@@ -20,12 +22,9 @@ export const actions = {
   partners: 'Invite partner',
   leads: 'Add salon lead',
   tasks: 'Create assignment',
-  meetings: 'Schedule meeting',
-  deals: 'Request conversion',
 }
 export const total = (rows, key) => rows.reduce((n, r) => n + r[key], 0)
-export const statusOf = (p) => (p.paid === p.amount ? 'Paid' : p.paid ? 'Partly paid' : 'Eligible')
-export const active = (t) => states.slice(0, 3).includes(t.status)
+export const statusOf = (p) => p.lockReason || (p.paid === p.amount ? 'Paid' : p.paid ? 'Partly paid' : 'Eligible')
 export function Tag({ children }) {
   const color = ['Active', 'Approved', 'Paid', 'Completed', 'Held', 'Interested'].includes(children)
     ? 'green'
@@ -40,7 +39,7 @@ export function List({ type, rows }) {
   const { show, name, stats } = useDesk()
   const [limit, more] = useState(12)
   if (!rows.length)
-    return <div className="dEmpty">No matching records. Try a different filter or date range.</div>
+    return <div className="dEmpty">No matching records. Try a different search or filter.</div>
   return (
     <>
       {rows.slice(0, limit).map((row) => {
@@ -75,7 +74,7 @@ export function List({ type, rows }) {
             <span>
               {metrics
                 ? metrics.open + ' open · ' + metrics.wins + ' won'
-                : dateText(row.date || row.created)}
+                : dateText(row.date || row.earnedAt || row.paidAt || row.created)}
               <small>{row.time || row.outcome}</small>
               {metrics && metrics.done + metrics.open > 0 && (
                 <progress
@@ -89,7 +88,7 @@ export function List({ type, rows }) {
               {type === 'teams' ? (
                 stats(row.id).members + ' members'
               ) : (
-                <Tag>{type === 'payments' ? statusOf(row) : row.status}</Tag>
+                <Tag>{type === 'payments' ? statusOf(row) : type === 'deals' ? saleStatus(row) : row.status}</Tag>
               )}
               {type === 'tasks' && overdue(row) && <Tag>Overdue</Tag>}
             </span>
@@ -106,19 +105,46 @@ export function List({ type, rows }) {
   )
 }
 
+function details(type, row, name) {
+  const fields = {
+    teams: ['area'],
+    partners: ['team', 'status', 'email', 'phone'],
+    leads: ['owner', 'phone', 'area', 'address', 'branches', 'team', 'status', 'source', 'notes'],
+    tasks: ['partner', 'team', 'status', 'date', 'priority', 'notes', 'reason'],
+    meetings: ['partner', 'type', 'status', 'date', 'time', 'mode', 'location', 'outcome', 'notes'],
+    deals: ['partner', 'price', 'status', 'paidAt', 'scope', 'reason', 'attachment'],
+    payments: ['partner', 'eligible', 'paid', 'paidAt', 'reference', 'partnerFunded', 'fundingReference', 'partnerPaid', 'partnerReference', 'lockReason'],
+  }
+  const labels = {
+    eligible: 'Your commission', paid: 'Your share received', partnerFunded: 'Partner funds received',
+    partnerPaid: 'Confirmed by partner', lockReason: 'On hold', date: type === 'tasks' ? 'Deadline' : 'Date',
+    notes: type === 'tasks' ? 'Instructions' : 'Notes', paidAt: type === 'deals' ? 'Project paid' : 'Received on',
+  }
+  const rows = []
+  for (const key of fields[type]) {
+    let value = row[key]
+    if (value == null || value === '' || typeof value === 'object') continue
+    if (key === 'partner' || key === 'team') value = name(value)
+    if (key === 'status' && type === 'deals') value = saleStatus(row)
+    if (['price', 'eligible', 'paid', 'partnerFunded', 'partnerPaid'].includes(key)) value = money(value)
+    if (['date', 'paidAt'].includes(key)) value = dateText(value)
+    rows.push([labels[key] || key.replace(/([A-Z])/g, ' $1'), value])
+  }
+  if (row.transfer) rows.push(['Awaiting confirmation', money(row.transfer.amount) + ' · ' + row.transfer.reference])
+  return rows
+}
+
 export function RecordDialog({ modal, close }) {
   const { type, row = {}, edit } = modal
   const drag = useDragControls()
-  const { origin, db, show, name, stats, commit, team, files } = useDesk()
+  const { origin, remote, db, show, name, stats, commit, team } = useDesk()
   const [lead, setLead] = useState(row.lead || '')
   const [warning, warn] = useState('')
   const [error, fail] = useState('')
-  const [status, setStatus] = useState(row.status)
+  const [cancel, setCancel] = useState(false)
   const selected = db.leads.find((l) => l.id === lead)
   const options = (rows) => rows.map((r) => [r.id, r.name])
   const people = db.partners.filter((p) => p.status === 'Active' && p.team === selected?.team)
-  const assigned = db.tasks.find((t) => t.lead === lead && t.status !== 'Cancelled')
-  const proposed = row.partner || assigned?.partner
   const events = db.history.filter(
     (e) =>
       [e.lead, e.partner, e.team, e.record, e.previousPartner].includes(row.id) ||
@@ -176,7 +202,7 @@ export function RecordDialog({ modal, close }) {
     if (
       type === 'partners' &&
       row.id &&
-      (fields.team !== row.team || fields.status !== 'Active') &&
+      (fields.team !== row.team || (fields.status && fields.status !== 'Active')) &&
       db.tasks.some((t) => t.partner === row.id && active(t))
     )
       return fail('Reassign open tasks before changing this membership.')
@@ -198,42 +224,22 @@ export function RecordDialog({ modal, close }) {
         )
       }
     }
-    if (selected) {
-      if (
-        type === 'tasks' &&
-        row.id &&
-        fields.status !== 'Cancelled' &&
-        states.indexOf(fields.status) < states.indexOf(row.status)
-      )
-        return fail('Choose the current status or a later step.')
+    if (type === 'tasks') {
+      if (!selected || (!row.id && !canAssign(db, lead))) return fail('Choose an available salon.')
+      if (cancel) fields.partner = row.partner
+      else if (!people.some(p => p.id === fields.partner)) return fail('Choose an active team member.')
+      fields.status = assignmentStatus(row, fields.partner, cancel)
       fields.team = selected.team
-      if (!fields.partner) fields.partner = assigned?.partner
-      if (type === 'tasks' && other.some((t) => t.lead === lead && active(t)))
-        return fail('This lead already has an open assignment. Edit that assignment to reassign it.')
-      if (type === 'deals' && other.some((d) => d.lead === lead && d.status !== 'Rejected'))
-        return fail('This sale is already approved or under review.')
     }
     const item = { created: day(), id: crypto.randomUUID(), ...row, ...fields }
-    if (type === 'deals') {
-      item.status = 'Pending'
-      item.price = Number(fields.price)
-      item.attachment = fields.attachment.name
-      if (item.attachment) files.current.set(item.id, fields.attachment)
-    }
     if (type === 'partners' && !row.id) item.status = 'Pending'
-    if (type === 'tasks' && !row.id) item.status = 'Assigned'
-    if (type === 'meetings' && row.id && (row.date !== item.date || row.time !== item.time))
-      item.previous = row.date + ' ' + row.time
     if (!commit(type, item))
       return fail('This record could not be saved. Check its assignment and status.')
     close()
   }
   const related = db.tasks.filter((t) => t.lead === row.id || t.partner === row.id || t.team === row.id)
-  const canEdit =
-    actions[type] &&
-    type !== 'deals' &&
-    !(type === 'tasks' && !active(row)) &&
-    !(type === 'meetings' && ['Held', 'Cancelled', 'No show'].includes(row.status))
+  const canEdit = actions[type] && (type !== 'tasks' || active(row))
+  const openTask = related.find(active)
   const title = edit
     ? row.id
       ? 'Edit ' + labels[type].toLowerCase()
@@ -242,7 +248,7 @@ export function RecordDialog({ modal, close }) {
   const leadOptions = db.leads.filter(
     (l) =>
       (!team || team === l.team || l.id === lead) &&
-      !db.deals.some((d) => d.lead === l.id && d.status === 'Approved' && l.id !== lead),
+      (row.id ? l.id === lead : canAssign(db, l.id)),
   )
   return (
     <Dialog.Root
@@ -296,9 +302,9 @@ export function RecordDialog({ modal, close }) {
                     {field('email', 'Work email', 'email')}
                     {field('phone', 'Phone (optional)', 'tel', { optional: true })}
                     {row.id ? (
-                      field('status', 'Membership', ['Active', 'Pending', 'Inactive'])
+                      row.status === 'Pending' ? <p>Awaiting Admin approval</p> : field('status', 'Membership', ['Active', 'Inactive'])
                     ) : (
-                      <p>Preview invitation only. No email will be sent.</p>
+                      <p>Admin approval required. Share the dashboard link separately.</p>
                     )}
                   </>
                 )}
@@ -325,91 +331,36 @@ export function RecordDialog({ modal, close }) {
                     initial: team,
                     disabled: type === 'leads' && !!row.id,
                   })}
-                {['tasks', 'meetings', 'deals'].includes(type) && (
-                  <>
-                    {field('lead', 'Salon', options(leadOptions), {
-                      onChange: (e) => setLead(e.target.value),
-                      disabled: !!row.id,
-                    })}
-                    <div key={lead}>
-                      {field('partner', 'Partner', options(people), {
-                        initial: proposed,
-                        disabled: !!row.id && type === 'meetings',
-                      })}
-                    </div>
-                    {selected && !people.length && (
-                      <p>Assign an active partner to {name(selected.team)} first.</p>
-                    )}
-                  </>
-                )}
+                {type === 'leads' && field('notes', 'Qualification notes', 'textarea', { optional: true })}
                 {type === 'tasks' && (
                   <>
-                    {field('priority', 'Priority', ['Low', 'Medium', 'High'], { initial: 'Medium' })}
-                    {field('date', 'Deadline', 'date', { initial: day(1) })}
-                    {row.id &&
-                      field('status', 'Task status', [...states, 'Cancelled'], {
-                        onChange: (e) => setStatus(e.target.value),
-                      })}
-                    {row.id &&
-                      field(
-                        'reason',
-                        status === 'Cancelled' ? 'Cancellation reason' : 'Change reason',
-                        'text',
-                        { initial: '' },
-                      )}
-                  </>
-                )}
-                {type === 'meetings' && (
-                  <>
-                    {field('type', 'Meeting type', ['Visit', 'Follow-up', 'Demo', 'Demo request'])}
-                    {field('date', 'Meeting date', 'date', { initial: day() })}
-                    {field('time', 'Time (IST)', 'time')}
-                    {field(
-                      'status',
-                      'Meeting status',
-                      ['Proposed', 'Confirmed', 'Held', 'Cancelled', 'No show'],
-                      { initial: 'Proposed', onChange: (e) => setStatus(e.target.value) },
+                    {row.id && (
+                      <label className="inlineCheck">
+                        <input type="checkbox" checked={cancel} onChange={e => setCancel(e.target.checked)} />
+                        Cancel assignment
+                      </label>
                     )}
-                    {status === 'Held' &&
-                      field('outcome', 'Outcome', [
-                        'Interested',
-                        'Not interested',
-                        'Negotiation',
-                        'Follow-up',
-                      ])}
+                    <fieldset className="assignmentFields" disabled={cancel}>
+                      {field('lead', 'Salon', options(leadOptions), {
+                        onChange: e => setLead(e.target.value), disabled: !!row.id,
+                      })}
+                      <div key={lead}>
+                        {field('partner', 'Partner', options(people))}
+                      </div>
+                      {selected && !people.length && <p>Assign an active partner to {name(selected.team)} first.</p>}
+                      {field('date', 'Deadline', 'date', { initial: day(1) })}
+                      {field('priority', 'Priority', ['Low', 'Medium', 'High'], { initial: 'Medium' })}
+                      {field('notes', 'Instructions', 'textarea')}
+                    </fieldset>
+                    {row.id && field('reason', cancel ? 'Cancellation reason' : 'Change reason')}
                   </>
                 )}
-                {type === 'deals' && (
-                  <>
-                    {field('price', 'Agreed quote (₹)', 'number', { min: 1, step: '0.01' })}
-                    {field('scope', 'Agreed scope', 'textarea')}
-                    <label>
-                      Quotation (optional, available until refresh)
-                      <input name="attachment" type="file" accept=".pdf,image/*" />
-                    </label>
-                    <label className="inlineCheck">
-                      <input type="checkbox" required />
-                      Owner confirmed the price and scope
-                    </label>
-                  </>
-                )}
-                {['leads', 'tasks', 'meetings'].includes(type) &&
-                  field(
-                    'notes',
-                    type === 'tasks'
-                      ? 'Instructions'
-                      : type === 'meetings'
-                        ? 'Visit report / next action'
-                        : 'Qualification notes',
-                    'textarea',
-                    { optional: type === 'leads' || (type === 'meetings' && status !== 'Held') },
-                  )}
                 {error && (
                   <p className="dError" role="alert">
                     {error}
                   </p>
                 )}
-                <button className="dBtn primaryD">{row.id ? 'Save changes' : actions[type]}</button>
+                <button className="dBtn primaryD">{cancel ? 'Confirm cancellation' : row.id ? 'Save changes' : actions[type]}</button>
               </form>
             ) : (
               <>
@@ -424,44 +375,26 @@ export function RecordDialog({ modal, close }) {
                       Invite partner
                     </button>
                   )}
-                  {type === 'leads' &&
-                    ['tasks', 'meetings', 'deals'].map((k) => (
-                      <button key={k} className="dBtn" onClick={() => show(k, { lead: row.id }, true)}>
-                        {actions[k]}
-                      </button>
-                    ))}
-                  {type === 'tasks' && (
-                    <button
-                      className="dBtn"
-                      onClick={() => show('meetings', { lead: row.lead, partner: row.partner }, true)}
-                    >
-                      Schedule meeting
+                  {type === 'leads' && canAssign(db, row.id) && (
+                    <button className="dBtn primaryD" onClick={() => show('tasks', { lead: row.id }, true)}>
+                      Assign partner
                     </button>
                   )}
+                  {type === 'leads' && openTask && (
+                    <button className="dBtn" onClick={() => show('tasks', openTask, true)}>Edit assignment</button>
+                  )}
+                  {row.lead && <button className="dBtn" onClick={() => show('leads', db.leads.find(l => l.id === row.lead))}>View salon</button>}
                 </div>
                 <dl>
-                  {Object.entries(row)
-                    .filter(([k, v]) => v !== '' && !['id', 'name', 'locations'].includes(k))
-                    .map(([k, v]) => (
-                      <div key={k}>
-                        <dt>{k.replace(/([A-Z])/g, ' $1')}</dt>
-                        <dd>
-                          {['team', 'partner', 'lead'].includes(k)
-                            ? name(v)
-                            : [
-                                  'amount',
-                                  'price',
-                                  'eligible',
-                                  'paid',
-                                  'partnerAmount',
-                                  'partnerPaid',
-                                ].includes(k)
-                              ? money(v)
-                              : v}
-                        </dd>
-                      </div>
-                    ))}
+                  {details(type, row, name).map(([label, value]) => (
+                    <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                  ))}
                 </dl>
+                {remote&&[...db.visits,...db.deals].filter(r=>r.mediaId&&(r.lead===row.id||r.task===row.id||r.id===row.id)).map(r=><button key={r.id} className='dBtn' onClick={()=>remote.download(r.mediaId)}>Download {r.attachment}</button>)}
+                {type === 'leads' && ['meetings', 'deals'].map(k => {
+                  const rows = db[k].filter(r => r.lead === row.id)
+                  return rows.length > 0 && <div key={k}><h3>{k === 'deals' ? 'Sales' : 'Meetings'}</h3><List type={k} rows={rows} /></div>
+                })}
                 {type === 'leads' &&
                   [row.area, ...(row.locations || '').split('\n')].filter(Boolean).map((place, i) => (
                     <a
@@ -477,23 +410,9 @@ export function RecordDialog({ modal, close }) {
                       Open {place} in Maps ↗
                     </a>
                   ))}
-                {files.current.has(row.id) && (
-                  <button
-                    className="dBtn"
-                    onClick={() => {
-                      const a = document.createElement('a')
-                      a.href = URL.createObjectURL(files.current.get(row.id))
-                      a.download = row.attachment
-                      a.click()
-                      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-                    }}
-                  >
-                    Download quotation
-                  </button>
-                )}
                 {['teams', 'partners'].includes(type) && (
                   <p>
-                    {info.open} assigned · {info.done} completed · {info.wins} conversions
+                    {info.open} assigned · {info.done} completed · {info.wins} paid sales
                   </p>
                 )}
                 {type === 'teams' && (

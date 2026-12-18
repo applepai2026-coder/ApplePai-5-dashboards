@@ -1,8 +1,10 @@
+import { needsTransfer } from './sales'
+import { successful } from '../business'
 import { motion, animate, useReducedMotion } from 'motion/react'
 import { useRef, useEffect, useId, useState } from 'react'
-import { Users, Contact, Store, CalendarDays, ClipboardList, Clock3, Trophy, Wallet } from 'lucide-react'
+import { Store, ClipboardList, Trophy, Wallet } from 'lucide-react'
 import { day, dateText, money, overdue } from './data'
-import { useDesk, List, total, Tag, active } from './Workspace'
+import { useDesk, total, Tag, active } from './Workspace'
 
 function curve(points) {
   return points
@@ -38,7 +40,7 @@ function Spark({ rows, from, to, currency }) {
     duration = Date.parse(to) - start + 86400000
   const bins = Array(8).fill(0)
   for (const row of rows) {
-    const i = Math.floor((8 * (Date.parse(row.created) - start)) / duration)
+    const i = Math.floor((8 * (Date.parse(row.earnedAt || row.paidAt || row.created) - start)) / duration)
     if (i >= 0 && i < 8) bins[i] += currency ? row.eligible : 1
   }
   const peak = Math.max(1, ...bins)
@@ -57,52 +59,29 @@ function Spark({ rows, from, to, currency }) {
     </svg>
   )
 }
-export function Chart({ earnings = false }) {
-  const { data, from, to } = useDesk()
+function Chart() {
+  const { data } = useDesk()
   const gradient = useId()
   const [hover, highlight] = useState(null)
-  const [mode, set] = useState('Weekly')
-  const monthly = mode === 'Monthly' || earnings
-  const buckets = []
-  const start = new Date((from || day(-90)) + 'T12:00')
-  const end = new Date(to + 'T12:00')
-  const step = monthly ? 1 : Math.max(1, Math.ceil((end - start) / 86400000 / 10 / 7)) * 7
-  if (monthly) start.setDate(1)
-  for (let cursor = start; cursor <= end;) {
-    const date = cursor.toLocaleDateString('sv-SE')
-    const label = cursor.toLocaleDateString(
-      'en-IN',
-      monthly ? { month: 'short' } : { day: 'numeric', month: 'short' },
-    )
-    if (monthly) cursor.setMonth(cursor.getMonth() + 1)
-    else cursor.setDate(cursor.getDate() + step)
-    const next = cursor.toLocaleDateString('sv-SE')
-    const within = (r) => r.created >= date && r.created < next
-    const rows = data.payments.filter(within)
-    buckets.push({
-      label,
-      a: earnings ? total(rows, 'eligible') : data.leads.filter(within).length,
-      b: earnings
-        ? total(rows, 'paid')
-        : data.deals.filter((d) => within(d) && d.status === 'Approved').length,
-    })
-  }
-  const values = buckets.slice(-12)
+  const values = Array.from({ length: 12 }, (_, i) => {
+    const date = day(-83 + i * 7)
+    const next = day(-76 + i * 7)
+    return {
+      label: new Date(date + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+      a: data.leads.filter(l => l.created >= date && l.created < next).length,
+      b: data.deals.filter(d => successful(d) && d.paidAt >= date && d.paidAt < next).length,
+    }
+  })
   const max = 4 * Math.ceil(Math.max(1, ...values.map((v) => Math.max(v.a, v.b))) / 4)
   const x = (i) => (values.length === 1 ? 260 : 16 + (i * 488) / (values.length - 1))
   const y = (n) => 157 - (139 * n) / max
   const lines = (key) => curve(values.map((v, i) => [x(i), y(v[key])]))
-  const names = earnings ? ['Earned', 'Paid on these sales'] : ['Salon leads', 'Conversions']
+  const names = ['Salon leads', 'Paid sales']
   return (
     <div className="dCard chart">
       <div className="dFlex">
-        <h3>{earnings ? 'Monthly earnings' : 'Sales performance'}</h3>
-        {!earnings && (
-          <select aria-label="Chart interval" value={mode} onChange={(e) => set(e.target.value)}>
-            <option>Weekly</option>
-            <option>Monthly</option>
-          </select>
-        )}
+        <h3>Sales performance</h3>
+        <small>Last 12 weeks</small>
       </div>
       <div className="legend">
         <span>{names[0]}</span>
@@ -170,7 +149,7 @@ export function Chart({ earnings = false }) {
         ))}
         {values.map((v, i) => (
           <text key={i} x={x(i)} y="184" textAnchor="middle">
-            {v.label}
+            {i % 2 === 0 ? v.label : ''}
           </text>
         ))}
         {values.map((v, i) => {
@@ -204,7 +183,7 @@ export function Chart({ earnings = false }) {
                 (label, i) =>
                   label +
                   '   ' +
-                  (earnings ? money(values[hover][i ? 'b' : 'a']) : values[hover][i ? 'b' : 'a']),
+                  values[hover][i ? 'b' : 'a'],
               ),
             ].map((t, i) => (
               <text key={i} x="13" y={21 + i * 20} fill="var(--bg)" fontSize="14">
@@ -218,152 +197,65 @@ export function Chart({ earnings = false }) {
   )
 }
 
-function Breakdown({ title, rows, field }) {
-  const groups = [...new Set(rows.map((r) => r[field]).filter(Boolean))]
-  return (
-    <div className="dCard">
-      <h3>{title}</h3>
-      {groups.map((value) => {
-        const n = rows.filter((r) => r[field] === value).length
-        return (
-          <div className="barRow" key={value}>
-            {value}
-            <progress max={rows.length} value={n} />
-            {n}
-          </div>
-        )
-      })}
-      {!groups.length && <p>No records in this period</p>}
-    </div>
-  )
-}
-
 export default function Overview() {
-  const { from, to, data, go, stats, show, name } = useDesk()
-  const { teams, partners, leads, tasks, deals, meetings, payments } = data
-  const won = deals.filter((d) => d.status === 'Approved')
+  const { data, go, show, name } = useDesk()
+  const { leads, tasks, deals, meetings, payments } = data
+  const open = tasks.filter(active)
+  const late = open.filter(overdue).sort((a, b) => a.date.localeCompare(b.date))
+  const won = deals.filter(successful)
   const cards = [
-    ['Total teams', teams.length, Users, 'Teams'],
-    [
-      'Active partners',
-      partners.filter((p) => p.status === 'Active').length,
-      Contact,
-      'Partners',
-      'Active',
-    ],
-    ['Salon leads', leads.length, Store, 'Salon leads'],
-    ['Assigned tasks', tasks.filter(active).length, ClipboardList, 'Assignments', 'Open'],
-    ['Overdue tasks', tasks.filter(overdue).length, Clock3, 'Assignments', 'Overdue'],
-    ['Meetings arranged', meetings.length, CalendarDays, 'Meetings'],
-    ['Conversions', won.length, Trophy, 'Conversions', 'Approved'],
-    ['Commission earned', total(payments, 'eligible'), Wallet, 'Earnings'],
-  ]
-  const funnel = [
-    ['Leads', leads.length],
-    ['Qualified', leads.filter((l) => l.status !== 'New').length],
-    ['Meetings', leads.filter((l) => meetings.some((m) => m.lead === l.id)).length],
-    ['Requested', leads.filter((l) => deals.some((d) => d.lead === l.id)).length],
-    ['Won', leads.filter((l) => won.some((d) => d.lead === l.id)).length],
+    ['Salon leads', leads, Store, 'Salon leads'],
+    ['Open tasks', open, ClipboardList, 'Assignments', 'Open'],
+    ['Paid sales', won, Trophy, 'Conversions', 'Paid'],
+    ['Your commission', payments, Wallet, 'Earnings'],
   ]
   const upcoming = meetings
-    .filter((m) => m.date >= day() && ['Confirmed', 'Proposed'].includes(m.status))
+    .filter(m => m.date >= day() && ['Confirmed', 'Proposed'].includes(m.status))
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+  const transfers = payments.filter(needsTransfer)
   return (
     <>
       <div className="metrics">
-        {cards.map(([title, value, Icon, page, filter], i) => (
+        {cards.map(([title, rows, Icon, page, filter]) => (
           <button key={title} className="dCard metric" onClick={() => go(page, filter)}>
-            <i>
-              <Icon size={20} />
-            </i>
+            <i><Icon size={20} /></i>
             <span>{title}</span>
-            <Amount value={value} currency={i === 7} />
-            {i > 1 && (
-              <Spark
-                from={from}
-                to={to}
-                rows={
-                  [
-                    null,
-                    null,
-                    leads,
-                    tasks.filter(active),
-                    tasks.filter(overdue),
-                    meetings,
-                    won,
-                    payments,
-                  ][i]
-                }
-                currency={i === 7}
-              />
-            )}
+            <Amount value={rows === payments ? total(rows, 'eligible') : rows.length} currency={rows === payments} />
+            <Spark rows={rows} from={day(-83)} to={day()} currency={rows === payments} />
           </button>
         ))}
       </div>
       <div className="dColumns">
-        <Chart />
-        <div className="dCard funnel">
-          <h3>Lead conversion funnel</h3>
-          {funnel.map(([label, n], i) => (
-            <section key={label}>
-              <span>{label}</span>
-              <i>
-                <motion.b initial={false} animate={{ scaleX: n / (leads.length || 1) }} />
-              </i>
-              <strong>{n}</strong>
-            </section>
-          ))}
-          <p>
-            <strong>{((100 * funnel[4][1]) / (leads.length || 1)).toFixed(1)}%</strong> of selected leads
-            won
-          </p>
-        </div>
         <div className="dCard">
-          <h3>Team leaderboard</h3>
-          {[...teams]
-            .sort((a, b) => stats(b.id).wins - stats(a.id).wins)
-            .map((t, i) => (
-              <button className="rank" key={t.id} onClick={() => show('teams', t)}>
-                <span>0{i + 1}</span>
-                <b>{t.name}</b>
-                <Tag>{stats(t.id).wins} sales</Tag>
-              </button>
-            ))}
+          <h3>Needs attention</h3>
+          {transfers.length > 0 && (
+            <button className="rank" onClick={() => go('Earnings')}>
+              <b>Partner transfers<small>Record payments to your partners</small></b>
+              <Tag>{money(transfers.reduce((n, r) => n + r.partnerFunded - r.partnerPaid, 0))}</Tag>
+            </button>
+          )}
+          {late.slice(0, 3).map(t => (
+            <button className="rank" key={t.id} onClick={() => show('tasks', t)}>
+              <b>{name(t.lead)}<small>{name(t.partner)} · Due {dateText(t.date)}</small></b>
+              <Tag>Overdue</Tag>
+            </button>
+          ))}
+          {late.length > 0 && <button className="dLink" onClick={() => go('Assignments', 'Overdue')}>All overdue assignments · {late.length}</button>}
+          {!late.length && !transfers.length && <p>No overdue tasks or partner transfers due.</p>}
         </div>
         <div className="dCard">
           <h3>Upcoming meetings</h3>
-          {upcoming.slice(0, 4).map((m) => (
+          {upcoming.slice(0, 3).map(m => (
             <button className="rank" key={m.id} onClick={() => show('meetings', m)}>
-              <b>
-                {name(m.lead)}
-                <small>
-                  {m.type} · {dateText(m.date)}
-                </small>
-              </b>
-              <Tag>{m.time}</Tag>
+              <b>{name(m.lead)}<small>{name(m.partner)} · {m.type}</small></b>
+              <span>{dateText(m.date)}<small>{m.time}</small></span>
             </button>
           ))}
-          {!upcoming.length && <p>No upcoming meetings</p>}
+          {!upcoming.length && <p>No meetings scheduled.</p>}
+          <button className="dLink" onClick={() => go('Meetings')}>All meetings</button>
         </div>
       </div>
-      <div className="dCard">
-        <div className="dFlex">
-          <h3>Recent salon leads</h3>
-          <button className="dLink" onClick={() => go('Salon leads')}>
-            View all →
-          </button>
-        </div>
-        <List type="leads" rows={leads.slice(0, 4)} />
-      </div>
-      <div className="dColumns">
-        <Breakdown title="Lead sources" rows={leads} field="source" />
-        <Breakdown title="Meeting outcomes" rows={meetings} field="outcome" />
-      </div>
-      <div className="dCard">
-        <h3>Partner productivity</h3>
-        <List type="partners" rows={partners.filter((p) => p.status === 'Active')} />
-      </div>
-      <Chart earnings />
+      <Chart />
     </>
   )
 }

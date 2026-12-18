@@ -1,31 +1,15 @@
-import { appUrl } from '../../pwa'
 import PreviewMenu from '../../components/PreviewMenu'
 import { useState, useRef, useEffect, lazy, Suspense } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   PanelLeft,
-  ChevronDown,
   LayoutDashboard,
-  ChartColumn,
   Inbox,
   Users,
-  Building2,
-  Contact,
-  CodeXml,
-  Store,
   TrendingUp,
   Folders,
-  MapPin,
   Wallet,
-  Receipt,
-  Percent,
-  Calculator,
-  FileChartColumn,
-  PanelsTopLeft,
   Bell,
-  LockKeyhole,
-  History,
-  Settings,
   Menu,
   Search,
   X,
@@ -33,7 +17,7 @@ import {
 } from 'lucide-react'
 import { day } from '../distributor/data'
 import { load, persist, uid, people, by, queues } from './model'
-import { Context, Form } from './ui'
+import { Context, Form, Tabs } from './ui'
 import { Overview, Approvals } from './Overview'
 import { Users as Directory, Teams, Leads, Sales, Projects } from './Operations'
 import { Finance, Commissions, Expenses, Invoices } from './Finance'
@@ -45,28 +29,31 @@ const Distributor = lazy(() => import('../distributor/Distributor'))
 const Partner = lazy(() => import('../partner/Partner'))
 const Developer = lazy(() => import('../developer/Developer'))
 const menu = [
-  ['overview', 'Executive overview', LayoutDashboard, Overview, 'Command centre'],
-  ['analytics', 'Business analytics', ChartColumn, Overview],
-  ['approvals', 'Approvals', Inbox, Approvals],
-  ['users', 'User management', Users, Directory, 'Business operations'],
-  ['distributors', 'Distributors', Building2, Directory],
-  ['partners', 'Marketing partners', Contact, Directory],
-  ['developers', 'Developers', CodeXml, Directory],
-  ['leads', 'Enquiries & leads', Store, Leads],
-  ['sales', 'Sales & quotations', TrendingUp, Sales],
-  ['projects', 'Project management', Folders, Projects],
-  ['teams', 'Teams & territories', MapPin, Teams],
-  ['finance', 'Finance overview', Wallet, Finance, 'Finance'],
-  ['invoices', 'Invoices & payments', Receipt, Invoices],
-  ['commissions', 'Commissions', Percent, Commissions],
-  ['expenses', 'Expenses', Calculator, Expenses],
-  ['reports', 'Financial reports', FileChartColumn, Finance],
-  ['cms', 'Website CMS', PanelsTopLeft, CMS, 'Platform'],
-  ['notifications', 'Notifications', Bell, Messages],
-  ['credentials', 'Credential register', LockKeyhole, Security],
-  ['logs', 'Audit & access logs', History, Security],
-  ['settings', 'System settings', Settings, Security],
+  ['overview', 'Overview', LayoutDashboard],
+  ['approvals', 'Approvals', Inbox],
+  ['users', 'People', Users],
+  ['sales', 'Sales', TrendingUp],
+  ['projects', 'Projects', Folders],
+  ['finance', 'Finance', Wallet],
 ]
+const areas = {
+  overview: { overview: ['Overview', Overview] },
+  approvals: { approvals: ['Approvals', Approvals] },
+  users: { users: ['Accounts', Directory], teams: ['Teams & territories', Teams] },
+  sales: { sales: ['Pipeline', Sales], leads: ['Enquiries & leads', Leads] },
+  projects: { projects: ['All projects', Projects] },
+  finance: {
+    finance: ['Reports', Finance], invoices: ['Invoices', Invoices],
+    commissions: ['Payouts', Commissions], expenses: ['Expenses', Expenses],
+  },
+  settings: {
+    settings: ['Settings', Security], logs: ['Logs', Security],
+    notifications: ['Messages', Messages],
+  },
+}
+const aliases = { distributors: 'users', partners: 'users', developers: 'users', reports: 'finance', analytics: 'overview' }
+const routes = Object.entries(areas).flatMap(([area, pages]) =>
+  Object.entries(pages).map(([slug, [name, Page]]) => ({ area, slug, name, Page })))
 function Preview({ db, user, users, view, exit }) {
   const { s, d } = db
   let screen
@@ -120,16 +107,18 @@ function audit(db, text, access = false) {
     access,
   })
 }
-export default function Admin() {
+export default function Admin({remote}) {
   const { page = 'overview', focus } = useParams(),
     navigate = useNavigate()
-  const [saved, save] = useState(() => {
+  const [local, save] = useState(() => {
+    if(remote)return null
     const db = load()
     audit(db, 'Admin preview opened', true)
     deliver(db)
     persist(db)
     return db
   })
+  const saved = remote?.data || local
   const [config, set] = useState(null),
     [query, search] = useState(''),
     [drawer, open] = useState(false),
@@ -140,7 +129,10 @@ export default function Admin() {
     searchBox = useRef(null),
     rail = useRef(null),
     trigger = useRef(null)
-  const [folded, fold] = useState([])
+  const route = routes.find(r => r.slug === (aliases[page] || page)) || routes[0]
+  const { area, Page } = route
+  const title = menu.find(([slug]) => slug === area)?.[1] || 'Settings'
+  const sections = Object.entries(areas[area])
   useEffect(() => {
     if (page === 'view' || config) return
     const shortcut = (e) => {
@@ -170,15 +162,6 @@ export default function Admin() {
       trigger.current?.focus({ preventScroll: true })
     }
   }, [drawer])
-  const groups = menu.filter((m) => m[4]).map((row) => row[4])
-  const groupFor = (slug) =>
-    menu
-      .slice(0, menu.findIndex((m) => m[0] === slug) + 1)
-      .reverse()
-      .find((m) => m[4])?.[4]
-  useEffect(() => {
-    fold((prev) => prev.filter((x) => x !== groupFor(page)))
-  }, [page])
   function navigateResults(e) {
     if (!query) return
     const rows = [searchBox.current, ...e.currentTarget.querySelectorAll('button')]
@@ -196,7 +179,6 @@ export default function Admin() {
   const db = structuredClone(saved),
     users = people(db),
     { a, s, d } = db
-  const [, title, , Page] = menu.find((m) => m[0] === page) || menu[0]
   const count = queues(db).reduce((n, q) => n + q[2].length, 0)
   const candidates = users.filter((u) => u.role !== 'Admin' && u.status === 'Active')
   useEffect(() => {
@@ -210,12 +192,14 @@ export default function Admin() {
     set(null)
     search('')
     fail('')
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }, [page, focus])
   useEffect(() => {
     if (config || !saved.a.messages.some((m) => m.status === 'Scheduled')) return
     const timer = setInterval(() => {
       const next = structuredClone(saved)
-      if (deliver(next)) {
+      if (deliver(next, !!remote)) {
+        if(remote){remote.save(next).catch(e=>fail(e.message));return}
         try {
           persist(next)
           save(next)
@@ -251,15 +235,17 @@ export default function Admin() {
     if (
       !submitting &&
       a.settings.approval === 'Manual review with note' &&
-      /^(Expense approved|Payment verified)| · (Completed|Active)$/.test(text)
+      /^(Expense approved|Payment verified|Project marked paid)| · (Completed|Active)$/.test(text)
     ) {
       form('Approve change', [], () => commit(text, apply, access))
       return
     }
     try {
       apply()
-      deliver(db)
+      deliver(db, !!remote)
       audit(db, reviewNote ? text + ' · ' + reviewNote : text, access)
+      if(remote)db.a.logs[0].actor=remote.me.name
+      if(remote)return remote.save(db).then(()=>tell(text)).catch(e=>{fail(e.message);if(submitting)throw e})
       persist(db)
       save(structuredClone(db))
       tell(text)
@@ -295,7 +281,10 @@ export default function Admin() {
     )
   }
   const results = [
-    ...menu.map(([slug, name]) => ({ slug, name })),
+    ...routes.map(({ slug, name, area }) => ({
+      slug, name: slug === 'users' ? 'People' : slug === 'finance' ? 'Finance reports' : name,
+      info: slug === 'commissions' ? 'commissions developer fees' : area,
+    })),
     ...[
       [users, 'users'],
       [s.leads, 'leads'],
@@ -308,7 +297,7 @@ export default function Admin() {
       rows.map((r) => ({
         slug,
         id: r.id,
-        name: r.name || r.salon || r.vendor || by(s.leads, r.lead)?.name,
+        name: r.salon || r.name || r.vendor || by(s.leads, r.lead)?.name,
         info: r.email || r.owner || r.scope,
       })),
     ),
@@ -319,7 +308,7 @@ export default function Admin() {
     <MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 430, damping: 36 }}>
       <LayoutGroup id="admin">
         <Context.Provider
-          value={{ db, page, focus, people: users, count, commit, view, go, form, match, files }}
+          value={{ db, page, focus, people: users, count, commit, view, go, form, match, files, remote }}
         >
           <div
             className={
@@ -343,44 +332,23 @@ export default function Admin() {
                 <img src="/mark.svg" alt="" width="30" height="30" />
                 <span>ApplePai</span>
               </Link>
-              {groups.map((group) => (
-                <section key={group} data-folded={folded.includes(group)}>
-                  <button
-                    className="acGroup"
-                    aria-expanded={!folded.includes(group)}
-                    onClick={() =>
-                      fold((prev) =>
-                        prev.includes(group) ? prev.filter((g) => g !== group) : [...prev, group],
-                      )
-                    }
-                  >
-                    {group}
-                    <ChevronDown />
-                  </button>
-                  {menu
-                    .filter((m) => groupFor(m[0]) === group)
-                    .map(([slug, label, Icon]) => (
-                      <div key={slug}>
-                        <button
-                          title={label}
-                          aria-label={label}
-                          aria-current={page === slug ? 'page' : undefined}
-                          onClick={() => go(slug)}
-                        >
-                          {page === slug && <motion.i layoutId="rail" className="acPill" />}
-                          <Icon />
-                          <span>{label}</span>
-                          {slug === 'approvals' && <em>{count}</em>}
-                        </button>
-                      </div>
-                    ))}
-                </section>
-              ))}
+              <section>
+                {menu.map(([slug, label, Icon]) => (
+                  <div key={slug}>
+                    <button title={label} aria-label={label}
+                      aria-current={area === slug ? 'page' : undefined}
+                      onClick={() => go(slug)}>
+                      {area === slug && <motion.i layoutId="rail" className="acPill" />}
+                      <Icon />
+                      <span>{label}</span>
+                      {slug === 'approvals' && count > 0 && <em>{count}</em>}
+                    </button>
+                  </div>
+                ))}
+              </section>
               <div className="acIdentity">
                 <b>{by(a.users, 'admin').name}</b>
                 <p>Founder & Super Admin</p>
-                <PreviewMenu />
-                <Link to={appUrl('/login')}>Sign-in preview</Link>
               </div>
             </aside>
             <div className="acMain" inert={drawer || undefined}>
@@ -408,7 +376,7 @@ export default function Admin() {
                     ref={searchBox}
                     type="search"
                     aria-keyshortcuts="Control+k Meta+k"
-                    placeholder="Global search"
+                    placeholder="Search"
                     aria-label="Global search"
                     value={query}
                     onChange={(e) => search(e.target.value)}
@@ -441,10 +409,13 @@ export default function Admin() {
                 </button>
               </div>
               <main className="acBody" data-page={page} key={page}>
-                <div className="acCrumb">
-                  <Link to="/admin">{groupFor(page) || 'Command centre'}</Link> / {title}
-                </div>
-                {!['overview', 'analytics'].includes(page) && <h1>{title}</h1>}
+                {area !== 'overview' && <h1>{title}</h1>}
+                {sections.length > 1 && (
+                  <div className="acSections">
+                    <Tabs options={sections.map(([, [name]]) => name)} value={route.name}
+                      set={name => go(sections.find(([, [label]]) => label === name)[0])} />
+                  </div>
+                )}
                 {focus && (
                   <div className="acActions">
                     <button className="acBtn" onClick={() => go(page)}>
@@ -453,8 +424,9 @@ export default function Admin() {
                   </div>
                 )}
                 {error && <p role="alert">{error}</p>}
-                <Page key={page + (page === 'sales' ? '' : focus)} />
-                <p className="acFoot">ApplePai Admin · Interactive preview · Data stays in this tab</p>
+                <Page key={page + (focus || '')} />
+                {page === 'settings' && <details className="acCard"><summary>Preview options</summary><PreviewMenu /></details>}
+                <p className="acFoot">ApplePai Admin</p>
               </main>
             </div>
             <div
@@ -463,17 +435,16 @@ export default function Admin() {
               aria-label="Admin shortcuts"
               inert={drawer || undefined}
             >
-              {[0, 2, 3, 9, 11].map((n, i) => {
-                const [slug, , Icon] = menu[n]
+              {menu.filter(([slug]) => slug !== 'users').map(([slug, , Icon], i) => {
                 return (
                   <button
                     key={slug}
-                    aria-current={page === slug ? 'page' : undefined}
+                    aria-current={area === slug ? 'page' : undefined}
                     onClick={() => go(slug)}
                   >
                     <Icon />
-                    {page === slug && <motion.i layoutId="bottom" className="acPill" />}
-                    {['Home', 'Approvals', 'Users', 'Projects', 'Finance'][i]}
+                    {area === slug && <motion.i layoutId="bottom" className="acPill" />}
+                    {['Home', 'Approvals', 'Sales', 'Projects', 'Finance'][i]}
                   </button>
                 )
               })}

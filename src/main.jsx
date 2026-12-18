@@ -46,28 +46,10 @@ function Connection() {
     </div>
   ) : null
 }
-function Dashboard({ role, children }) {
-  const users = JSON.parse(sessionStorage.getItem('applepai-admin-v1') || '{}').users
-  const blocked =
-    users &&
-    role &&
-    !users.some(
-      (u) => u.role === role && u.status === 'Active' && (role !== 'Distributor' || u.id === 'dist'),
-    )
-  return (
-    <PageBoundary>
-      {blocked ? (
-        <main className="adl wrap inner">
-          <h1>Access suspended</h1>
-          <a href="/login">Back to previews</a>
-        </main>
-      ) : (
-        <Suspense fallback={<Loading />}>{children}</Suspense>
-      )}
-    </PageBoundary>
-  )
+const Business = lazy(() => import('./features/BusinessAccess.jsx'))
+function Dashboard({role,children}) {
+  return <PageBoundary><Suspense fallback={<Loading />}><Business key={role} role={role}>{children}</Business></Suspense></PageBoundary>
 }
-
 function App() {
   const navType = useNavigationType()
   const dark = useUI((state) => state.dark)
@@ -99,7 +81,7 @@ function App() {
           element={
             <PageBoundary>
               <Suspense fallback={<Loading />}>
-                <Admin />
+                <Dashboard role="Admin"><Admin /></Dashboard>
               </Suspense>
             </PageBoundary>
           }
@@ -115,7 +97,7 @@ function App() {
         <Route
           path="/partner/:section?"
           element={
-            <Dashboard role="">
+            <Dashboard role="Partner">
               <Partner />
             </Dashboard>
           }

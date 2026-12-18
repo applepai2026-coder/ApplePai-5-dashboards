@@ -1,11 +1,13 @@
+import { CRM, markPaid, fullyPaid, settleDistributor } from '../business'
 import { useId, useState } from 'react'
 import { day, money } from '../distributor/data'
 import { month } from '../developer/model'
 import { financial, ledger, logProject, by, uid, paid, pending } from './model'
-import { Stats, Info, List, Tabs, RecordLink, Attachment, useAdmin, amount, check, note } from './ui'
+import { Stats, Info, List, Tabs, Attachment, useAdmin, amount, check, note } from './ui'
 const ref = ['reference', 'Payment reference']
 const headings = {
   booked: 'Booked sales',
+  settled: 'Sales marked paid',
   receipts: 'Net customer receipts',
   outstanding: 'Receivables',
   commissions: 'Commissions',
@@ -14,11 +16,12 @@ const headings = {
   gross: 'Gross profit',
   profit: 'Operating profit',
   pending: 'Pending payouts',
-  payable: 'Total payables',
+  recovery: 'Paid amounts requiring review',
   cash: 'Net cash flow',
 }
 export function Invoices() {
   const {
+    db,
     db: { s, a },
     match,
     commit,
@@ -29,10 +32,10 @@ export function Invoices() {
   const title = (i) => by(s.leads, i.lead)?.name
   function record(i, refund) {
     const balance = paid(a, i.id)
-    const max = refund ? balance : i.amount - balance
+    const max = refund ? balance : Math.round((i.amount - balance) * 100) / 100
     form(
       refund ? 'Record refund' : 'Record payment',
-      [amount(max), ref, ...(refund ? [note] : [])],
+      [['amount', 'Amount (₹)', 'number', undefined, { min: 0.01, step: 0.01, max }], ref, ...(refund ? [note] : [])],
       (v) => {
         check(
           !a.receipts.some((r) => r.reference === v.reference && r.status !== 'Rejected'),
@@ -52,9 +55,10 @@ export function Invoices() {
     )
   }
   function verify(i, r) {
-    const n = paid(a, i.id) + r.amount
+    const n = Math.round((paid(a, i.id) + r.amount) * 100) / 100
     commit('Payment verified · ' + r.reference, () => {
       check(n >= 0 && n <= i.amount, 'Reconcile this payment before verification.')
+      check(pending(r), 'This receipt has already been reviewed.')
       r.status = 'Verified'
     })
   }
@@ -89,22 +93,28 @@ export function Invoices() {
       />
       {history ? (
         <List
-          rows={a.receipts.filter((r) => match(r, title(by(a.invoices, r.invoice))))}
+          rows={a.receipts.filter(r => match(r, title(by(a.invoices, r.invoice))) || r.invoice === focus)}
           render={line}
         />
       ) : (
         <List
-          rows={a.invoices.filter((i) => match(i, title(i)) || i.id === by(a.receipts, focus)?.invoice)}
+          rows={a.invoices.filter(i => match(i, title(i)) || i.id === by(a.receipts, focus)?.invoice)
+            .sort((a, b) => Number(!!a.paidAt) - Number(!!b.paidAt))}
           render={(i) => {
             const received = paid(a, i.id),
-              balance = i.amount - received
+              balance = Math.round((i.amount - received) * 100) / 100
             return (
               <>
                 <Info
                   title={title(i) + ' · ' + money(i.amount)}
                   sub={'INV-' + i.id.slice(0, 8) + ' · ' + i.date + ' · Received ' + money(received)}
-                  status={money(balance) + ' due'}
+                  status={i.paidAt ? 'Project paid · ' + i.paidAt : balance ? money(balance) + ' due' : 'Awaiting Admin confirmation'}
                 >
+                  {!i.paidAt && fullyPaid(a, i) && (
+                    <button className="acPrimary" onClick={() =>
+                      commit('Project marked paid · ' + title(i), () => markPaid(db, i, day()))
+                    }>Mark project paid</button>
+                  )}
                   {balance > 0 && <button onClick={() => record(i, false)}>Record payment</button>}
                   {received > 0 && <button onClick={() => record(i, true)}>Refund</button>}
                   <button
@@ -130,7 +140,13 @@ export function Invoices() {
                     Print
                   </button>
                 </Info>
-                {a.receipts.filter((r) => r.invoice === i.id).map(line)}
+                {a.receipts.filter(r => r.invoice === i.id && pending(r)).map(line)}
+                {a.receipts.some(r => r.invoice === i.id && !pending(r)) && (
+                  <details>
+                    <summary>Reviewed payments</summary>
+                    {a.receipts.filter(r => r.invoice === i.id && !pending(r)).map(line)}
+                  </details>
+                )}
               </>
             )
           }}
@@ -145,7 +161,7 @@ export function Expenses() {
     form,
     commit,
     match,
-    files,
+    files, remote,
   } = useAdmin()
   function add() {
     form(
@@ -164,10 +180,11 @@ export function Expenses() {
           { required: false, accept: '.pdf,image/*' },
         ],
       ],
-      (v, data) => {
+      async (v, data) => {
         const id = uid()
+        if(remote&&v.proof)v.mediaId=await remote.upload(data.get('proof'),'expenses')
         if (v.proof) files.current.set(id, data.get('proof'))
-        commit('Expense submitted · ' + v.vendor, () =>
+        return commit('Expense submitted · ' + v.vendor, () =>
           a.expenses.unshift({ id, ...v, status: 'Pending' }),
         )
       },
@@ -178,7 +195,7 @@ export function Expenses() {
       <button className="acPrimary" onClick={add}>
         Add expense
       </button>
-      <p>Files remain available until you leave Admin. Only filenames are retained in the tab.</p>
+      <p>Attach an image or PDF up to 1.5 MB.</p>
       <List
         rows={a.expenses.filter(match)}
         render={(e) => (
@@ -189,7 +206,7 @@ export function Expenses() {
               .join(' · ')}
             status={e.status}
           >
-            <Attachment id={e.id} />
+            {remote&&e.mediaId?<button onClick={()=>remote.download(e.mediaId)}>Download proof</button>:<Attachment id={e.id} />}
             {pending(e) && (
               <>
                 <button
@@ -217,52 +234,13 @@ export function Expenses() {
   )
 }
 export function Rules() {
-  const {
-    db: { a },
-    commit,
-    form,
-  } = useAdmin()
-  function edit(r) {
-    form(
-      r ? 'Edit product' : 'Add product',
-      [
-        ['name', 'Product', 'text', r?.name],
-        ['price', 'Price (₹)', 'number', r?.price, { min: 1 }],
-        ...['partner', 'distributor'].map((k) => [
-          k,
-          k + ' (%)',
-          'number',
-          r?.[k],
-          { min: 0, max: 100, step: 0.01 },
-        ]),
-      ],
-      (v) => {
-        check(v.partner + v.distributor <= 100, 'Combined rates cannot exceed 100%.')
-        check(!a.rules.some((x) => x.name === v.name && x.id !== r?.id), 'Duplicate product name.')
-        commit('Pricing updated · ' + v.name, () =>
-          r ? Object.assign(r, v) : a.rules.push({ ...v, id: uid() }),
-        )
-      },
-    )
-  }
   return (
     <>
-      <h2>Pricing & commission rules</h2>
-      <p>Rate changes apply to new approvals.</p>
-      <button className="acBtn" onClick={() => edit()}>
-        Add product
-      </button>
-      <List
-        rows={a.rules}
-        render={(r) => (
-          <Info
-            title={r.name + ' · ' + money(r.price)}
-            sub={'Partner ' + r.partner + '% · Distributor ' + r.distributor + '%'}
-          >
-            <button onClick={() => edit(r)}>Edit rule</button>
-          </Info>
-        )}
-      />
+      <h2>Salon CRM · {money(CRM.price)}</h2>
+      <p>Distributor {money(CRM.distributor)} · Partner {money(CRM.partner)} · Developer {money(CRM.developer)}</p>
+      <p>Verify the full invoice and mark the project paid to release both sales shares.
+        Record the partner share as funding sent to the distributor. Track the partner’s receipt separately.</p>
+      <p>Developer fees become eligible when Admin approves delivery.</p>
     </>
   )
 }
@@ -278,19 +256,12 @@ export function Commissions() {
   } = useAdmin()
   const [tab, set] = useState(focus ? 'Payout requests' : 'Ledger')
   const rows = ledger(db)
-  function eligible(l) {
-    commit('Eligibility released · ' + l.name, () => {
-      if (l.role === 'Developer') {
-        const p = by(d.projects, l.id)
-        p.payment = 'Eligible'
-        p.transactions.unshift({ date: day(), status: 'Eligible' })
-        logProject(p, 'Fee eligible')
-      } else {
-        const r = by(s.payments, l.source)
-        if (l.role === 'Partner') r.partnerEligible = r.partnerAmount
-        else r.eligible = r.amount
-      }
-    })
+  function combinedAmount(line) {
+    if (line.role !== 'Distributor' || !line.available) return 0
+    const partner = by(rows, line.source + 'Partner')
+    if (!partner?.available || line.available !== line.eligible - line.received ||
+        partner.available !== partner.eligible - partner.received) return 0
+    return line.available + partner.available
   }
   function request(l) {
     form('Request payout', [amount(l.available)], (v) =>
@@ -308,7 +279,7 @@ export function Commissions() {
   }
   function apply(l, n, reference) {
     check(
-      l && l.received + n >= 0 && l.received + n <= l.eligible,
+      l && l.received + n >= 0 && (n < 0 || l.received + n <= l.eligible),
       'The outstanding amount changed. Review the allocation.',
     )
     check(!a.payouts.some((x) => x.reference === reference), 'Payment reference already used.')
@@ -326,11 +297,13 @@ export function Commissions() {
       logProject(p, reference + ' · ' + money(n))
     } else {
       const p = by(s.payments, l.source)
-      p[l.role === 'Partner' ? 'partnerPaid' : 'paid'] = received
       if (l.role === 'Partner') {
-        p.partnerReference = reference
-        p.partnerPaidAt = day()
+        check(received >= p.partnerPaid + (p.transfer?.amount || 0), 'Reconcile transferred funds before recovery.')
+        p.partnerFunded = received
+        p.fundingReference = reference
+        p.fundedAt = day()
       } else {
+        p.paid = received
         p.partnerReference ??= p.reference
         p.partnerPaidAt ??= p.paidAt
         p.reference = reference
@@ -339,67 +312,42 @@ export function Commissions() {
     }
     a.payouts.unshift({ item: l.id, id: uid(), name: l.name, date: day(), amount: n, reference })
   }
-  function adjust(l) {
-    form(
-      'Adjust allocation',
-      [['value', 'New allocation (₹)', 'number', l.amount, { min: Math.max(1, l.received) }], note],
-      (v) => {
-        const delta = v.value - l.amount
-        commit('Adjustment · ' + l.name + ' · ' + money(delta), () => {
-          if (l.role === 'Developer') {
-            const p = by(d.projects, l.id)
-            p.fee = v.value
-            if (p.payment === 'Received' && delta > 0) {
-              p.partial = l.received
-              p.payment = 'Eligible'
-            }
-          } else {
-            const p = by(s.payments, l.source)
-            if (l.role === 'Partner') {
-              p.partnerAmount = v.value
-              p.partnerEligible = Math.min(v.value, l.eligible)
-            } else {
-              p.amount = v.value
-              p.eligible = Math.min(p.eligible, v.value)
-            }
-          }
-          a.adjustments.unshift({
-            id: uid(),
-            date: day(),
-            name: l.name,
-            amount: delta,
-            reference: v.reason,
-          })
-        })
-      },
-    )
-  }
   return (
     <>
-      <Tabs
-        options={['Ledger', 'Payout requests', 'Adjustments & payouts', 'Rules']}
-        value={tab}
-        set={set}
-      />
+      <div className="acActions">
+        <select aria-label="Payout view" value={tab} onChange={e => set(e.target.value)}>
+          <option>Ledger</option>
+          <option>Payout requests</option>
+          <option>History</option>
+        </select>
+      </div>
       {tab === 'Ledger' ? (
         <List
-          rows={rows.filter((l) => match(l, by(people, l.user)?.name))}
+          rows={rows.filter(l => match(l, by(people, l.user)?.name))
+            .sort((a, b) => Number(b.available > 0) - Number(a.available > 0) || b.date.localeCompare(a.date))}
           render={(l) => (
             <Info
               title={l.name + ' · ' + money(l.amount)}
               sub={[
                 by(people, l.user)?.name,
                 'Eligible ' + money(l.eligible),
-                'Paid ' + money(l.received),
-              ].join(' · ')}
+                (l.role === 'Partner' ? 'Sent to distributor ' : 'Paid ') + money(l.received),
+                l.role === 'Partner' && 'Partner received ' + money(l.confirmed),
+                l.lockReason,
+                l.received > l.eligible && 'Review prior payment ' + money(l.received - l.eligible),
+              ].filter(Boolean).join(' · ')}
               status={money(l.available) + ' available'}
             >
-              {l.eligible < l.amount && <button onClick={() => eligible(l)}>Mark eligible</button>}
+              {combinedAmount(l) > 0 && (
+                <button onClick={() => form('Record both shares paid to distributor · ' + money(combinedAmount(l)), [ref],
+                  v => commit('Distributor transfer · ' + l.name, () => settleDistributor(db, l.source, v.reference, day()))
+                )}>Record distributor transfer · {money(combinedAmount(l))}</button>
+              )}
               {l.available > 0 && <button onClick={() => request(l)}>Request payout</button>}
-              {l.received > 0 && (
+              {l.received > (l.confirmed || 0) && (
                 <button
                   onClick={() =>
-                    form('Record recovery', [amount(l.received), ref], (v) =>
+                    form('Record recovery', [amount(l.received - (l.confirmed || 0)), ref], (v) =>
                       commit('Recovery · ' + l.name, () => apply(l, -v.amount, v.reference)),
                     )
                   }
@@ -407,15 +355,13 @@ export function Commissions() {
                   Recover
                 </button>
               )}
-              {!a.requests.some((r) => pending(r) && r.item === l.id) && (
-                <button onClick={() => adjust(l)}>Adjust</button>
-              )}
+
             </Info>
           )}
         />
       ) : tab === 'Payout requests' ? (
         <List
-          rows={a.requests.filter(match)}
+          rows={a.requests.filter(match).sort((a,b) => Number(pending(b)) - Number(pending(a)))}
           render={(r) => (
             <Info title={r.name} sub={money(r.amount) + ' · ' + r.date} status={r.status}>
               {pending(r) && (
@@ -424,6 +370,7 @@ export function Commissions() {
                     onClick={() =>
                       form('Approve payout', [ref], (v) =>
                         commit('Payout approved · ' + r.name, () => {
+                          check(pending(r), 'This payout has already been reviewed.')
                           apply(by(rows, r.item), r.amount, v.reference)
                           r.status = 'Approved'
                         }),
@@ -442,8 +389,6 @@ export function Commissions() {
             </Info>
           )}
         />
-      ) : tab === 'Rules' ? (
-        <Rules />
       ) : (
         <List
           rows={[...a.payouts, ...a.adjustments].sort((x, y) => y.date.localeCompare(x.date))}
@@ -467,7 +412,7 @@ export function Chart({ db }) {
     const date = month(i - range + 1)
     return { date, ...financial(db, date) }
   })
-  const max = Math.max(1, ...series.flatMap((x) => [x.booked, x.expenses]))
+  const max = Math.max(1, ...series.flatMap((x) => [x.settled, x.expenses]))
   const peak = Math.ceil(max / 4) * 4
   const step = 485 / (range - 1),
     x = (i) => 58 + i * step,
@@ -499,7 +444,7 @@ export function Chart({ db }) {
   return (
     <section className="acCard acChart">
       <div className="acLine">
-        <h3>Sales & expenses</h3>
+        <h3>Paid sales & expenses</h3>
         <select
           aria-label="Chart history"
           value={range}
@@ -516,7 +461,7 @@ export function Chart({ db }) {
         </select>
       </div>
       <div className="acKeys">
-        <span>Booked sales</span>
+        <span>Paid sales</span>
         <span>Approved expenses</span>
       </div>
       <svg
@@ -546,8 +491,8 @@ export function Chart({ db }) {
             </text>
           </g>
         ))}
-        <path d={curve('booked') + ' V168 H58 Z'} fill={'url(#' + grad + ')'} />
-        {['booked', 'expenses'].map((k, j) => (
+        <path d={curve('settled') + ' V168 H58 Z'} fill={'url(#' + grad + ')'} />
+        {['settled', 'expenses'].map((k, j) => (
           <g key={k} color={j ? 'var(--chartGreen)' : 'var(--accent)'}>
             <path d={curve(k)} stroke="currentColor" fill="none" strokeWidth="3" />
             {series.map((v, i) => (
@@ -578,7 +523,7 @@ export function Chart({ db }) {
               fill="transparent"
               tabIndex={0}
               role="img"
-              aria-label={v.date + ' booked ' + money(v.booked) + ' expenses ' + money(v.expenses)}
+              aria-label={v.date + ' settled ' + money(v.settled) + ' expenses ' + money(v.expenses)}
               onPointerEnter={() => inspect(i)}
               onPointerDown={() => inspect(i)}
               onFocus={() => inspect(i)}
@@ -591,29 +536,30 @@ export function Chart({ db }) {
         <b>
           {name(current.date)} {current.date.slice(0, 4)}
         </b>
-        <span>{money(current.booked)}</span>
+        <span>{money(current.settled)}</span>
         <span>{money(current.expenses)}</span>
       </div>
     </section>
   )
 }
 export function Finance() {
-  const { db, page } = useAdmin()
+  const { db } = useAdmin()
   const [period, set] = useState('All time'),
     [date, change] = useState(month()),
-    [report, select] = useState('Profit and loss')
+    [report, select] = useState('Summary')
   const prefix = period === 'All time' ? '' : period === 'Yearly' ? date.slice(0, 4) : date
   const values = financial(db, prefix)
   const groups = {
-    'Profit and loss': ['booked', 'commissions', 'developers', 'gross', 'expenses', 'profit'],
+    Summary: ['settled', 'outstanding', 'pending', 'profit'],
+    'Profit and loss': ['settled', 'commissions', 'developers', 'gross', 'expenses', 'profit'],
     'Cash flow': ['receipts', 'expenses', 'cash'],
-    'Sales performance': ['booked', 'receipts', 'outstanding'],
-    Commissions: ['commissions', 'developers', 'pending', 'payable'],
+    'Sales performance': ['booked', 'settled', 'receipts', 'outstanding'],
+    Commissions: ['commissions', 'developers', 'pending', 'recovery'],
     Expenses: ['expenses'],
   }
-  const keys = page === 'finance' ? Object.keys(headings) : groups[report]
+  const keys = groups[report]
   const series = Array.from({ length: period === 'Yearly' ? 12 : 6 }, (_, i) => {
-    const dt = new Date(date + '-01')
+    const dt = new Date((period === 'All time' ? month() : date) + '-01')
     dt.setUTCMonth(period === 'Yearly' ? i : dt.getUTCMonth() - 5 + i)
     const m = dt.toISOString().slice(0, 7)
     return [m, financial(db, m)]
@@ -633,24 +579,23 @@ export function Finance() {
   return (
     <>
       <div className="acActions">
-        <Tabs options={['All time', 'Monthly', 'Yearly']} value={period} set={set} />
-        <input
-          aria-label="Reporting month"
-          type="month"
-          value={date}
-          onChange={(e) => e.target.value && change(e.target.value)}
-        />
+        <select aria-label="Report" value={report} onChange={e => select(e.target.value)}>
+          {Object.keys(groups).map(key => <option key={key}>{key}</option>)}
+        </select>
+        <select aria-label="Report period" value={period} onChange={e => set(e.target.value)}>
+          {['All time', 'Monthly', 'Yearly'].map(key => <option key={key}>{key}</option>)}
+        </select>
+        {period !== 'All time' && <input aria-label="Reporting month" type="month" value={date}
+          onChange={e => e.target.value && change(e.target.value)} />}
         <button className="acPrimary" onClick={download}>
           Export CSV
         </button>
       </div>
-      {page === 'reports' && <Tabs options={Object.keys(groups)} value={report} set={select} />}
       <Stats items={keys.map((k) => [headings[k], money(values[k]), prefix || 'All time'])} />
       <p>
-        Preview uses approved sales as booked revenue. Receivables follow the invoice date. Cash flow
-        deducts approved expenses and payouts from verified net receipts.
+        Booked sales include approved quotes. Paid sales require full verified payment and Admin confirmation.
       </p>
-      <div className="acCard acScroll" tabIndex={0} role="region" aria-label="Monthly comparison">
+      <div className="acCard acScroll acComparison" tabIndex={0} role="region" aria-label="Monthly comparison">
         <h3>Monthly comparison</h3>
         <table>
           <thead>
@@ -666,17 +611,12 @@ export function Finance() {
               <tr key={m}>
                 <td>{m}</td>
                 {keys.map((k) => (
-                  <td key={k}>{money(v[k])}</td>
+                  <td key={k} data-label={headings[k]}>{money(v[k])}</td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
-      <div className="acActions">
-        <RecordLink page="invoices">Invoices & payments</RecordLink>
-        <RecordLink page="commissions">Commission ledger</RecordLink>
-        <RecordLink page="expenses">Expense history</RecordLink>
       </div>
     </>
   )

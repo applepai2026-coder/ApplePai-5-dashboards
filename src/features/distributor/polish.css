@@ -926,3 +926,62 @@
     display: none;
   }
 }
+
+/* Salon workflow and partner settlement */
+.desk .salesTabs .adlSegments {
+  margin: 0;
+  max-width: 100%;
+}
+.desk .salesTabs button {
+  min-height: 44px;
+}
+.dDialog .assignmentFields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.dDialog .assignmentFields:disabled {
+  display: none;
+}
+.desk .transferRow {
+  flex-wrap: wrap;
+}
+.desk .transferRow b {
+  flex: 1 1 240px;
+}
+.desk .transferRow input {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.desk .rank small {
+  display: block;
+  margin-top: 4px;
+}
+.desk .dActions select {
+  max-width: 100%;
+}
+@media (max-width: 540px) {
+  .desk .salesTabs .adlSegments {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    width: 100%;
+    gap: 0;
+  }
+  .desk .salesTabs button {
+    font-size: clamp(11px, 3.15vw, 13px);
+    padding-inline: 4px;
+    min-width: 0;
+  }
+  .desk .transferRow > * {
+    width: 100%;
+  }
+  .desk .transferRow input {
+    font-size: 16px;
+  }
+  .desk .dRow .dTag {
+    text-align: center;
+    white-space: normal;
+    max-width: 110px;
+  }
+}

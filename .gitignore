@@ -5,3 +5,5 @@ dist/
 .vercel/
 /ApplePai --/
 /public/crm-preview/app/
+
+.vercel

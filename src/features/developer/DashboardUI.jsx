@@ -4,7 +4,7 @@ import { motion, animate, useReducedMotion } from 'motion/react'
 import { ArrowUpRight, ChevronRight, CircleAlert, Clock3, Inbox, Wallet, Check } from 'lucide-react'
 import { day, money, dateText } from '../distributor/data'
 import { late, progress, working, statuses } from './model'
-import { path } from './model'
+import { path, projectOrder } from './model'
 
 export function Counter({ value, currency = false }) {
   const ref = useRef(null),
@@ -48,15 +48,15 @@ export function OverviewStats({ projects, monthly, deadlines, visit }) {
   })
   const due = deadlines.filter((s) => s.due === day()).length
   const metrics = [
-    ['Project inbox', Inbox, parts[0].count, 'Awaiting acceptance', () => visit('inbox', statuses[0])],
+    ['New assignments', Inbox, parts[0].count, 'Awaiting acceptance', () => visit('projects', statuses[0])],
     [
       'Overdue projects',
       CircleAlert,
       projects.filter(late).length,
       'Past delivery date',
-      () => visit('inbox', 'Overdue'),
+      () => visit('projects', 'Overdue'),
     ],
-    ['Open milestones', Clock3, deadlines.length, due + ' due today', () => visit('deadlines')],
+    ['My milestones', Clock3, deadlines.length, due + ' due today', () => visit('deadlines')],
     ['Monthly earnings', Wallet, monthly, 'Approved this month', () => visit('earnings')],
   ]
   return (
@@ -107,7 +107,7 @@ export function OverviewStats({ projects, monthly, deadlines, visit }) {
                 onPointerLeave={() => focus(null)}
                 onFocus={() => focus(i)}
                 onBlur={() => focus(null)}
-                onClick={() => visit('inbox', status)}
+                onClick={() => visit('projects', status)}
               >
                 <i style={{ background: color }} />
                 {label}
@@ -163,13 +163,13 @@ export function Due({ due }) {
   )
 }
 export function NextSteps({ projects }) {
-  const rows = projects.filter(working).sort((a, b) => a.due.localeCompare(b.due))
+  const rows = projects.filter(working).sort(projectOrder).slice(0, 4)
   return (
     <div className="dvBox dvNext">
       {rows.length === 0 && <p>No projects in progress.</p>}
       {rows.map((p) => {
         const blockers = p.blockers.filter((b) => !b.closed).length
-        const next = p.steps.find((s) => !s.done)
+        const next = p.steps.find(s => !s.done && s.owner === 'You') || p.steps.find(s => !s.done)
         return (
           <Link
             key={p.id}
@@ -179,7 +179,7 @@ export function NextSteps({ projects }) {
             <Emblem p={p} />
             <div>
               <b>{p.name}</b>
-              <p>{blockers ? blockers + ' open blockers' : next?.title || 'Ready for submission'}</p>
+              <p>{blockers ? blockers + ' open blockers' : p.status === 'Revision requested' ? 'Revision requested' : next?.title || 'Ready for submission'}</p>
             </div>
             <div>
               <b>{progress(p)}%</b>

@@ -1272,3 +1272,68 @@ body:has(.adminApp.acOpen) {
     max-height: none;
   }
 }
+
+.adminApp .acSections {
+  margin-block: 16px 20px;
+}
+.adminApp .acSections .acTabs button {
+  min-height: 44px;
+  flex-grow: 1;
+}
+.adminApp .acSections .acTabs {
+  width: 100%;
+  max-width: 660px;
+}
+.adminApp .acBody .acInfo :is(b, p),
+.adminApp .acBody .acActions button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.adminApp .acBody details > summary {
+  cursor: pointer;
+  padding-block: 12px;
+  font-weight: 550;
+}
+@media (max-width: 500px) {
+  .adminApp .acBody .acSections .acTabs button {
+    padding-inline: 5px;
+    font-size: clamp(11px, 3.3vw, 13px);
+  }
+  .adminApp .acBody > .acActions > select {
+    flex: 1 1 125px;
+  }
+}
+
+@media (max-width: 700px) {
+  .adminApp .acComparison :is(table, tbody, tr, td) {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .adminApp .acComparison thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .adminApp .acComparison td {
+    padding: 7px 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .adminApp .acComparison td:first-child {
+    font-weight: 650;
+    padding-top: 18px;
+  }
+  .adminApp .acComparison td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .adminApp .acComparison td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+  }
+}

@@ -1,7 +1,10 @@
+import { load } from '../admin/model'
+import { successful } from '../business'
 import { appUrl } from '../../pwa'
+import { Segmented } from '../../components/Controls'
 import PreviewMenu from '../../components/PreviewMenu'
 import { useRef, useState, useEffect } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Bell,
   CalendarDays,
@@ -20,7 +23,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react'
-import { initialData, day, key, overdue } from './data'
+import { day, key, overdue } from './data'
 import { Workspace, actions, labels, RecordDialog, active } from './Workspace'
 import Overview from './Overview'
 import Operations from './Operations'
@@ -43,25 +46,30 @@ const pages = [
   ['Notifications', Bell],
   ['Settings', Settings],
 ]
+const mainPages = ['Overview', 'Teams', 'Partners', 'Salon leads', 'Earnings']
+const salesPages = ['Salon leads', 'Assignments', 'Meetings', 'Conversions']
+const salesTabs = ['Salons', 'Assignments', 'Meetings', 'Sales']
 const url = (name) =>
   '/distributor/' + (name === 'Overview' ? '' : name.toLowerCase().replaceAll(' ', '-'))
 
-export default function Distributor({ preview }) {
+export default function Distributor({ preview, remote }) {
   const navigate = useNavigate()
   const { section } = useParams()
   const [page, , type] =
     pages.find(([name]) => url(name) === '/distributor/' + (section || '')) || pages[0]
-  const [db, save] = useState(preview || initialData)
+  const inSales = salesPages.includes(page)
+  const current = inSales ? 'Salon leads' : page
+  const dbState = useState(remote?.data || preview || (() => load().s))
+  const db=remote?.data||dbState[0], save=remote?(value)=>remote.save(value).catch(()=>{}):dbState[1]
   const [collapsed, collapse] = useState(false)
   const [mobile, menu] = useState(false)
   const [popup, pop] = useState('')
   const [query, search] = useState('')
   const [modal, setModal] = useState(null)
   const [team, choose] = useState('')
-  const [period, periodChange] = useState('30')
-  const [dates, setDates] = useState([day(-29), day()])
   const [notice, tell] = useState('')
-  const [filter, setFilter] = useState('')
+  const location = useLocation()
+  const filter = location.state?.filter || ''
   const searchRef = useRef(null)
   const rail = useRef(null)
   const menuButton = useRef(null)
@@ -91,19 +99,11 @@ export default function Distributor({ preview }) {
     document.addEventListener('keydown', shortcut)
     return () => document.removeEventListener('keydown', shortcut)
   }, [preview, modal])
-  const files = useRef(new Map())
   const { profile } = db
-  const from = period === 'custom' ? dates[0] : period === 'all' ? day(-364) : day(1 - Number(period))
-  const to = period === 'custom' ? dates[1] : day()
   const data = {}
   for (const collection of Object.keys(labels)) {
-    data[collection] = db[collection].filter(
-      (r) =>
-        (!team || r.team === team || r.id === team) &&
-        (['teams', 'partners'].includes(collection) ||
-          period === 'all' ||
-          (r.created >= from && r.created <= to)),
-    )
+    data[collection] = db[collection].filter(r => !team ||
+      (collection === 'teams' ? r.id === team : r.team === team))
   }
   function name(id) {
     return [...db.teams, ...db.partners, ...db.leads].find((r) => r.id === id)?.name || ''
@@ -115,7 +115,7 @@ export default function Distributor({ preview }) {
       members: data.partners.filter(belongs).length,
       open: tasks.filter(active).length,
       done: tasks.filter((t) => t.status === 'Completed').length,
-      wins: data.deals.filter((d) => belongs(d) && d.status === 'Approved').length,
+      wins: data.deals.filter((d) => belongs(d) && successful(d)).length,
     }
   }
   function clear() {
@@ -125,18 +125,11 @@ export default function Distributor({ preview }) {
   }
   function go(name, initial = '') {
     clear()
-    setFilter(initial)
-    navigate(url(name))
+    navigate(url(name), { state: { filter: initial } })
   }
   function show(type, row = {}, edit = false) {
     clear()
-    if (!modal)
-      origin.current =
-        popup === 'actions'
-          ? document.querySelector('.titleBar .primaryD')
-          : popup === 'command'
-            ? searchRef.current
-            : document.activeElement
+    if (!modal) origin.current = popup === 'command' ? searchRef.current : document.activeElement
     setModal({ type, row, edit })
   }
   function commit(type, item) {
@@ -169,18 +162,14 @@ export default function Distributor({ preview }) {
       history: [event, ...db.history],
       alerts: [{ text, page: pages.find((p) => p[2] === type)[0] }, ...db.alerts],
     }
-    if (type === 'meetings' && item.status === 'Held' && item.outcome !== 'Follow-up') {
-      next.leads = db.leads.map((l) => (l.id === item.lead ? { ...l, status: item.outcome } : l))
-    }
     save(next)
-    tell(text)
+    if(!remote)tell(text)
     if (team && item.team !== team) choose('')
-    if (period === 'custom' && !previous && to < day()) periodChange('30')
     return true
   }
   useEffect(() => {
     try {
-      if (!preview) sessionStorage.setItem(key, JSON.stringify(db))
+      if (!preview && !remote) sessionStorage.setItem(key, JSON.stringify(db))
     } catch {
       tell('Storage unavailable. Preview changes last until refresh.')
     }
@@ -194,7 +183,7 @@ export default function Distributor({ preview }) {
     if (!preview) document.title = page + ' · ApplePai Distributor'
     clear()
     setModal(null)
-  }, [page])
+  }, [location.key])
   const alerts = [...db.alerts]
   if (profile.reminders && db.tasks.some(overdue) && !db.reminderRead)
     alerts.unshift({ text: 'You have overdue tasks', page: 'Assignments', reminder: true })
@@ -218,7 +207,7 @@ export default function Distributor({ preview }) {
         .map((r) => [k, r]),
     )
     .slice(0, 8)
-  const commands = pages.filter(([title]) => title.toLowerCase().includes(query.trim().toLowerCase()))
+  const commands = pages.filter(([title]) => query.trim() ? title.toLowerCase().includes(query.trim().toLowerCase()) : mainPages.includes(title))
   function keyboard(e) {
     const list = [searchRef.current, ...searchRef.current.parentElement.querySelectorAll('.dPop button')]
     const i = list.indexOf(e.target)
@@ -231,7 +220,7 @@ export default function Distributor({ preview }) {
       list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus()
     }
   }
-  const value = { origin, db, data, show, go, name, stats, commit, team, from, to, files }
+  const value = { origin, remote, db, data, show, go, name, stats, commit, team }
   return (
     <MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 430, damping: 36 }}>
       <LayoutGroup id="distributor">
@@ -247,30 +236,24 @@ export default function Distributor({ preview }) {
               <Link onClick={clear} className="dBrand" to="/distributor">
                 <img src="/mark.svg" alt="" /> <span>ApplePai</span>
               </Link>
-              {pages.map(([title, Icon], i) => (
+              {pages.filter(([title]) => mainPages.includes(title)).map(([title, Icon]) => (
                 <div key={title}>
-                  {[0, 4, 8].includes(i) && (
-                    <small className="navGroup">
-                      {i === 0 ? 'Workspace' : i === 4 ? 'Sales' : 'Account'}
-                    </small>
-                  )}
                   <button
                     title={title}
-                    aria-current={page === title ? 'page' : undefined}
-                    className={page === title ? 'selected' : ''}
+                    aria-current={current === title ? 'page' : undefined}
+                    className={current === title ? 'selected' : ''}
                     onClick={() => go(title)}
                   >
-                    {page === title && <motion.i layoutId="deskActive" className="deskActive" />}
+                    {current === title && <motion.i layoutId="deskActive" className="deskActive" />}
                     <Icon size={18} />
                     <span>{title}</span>
-                    {title === 'Notifications' && unread > 0 && <em>{unread}</em>}
                   </button>
                 </div>
               ))}
               <div className="dOrg">
                 <b>{profile.organization}</b>
                 <small>Distributor · {profile.area}</small>
-                <small>Preview · Sample data</small>
+                {!remote&&<small>Read-only preview</small>}
               </div>
             </aside>
             <div className="deskMain" inert={mobile || undefined}>
@@ -372,9 +355,7 @@ export default function Distributor({ preview }) {
                     <div className="dPop">
                       <button onClick={() => go('Settings')}>Profile & settings</button>
                       <PreviewMenu />
-                      <Link to={appUrl('/partner')}>Partner preview</Link>
-                      <Link to={appUrl('/')}>Visit public site</Link>
-                      <Link to={appUrl('/login')}>Exit preview</Link>
+                      {!remote&&<Link to={appUrl('/login')}>Exit preview</Link>}
                     </div>
                   )}
                 </div>
@@ -386,7 +367,7 @@ export default function Distributor({ preview }) {
                 <div className="dFlex titleBar">
                   <div>
                     <small className="contextLine">Distributor / {profile.area}</small>
-                    <h1>{page}</h1>
+                    <h1>{current}</h1>
                   </div>
                   {page !== 'Settings' && page !== 'Notifications' && (
                     <div className="dActions">
@@ -402,79 +383,23 @@ export default function Distributor({ preview }) {
                           </option>
                         ))}
                       </select>
-                      {!['teams', 'partners'].includes(type) && (
-                        <select
-                          aria-label="Date range"
-                          title="Filter by creation date"
-                          value={period}
-                          onChange={(e) => periodChange(e.target.value)}
-                        >
-                          <option value="7">Last 7 days</option>
-                          <option value="30">Last 30 days</option>
-                          <option value="90">Last 90 days</option>
-                          <option value="all">All time</option>
-                          <option value="custom">Custom dates</option>
-                        </select>
-                      )}
-                      {actions[type] ? (
-                        <button className="dBtn primaryD" onClick={() => show(type, {}, true)}>
+                      {(actions[type] || page === 'Overview') && (
+                        <button className="dBtn primaryD" onClick={() => show(type || 'leads', {}, true)}>
                           <Plus size={16} />
-                          {actions[type]}
+                          {actions[type] || actions.leads}
                         </button>
-                      ) : (
-                        <div className="dRelative">
-                          <button
-                            className="dBtn primaryD"
-                            onClick={() => pop(popup === 'actions' ? '' : 'actions')}
-                          >
-                            <Plus size={16} />
-                            Quick actions
-                          </button>
-                          {popup === 'actions' && (
-                            <div className="dPop">
-                              {Object.entries(actions).map(([k, text]) => (
-                                <button key={k} onClick={() => show(k, {}, true)}>
-                                  {text}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
                       )}
                     </div>
                   )}
                 </div>
-                {period === 'custom' &&
-                  !['teams', 'partners'].includes(type) &&
-                  page !== 'Settings' &&
-                  page !== 'Notifications' && (
-                    <div className="dActions">
-                      Created between{' '}
-                      <input
-                        aria-label="From"
-                        type="date"
-                        value={from}
-                        max={to}
-                        onChange={(e) => {
-                          if (e.target.value && e.target.value <= to) setDates([e.target.value, to])
-                        }}
-                      />
-                      and{' '}
-                      <input
-                        aria-label="To"
-                        type="date"
-                        min={from}
-                        max={day()}
-                        value={to}
-                        onChange={(e) => {
-                          if (e.target.value >= from && e.target.value <= day())
-                            setDates([from, e.target.value])
-                        }}
-                      />
-                    </div>
-                  )}
+                {inSales && (
+                  <div className="salesTabs">
+                    <Segmented values={salesTabs} value={salesTabs[salesPages.indexOf(page)]}
+                      change={tab => go(salesPages[salesTabs.indexOf(tab)])} label="Salon activity" />
+                  </div>
+                )}
                 {page === 'Overview' && <Overview />}
-                {type && <Operations key={page + filter} type={type} initial={filter} />}
+                {type && <Operations key={location.key} type={type} initial={filter} />}
                 {page === 'Notifications' && (
                   <div className="dCard">
                     <button className="dLink" onClick={() => markRead()}>
@@ -503,7 +428,7 @@ export default function Distributor({ preview }) {
                       e.preventDefault()
                       const fields = Object.fromEntries(new FormData(e.currentTarget))
                       save({ ...db, profile: { ...fields, reminders: !!fields.reminders } })
-                      tell('Profile saved')
+                      if(!remote)tell('Profile saved')
                     }}
                   >
                     <div className="dFlex">
@@ -536,10 +461,10 @@ export default function Distributor({ preview }) {
                 return (
                   <button
                     key={title}
-                    aria-current={page === title ? 'page' : undefined}
+                    aria-current={current === title ? 'page' : undefined}
                     onClick={() => go(title)}
                   >
-                    {page === title && <motion.i className="deskActive" layoutId="bottomActive" />}
+                    {current === title && <motion.i className="deskActive" layoutId="bottomActive" />}
                     <Icon size={20} />
                     {title}
                   </button>

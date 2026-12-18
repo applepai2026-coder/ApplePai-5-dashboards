@@ -1425,9 +1425,6 @@ article.dvBox:hover {
   display: none;
 }
 .dvShortHint,
-.dvTabJump {
-  display: none;
-}
 .dvTop label {
   position: relative;
 }
@@ -1449,42 +1446,6 @@ article.dvBox:hover {
 }
 .dvToast button {
   pointer-events: auto;
-}
-@media (max-width: 1180px) {
-  .dvTabFrame {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .dvTabs {
-    min-width: 0;
-    flex: 1;
-    scrollbar-width: none;
-  }
-  .dvTabJump {
-    display: grid;
-    place-items: center;
-    position: relative;
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
-    flex: none;
-    background: var(--tint);
-    color: var(--accent);
-  }
-  .dvTabJump:focus-within {
-    outline: 2px solid var(--accent);
-  }
-  .dvTabJump svg {
-    transform: rotate(90deg);
-  }
-  .dvTabJump select {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    width: 100%;
-    cursor: pointer;
-  }
 }
 @media (max-width: 700px) {
   .dvTabs {
@@ -1540,5 +1501,38 @@ article.dvBox:hover {
   .dvHero .dvLine button {
     font-size: 11px;
     padding: 6px;
+  }
+}
+
+.devApp .dvFinance .dvChart {
+  grid-column: 1 / -1;
+}
+.devApp details.dvRule > summary {
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.5;
+  padding-block: 12px;
+}
+.devApp .dvWorkspace details.dvRule {
+  display: block;
+}
+.devApp .dvTabs {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.devApp .dvTabs a {
+  flex: 1 0 auto;
+  text-align: center;
+  min-height: 44px;
+  justify-content: center;
+}
+@media (max-width: 600px) {
+  .devApp .dvTabs a {
+    padding-inline: 5px;
+    font-size: clamp(12px, 3.5vw, 14px);
+    flex-basis: 30%;
+  }
+  .devApp .dvProjectHead .dvTag {
+    max-width: 100%;
   }
 }

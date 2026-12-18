@@ -1,4 +1,5 @@
-import { day, initialData } from '../distributor/data'
+import { CRM } from '../business.js'
+import { day, initialData } from '../distributor/data.js'
 
 export function partnerPreview() {
   const db = initialData()
@@ -64,7 +65,7 @@ export function partnerPreview() {
       ...common,
       id: 'fieldDeal' + i,
       scope: 'Salon CRM setup and training',
-      price: 60000,
+      price: CRM.price,
       status: i === 5 ? 'Pending' : i === 6 ? 'Rejected' : 'Approved',
       reason: i === 6 ? 'Updated quotation required' : '',
     })
@@ -72,12 +73,12 @@ export function partnerPreview() {
       db.payments.push({
         ...common,
         id: 'fieldPay' + i,
-        amount: 3000,
-        eligible: 3000,
-        paid: 3000,
-        partnerAmount: i === 9 ? 0 : 7000,
-        partnerPaid: i === 8 ? 7000 : 0,
-        reversed: i === 9 ? 7000 : 0,
+        amount: CRM.distributor,
+        eligible: CRM.distributor,
+        paid: CRM.distributor,
+        partnerAmount: i === 9 ? 0 : CRM.partner,
+        partnerPaid: i === 8 ? CRM.partner : 0,
+        reversed: i === 9 ? CRM.partner : 0,
         paidAt: day(1 - i),
         reference: 'UPI-DEMO-F' + i,
       })

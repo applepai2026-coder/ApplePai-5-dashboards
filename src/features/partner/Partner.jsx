@@ -1,10 +1,12 @@
 import { appUrl } from '../../pwa'
+import { Segmented } from '../../components/Controls'
+import { taskGroup, taskList, salesStage, statement } from './fieldWork'
 import PreviewMenu from '../../components/PreviewMenu'
 import { MotionConfig, motion } from 'motion/react'
 import '@fontsource-variable/inter'
 import '../../components/adl.css'
 import { ThemeSwitch } from '../../components/ui'
-import { Sheet, Brief, SwipeTask, DateStrip, Lifecycle, Ring, Refresh, Balance } from './FieldUI'
+import { Sheet, Brief, SwipeTask, DateStrip, Lifecycle, Refresh, Balance } from './FieldUI'
 import { Evidence, Report } from './Report'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -21,14 +23,13 @@ import {
   RotateCw,
   CalendarPlus,
   Target,
-  ClipboardCheck,
-  FileText,
   MonitorPlay,
-  MessageSquare,
   HelpCircle,
 } from 'lucide-react'
 import { day, dateText, key, money, states, overdue } from '../distributor/data'
-import { partnerPreview } from './preview'
+import { load } from '../admin/model'
+import { CRM, confirmTransfer, successful } from '../business'
+const partnerPreview = () => load().s
 import './partner.css'
 import './field.css'
 
@@ -40,23 +41,9 @@ const tabs = [
   ['Profile', CircleUserRound],
 ]
 const resources = {
-  'Product brochure':
-    'ApplePai Salon CRM brings booking, billing, client history and team schedules together. Owners can compare branches, managers can plan shifts, staff can check appointments and clients can book services.',
-  'CRM demonstrations':
-    'Start with the client booking screen. Show the manager calendar, then open the admin dashboard to compare branches.',
-  'Sales pitch scripts':
-    'How do you track repeat visits across your salons? May I show you how your team can check a client’s last service and book their next appointment in one place?',
-  'Demo checklist':
-    'Confirm branch count, team size and who handles bookings. Ask about missed appointments and reporting. Agree on a demo time and confirm permission to follow up.',
+  'CRM demo': 'Show the owner how clients book a service, how staff see their day and how managers track branch performance.',
   'Help & support':
     'Open Tasks, accept an assignment and start it before reporting a visit. For a reassignment, correction or payout question, contact your distributor with the salon name and payment reference.',
-}
-const icons = {
-  'Product brochure': FileText,
-  'CRM demonstrations': MonitorPlay,
-  'Sales pitch scripts': MessageSquare,
-  'Demo checklist': ClipboardCheck,
-  'Help & support': HelpCircle,
 }
 const now = () => new Date(Date.now() + 19800000).toISOString().slice(0, 16)
 const sum = (rows, k) => rows.reduce((n, row) => n + Number(row[k] || 0), 0)
@@ -93,13 +80,14 @@ function Cards({ rows, render }) {
   )
 }
 
-export default function Partner({ preview }) {
-  const [db, setDb] = useState(preview || partnerPreview)
+export default function Partner({ preview, remote }) {
+  const [local, change] = useState(remote?.data || preview || partnerPreview)
+  const db=remote?.data||local, setDb=remote?(value)=>remote.save(value):change
   const [unavailable, setUnavailable] = useState(false)
   const active = db.partners.filter((r) => r.status === 'Active')
   const me = active.find((p) => p.id === db.demoPartner) || active[0]
   useEffect(() => {
-    if (!preview) {
+    if (!preview && !remote) {
       try {
         sessionStorage.setItem(key, JSON.stringify(db))
       } catch {
@@ -108,21 +96,23 @@ export default function Partner({ preview }) {
     }
   }, [db])
   if (!me) return <Link to={appUrl('/distributor/partners')}>Activate a partner to preview field work</Link>
-  return <Workspace key={me.id} {...{ db, setDb, me, active, preview, unavailable }} />
+  return <Workspace key={me.id} {...{ db, setDb, me, active, preview, remote, unavailable }} />
 }
-function Workspace({ db, setDb, me, active, preview, unavailable }) {
+function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
   const { section = 'home' } = useParams(),
     navigate = useNavigate()
-  const [stage, setStage] = useState('All')
+  const [stage, setStage] = useState('Ready')
+  const [meetingView, setMeetingView] = useState('Scheduled')
   const [modal, show] = useState(null),
     [toast, tell] = useState(''),
-    [filter, setFilter] = useState('All'),
+    [filter, setFilter] = useState('Open'),
     [area, setArea] = useState(''),
     [period, setPeriod] = useState(day().slice(0, 7)),
     [selected, select] = useState(''),
     [documentFile, attach] = useState(null)
   const files = useRef(new Map())
   function refresh() {
+    if(remote)return remote.refresh()
     if (unavailable) {
       tell('Storage unavailable. Current changes are in memory only.')
       return
@@ -135,6 +125,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
     }
   }
   function attachment(id) {
+    if(remote)return [...db.visits,...db.deals].filter(r=>r.mediaId&&(r.id===id||r.task===id)).map(r=><button type='button' key={r.id} onClick={()=>remote.download(r.mediaId)}>{r.attachment}</button>)
     const file = files.current.get(id)
     if (!file) return null
     return (
@@ -171,9 +162,14 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
       return () => clearTimeout(id)
     }
   }, [toast])
-  const go = (page, f = 'All') => {
-    if (page === 'Opportunities') setStage(f)
-    setFilter(page === 'Tasks' ? f : 'All')
+  const go = (page, f) => {
+    if (page === 'Opportunities') setStage(f || 'Ready')
+    if (page === 'Tasks') setFilter(f || 'Open')
+    if (page === 'Meetings') {
+      select('')
+      setMeetingView('Scheduled')
+    }
+    if (page === 'Earnings') setPeriod(day().slice(0, 7))
     setArea('')
     navigate('/partner/' + page.toLowerCase())
   }
@@ -188,30 +184,21 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
     [...tasks, ...meetings, ...deals].some((r) => r.lead === l.id && r.status !== 'Cancelled'),
   )
   const lead = salon(row?.lead)
-  const group = (t) =>
-    !states.slice(0, 3).includes(t.status)
-      ? t.status
-      : overdue(t)
-        ? 'Overdue'
-        : t.date === day()
-          ? 'Today'
-          : 'Upcoming'
+  const group = t => taskGroup(t, day())
   const count = (f) => tasks.filter((t) => group(t) === f).length
-  const pending = deals.filter((d) => d.status === 'Pending')
   const available = leads.filter(
     (l) =>
       ['Interested', 'Negotiation'].includes(l.status) &&
       !db.deals.some((d) => d.lead === l.id && d.status !== 'Rejected'),
   )
   const month = day().slice(0, 7),
-    wins = deals.filter((d) => d.status === 'Approved' && d.created.startsWith(month)).length
+    wins = deals.filter((d) => successful(d) && d.paidAt.startsWith(month)).length
   const upcoming = meetings
     .filter((m) => ['Proposed', 'Confirmed'].includes(m.status))
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
   const schedule = [
     ...tasks.filter((t) => t.date === day() && group(t) === 'Today'),
     ...upcoming.filter((m) => m.date === day()),
-    ...tasks.filter((t) => t.date === day() && t.status === 'Completed'),
   ]
   function save(changes, message, page = 'Assignments', item = row) {
     const event = {
@@ -223,7 +210,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
       date: day(),
       text: message,
     }
-    setDb({
+    const result=setDb({
       ...db,
       ...changes,
       history: [event, ...db.history],
@@ -232,8 +219,9 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
         ...db.alerts,
       ],
     })
+    if(remote)return result.then(()=>{show(null);return true}).catch(()=>false)
     show(null)
-    tell(
+    if(!remote)tell(
       message.startsWith('Visit reported') ? 'Visit reported · Task completed' : message.split(' · ')[0],
     )
   }
@@ -247,11 +235,14 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
       t,
     )
   }
-  function submit(e, report) {
+  async function submit(e, report) {
     e.preventDefault()
-    const f = report || Object.fromEntries(new FormData(e.currentTarget))
+    const f = report ? {...report} : Object.fromEntries(new FormData(e.currentTarget))
     if (title === 'Conversion request' && documentFile) f.attachment = documentFile
     if (f.attachment) {
+      if(remote && f.attachment.name){
+        try{ f.mediaId=await remote.upload(f.attachment,title==='Visit report'?'visits':'quotes') }catch(error){tell(error.message);return false}
+      }
       if (f.attachment.name) files.current.set(row.id, f.attachment)
       f.attachment = f.attachment.name
     }
@@ -282,7 +273,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
             },
           ]
         : []
-      save(
+      return save(
         {
           tasks: replace(db.tasks, { ...row, status: 'Completed' }),
           visits: [{ ...common, ...f, task: row.id, id: uid() }, ...db.visits],
@@ -290,7 +281,8 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
           leads: replace(db.leads, {
             ...lead,
             branches: +f.branches,
-            status: f.interest === 'Undecided' ? 'Contacted' : f.interest,
+            status: ['No contact', 'Salon closed'].includes(f.outcome)
+              ? lead.status : f.interest === 'Undecided' ? 'Contacted' : f.interest,
           }),
         },
         [
@@ -310,7 +302,12 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
           .join(' · '),
       )
     } else if (title === 'Conversion request') {
-      const deal = { ...common, ...f, price: +f.price, status: 'Pending', id: row.id }
+      if (db.deals.some(d => d.lead === common.lead && d.status !== 'Rejected')) {
+        tell('This salon already has a quotation under review or an approved sale.')
+        return
+      }
+      setStage('Pending')
+      const deal = { ...common, ...f, price: CRM.price, status: 'Pending', id: row.id }
       save(
         { deals: [deal, ...db.deals] },
         'Conversion submitted · Pending approval',
@@ -338,6 +335,8 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
       const m = row.id
         ? { ...row, ...f, previous: row.date + ' ' + row.time }
         : { ...common, ...f, id: uid(), type: 'Demo', status: 'Confirmed' }
+      select('')
+      setMeetingView('Scheduled')
       save(
         { meetings: row.id ? replace(db.meetings, m) : [m, ...db.meetings] },
         (row.id ? 'Meeting rescheduled' : 'Demo scheduled') + ' · ' + m.date + ' ' + m.time,
@@ -345,32 +344,6 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
         m,
       )
     }
-  }
-  function simulate(d, status) {
-    const approved = status === 'Approved'
-    const payment = {
-      lead: d.lead,
-      team: d.team,
-      partner: d.partner,
-      id: uid(),
-      created: day(),
-      amount: Math.round(d.price * 0.05),
-      eligible: 0,
-      paid: 0,
-      partnerAmount: Math.round(d.price * 0.1),
-      partnerPaid: 0,
-      reference: '',
-      paidAt: '',
-    }
-    save(
-      {
-        deals: replace(db.deals, { ...d, status, reason: approved ? '' : 'Updated quotation required' }),
-        payments: approved ? [payment, ...db.payments] : db.payments,
-      },
-      'Simulated admin review · ' + status,
-      'Conversions',
-      d,
-    )
   }
   function contact(l) {
     return (
@@ -455,7 +428,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
       <>
         <div className="pLine">
           <span className="pTag">
-            {m.type} · {m.status}
+            {m.type} · {upcoming.includes(m) && m.date < day() ? 'Outcome due' : m.status}
           </span>
           <small>
             {dateText(m.date)} · {m.time}
@@ -478,58 +451,27 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
       </>
     )
   }
-  const toolkit = (
-    <>
-      <h2>Marketing toolkit</h2>
-      <div className="pCard">
-        {Object.keys(resources).map((r) => {
-          const Icon = icons[r]
-          return (
-            <button key={r} className="pRow" onClick={() => open(r)}>
-              <Icon />
-              {r}
-              <ArrowRight />
-            </button>
-          )
-        })}
-      </div>
-    </>
-  )
   const demo = (
     <button className="pMain" onClick={() => open('Schedule demo')} disabled={!leads.length}>
       Schedule demo
     </button>
   )
   const stats = ['Today', 'Upcoming', 'Overdue', 'Completed']
-  const periodRows = payments.filter((r) => r.created.startsWith(period))
-  const approved = sum(periodRows, 'partnerAmount'),
-    received = sum(periodRows, 'partnerPaid')
-  const eligible = periodRows.reduce(
-    (n, r) =>
-      n + Math.max(r.partnerPaid, r.partnerEligible ?? (r.eligible >= r.amount ? r.partnerAmount : 0)),
-    0,
-  )
-  const totals = {
-    Estimated:
-      sum(
-        pending.filter((d) => d.created.startsWith(period)),
-        'price',
-      ) * 0.1,
-    Approved: approved,
-    Eligible: eligible,
-    'Pending payout': eligible - received,
-    Received: received,
-    Reversed: sum(periodRows, 'reversed'),
-  }
+  const { rows: periodRows, earned, received, pending, transfers } = statement(payments, period)
+  const meetingRows = (meetingView === 'Scheduled' ? upcoming :
+    meetings.filter(m => !upcoming.includes(m)).sort((a,b) => b.date.localeCompare(a.date)))
+    .filter(m => !selected || m.date === selected)
   const alerts = [
     ...(me.notices || []),
     ...tasks
       .filter((t) => group(t) === 'Overdue' || t.status === 'Assigned')
       .map((t) => salon(t.lead).name + ' · ' + (overdue(t) ? 'Overdue' : 'New task')),
     ...upcoming.map((m) => salon(m.lead).name + ' · ' + m.date + ' ' + m.time),
-    ...deals.map((d) => salon(d.lead).name + ' · ' + d.status),
+    ...transfers.map(r => salon(r.lead).name + ' · Check payment of ' + money(r.transfer.amount)),
+    ...deals.filter(d => d.status === 'Rejected').map(d => salon(d.lead).name + ' · Sale rejected'),
   ]
   const home = section === 'home'
+  const currentTab = section === 'opportunities' ? 'home' : section
   return (
     <MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 410, damping: 35 }}>
       <div className="partner">
@@ -541,7 +483,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
             </button>
             <span>Marketing partner</span>
             {!preview && (
-              <button aria-label="Refresh preview" onClick={refresh}>
+              <button aria-label="Refresh records" onClick={refresh}>
                 <RotateCw />
               </button>
             )}
@@ -560,11 +502,11 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
             {tabs.map(([label, Icon]) => (
               <button
                 key={label}
-                aria-current={section === label.toLowerCase() ? 'page' : undefined}
+                aria-current={currentTab === label.toLowerCase() ? 'page' : undefined}
                 onClick={() => go(label)}
               >
-                {section === label.toLowerCase() && <motion.i layoutId="partnerActive" />}
-                <motion.span animate={{ scale: section === label.toLowerCase() ? 1.08 : 1 }}>
+                {currentTab === label.toLowerCase() && <motion.i layoutId="partnerActive" />}
+                <motion.span animate={{ scale: currentTab === label.toLowerCase() ? 1.08 : 1 }}>
                   <Icon />
                 </motion.span>
                 {label}
@@ -592,23 +534,28 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                 <Brief
                   {...{ tasks, go, wins, stats, count }}
                   balance={sum(
-                    payments.filter((r) => r.created.startsWith(month)),
-                    'partnerAmount',
+                    payments.filter(r => r.earnedAt?.startsWith(month)),
+                    'partnerEligible',
                   )}
                 />
                 <div className="pQuick">
-                  {[
-                    [ClipboardCheck, 'My tasks', () => go('Tasks')],
-                    [CalendarPlus, 'Schedule demo', () => open('Schedule demo')],
-                    [Target, 'Opportunities', () => go('Opportunities')],
-                    [IndianRupee, 'Earnings', () => go('Earnings')],
-                  ].map(([Icon, label, action]) => (
-                    <button key={label} onClick={action}>
-                      <Icon />
-                      {label}
-                    </button>
-                  ))}
+                  <button onClick={() => open('Schedule demo')} disabled={!leads.length}>
+                    <CalendarPlus />Schedule demo
+                  </button>
+                  <button onClick={() => go('Opportunities')}>
+                    <Target />My sales
+                  </button>
                 </div>
+                {!!transfers.length && (
+                  <button className="reminder" onClick={() => go('Earnings')}>
+                    Check partner payments · {transfers.length} <ArrowRight />
+                  </button>
+                )}
+                {upcoming.some(m => m.date < day()) && (
+                  <button className="reminder" onClick={() => go('Meetings')}>
+                    Past meetings need an outcome <ArrowRight />
+                  </button>
+                )}
                 {count('Overdue') > 0 && (
                   <button className="reminder" onClick={() => go('Tasks', 'Overdue')}>
                     {count('Overdue')} overdue {count('Overdue') === 1 ? 'task' : 'tasks'} · Review now{' '}
@@ -623,55 +570,21 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                         All tasks <ArrowRight />
                       </button>
                     </div>
-                    <Cards rows={schedule} render={(r) => (r.time ? meeting(r) : task(r))} />
-                    <h2>Upcoming appointments</h2>
-                    <Cards rows={upcoming.filter((m) => m.date > day()).slice(0, 3)} render={meeting} />
+                    {schedule.length ? (
+                      <Cards rows={schedule} render={r => r.time ? meeting(r) : task(r)} />
+                    ) : <div className="pCard">Nothing left on today’s schedule.</div>}
                   </div>
                   <div>
-                    <h2>Monthly sales goal</h2>
-                    <div className="pCard">
-                      <div className="pLine">
-                        <div>
-                          <p>Successful conversions</p>
-                          <strong>
-                            {wins} <small>/ 10</small>
-                          </strong>
-                          <p>{wins >= 10 ? 'Goal reached' : 10 - wins + ' more to reach your goal'}</p>
-                        </div>
-                        <Ring percent={wins * 10} />
-                      </div>
-                      <button className="pRow" onClick={() => go('Earnings')}>
-                        Commission this month ·{' '}
-                        {money(
-                          sum(
-                            payments.filter((r) => r.created.startsWith(month)),
-                            'partnerAmount',
-                          ),
-                        )}
-                        <ArrowRight />
+                    <div className="pLine">
+                      <h2>Next meetings</h2>
+                      <button onClick={() => go('Meetings')}>All meetings <ArrowRight /></button>
+                    </div>
+                    <Cards rows={upcoming.filter(m => m.date > day()).slice(0, 3)} render={meeting} />
+                    {!!available.length && (
+                      <button className="pRow" onClick={() => go('Opportunities')}>
+                        Interested salons · {available.length} <ArrowRight />
                       </button>
-                    </div>
-                    <h2>My opportunities</h2>
-                    <div className="pCard">
-                      {['Interested', 'Negotiation', 'Pending approval'].map((s, i) => {
-                        const n =
-                          i === 2 ? pending.length : available.filter((l) => l.status === s).length
-                        return (
-                          <button
-                            className="pBar"
-                            key={s}
-                            onClick={() => go('Opportunities', i === 2 ? 'Pending' : s)}
-                          >
-                            <span className="pLine">
-                              {s}
-                              <b>{n}</b>
-                            </span>
-                            <progress value={n} max={Math.max(1, available.length + pending.length)} />
-                          </button>
-                        )
-                      })}
-                    </div>
-                    {toolkit}
+                    )}
                   </div>
                 </div>
               </>
@@ -685,7 +598,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
                   >
-                    {['All', ...stats, ...states.slice(0, 3), 'Cancelled'].map((f) => (
+                    {['Open', ...stats, 'Cancelled'].map((f) => (
                       <option key={f}>{f}</option>
                     ))}
                   </select>
@@ -698,18 +611,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                 </div>
                 <div className="pGrid">
                   <Cards
-                    rows={tasks
-                      .filter(
-                        (t) =>
-                          (!area || salon(t.lead).area === area) &&
-                          (filter === 'All' || group(t) === filter || t.status === filter),
-                      )
-                      .sort(
-                        (a, b) =>
-                          Number(!states.slice(0, 3).includes(a.status)) -
-                            Number(!states.slice(0, 3).includes(b.status)) ||
-                          a.date.localeCompare(b.date),
-                      )}
+                    rows={taskList(tasks, filter, day()).filter(t => !area || salon(t.lead).area === area)}
                     render={task}
                   />
                 </div>
@@ -719,42 +621,22 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                 <h1>Meetings</h1>
                 {demo}
                 <DateStrip {...{ meetings, selected, select }} />
-                <h2>Scheduled</h2>
+                <Segmented label="Meetings" values={['Scheduled', 'History']} value={meetingView} change={setMeetingView} />
                 <div className="pGrid">
-                  <Cards
-                    rows={upcoming.filter((m) => !selected || m.date === selected)}
-                    render={meeting}
-                  />
-                </div>
-                <h2>Meeting history</h2>
-                <div className="pGrid">
-                  <Cards
-                    rows={meetings.filter(
-                      (m) => !upcoming.includes(m) && (!selected || m.date === selected),
-                    )}
-                    render={meeting}
-                  />
+                  <Cards rows={meetingRows} render={meeting} />
                 </div>
               </>
             ) : section === 'opportunities' ? (
               <>
-                <h1>My opportunities</h1>
-                <div className="pStages" role="group" aria-label="Opportunity stage">
-                  {['All', 'Interested', 'Negotiation', 'Pending', 'Approved', 'Rejected'].map((s) => (
-                    <button key={s} aria-pressed={stage === s} onClick={() => setStage(s)}>
-                      {s} ·{' '}
-                      {s === 'All'
-                        ? available.length + deals.length
-                        : [...available, ...deals].filter((d) => d.status === s).length}
-                    </button>
-                  ))}
-                </div>
-                {['All', 'Interested', 'Negotiation'].includes(stage) && (
+                <h1>My sales</h1>
+                <p>{money(CRM.price)} per Salon CRM. Your {money(CRM.partner)} commission unlocks after full payment and Admin confirmation.</p>
+                <Segmented label="Sales stage" values={['Ready', 'Pending', 'Paid', 'Rejected']} value={stage} change={setStage} />
+                {stage === 'Ready' ? (
                   <>
-                    <h2>Interested salons & negotiation</h2>
+                    <h2>Interested salons</h2>
                     <div className="pGrid">
                       <Cards
-                        rows={available.filter((l) => stage === 'All' || l.status === stage)}
+                        rows={available}
                         render={(l) => (
                           <>
                             <b>{l.name}</b>
@@ -774,13 +656,12 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                       />
                     </div>
                   </>
-                )}
-                {['All', 'Pending', 'Approved', 'Rejected'].includes(stage) && (
+                ) : (
                   <>
                     <h2>Conversion requests</h2>
                     <div className="pGrid">
                       <Cards
-                        rows={deals.filter((d) => stage === 'All' || d.status === stage)}
+                        rows={deals.filter(d => salesStage(d) === stage)}
                         render={(d) => (
                           <>
                             <div className="pLine">
@@ -788,14 +669,14 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                               <span
                                 className={
                                   'pTag ' +
-                                  (d.status === 'Approved'
+                                  (successful(d)
                                     ? 'done'
                                     : d.status === 'Rejected'
                                       ? 'urgent'
                                       : '')
                                 }
                               >
-                                {d.status === 'Pending' ? 'Pending approval' : d.status}
+                                {successful(d) ? 'Paid' : d.status === 'Approved' ? 'Awaiting payment' : d.status === 'Pending' ? 'Admin review' : d.status}
                               </span>
                             </div>
                             <p>
@@ -805,19 +686,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                               {dateText(d.created)} {d.reason} {d.attachment}
                             </small>
                             {attachment(d.id)}
-                            {d.status === 'Pending' && (
-                              <details>
-                                <summary>Simulate admin review</summary>
-                                <div className="pLine">
-                                  <button onClick={() => simulate(d, 'Approved')}>
-                                    Simulate approval
-                                  </button>
-                                  <button onClick={() => simulate(d, 'Rejected')}>
-                                    Simulate rejection
-                                  </button>
-                                </div>
-                              </details>
-                            )}
+                            {successful(d) && <small> · Paid {dateText(d.paidAt)}</small>}
                           </>
                         )}
                       />
@@ -848,7 +717,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                     <select aria-label="Year" value={period} onChange={(e) => setPeriod(e.target.value)}>
                       {[
                         ...new Set(
-                          [day(), ...payments.map((r) => r.created), ...deals.map((r) => r.created)].map(
+                          [day(), ...payments.map((r) => r.earnedAt || r.created), ...deals.map((r) => r.created)].map(
                             (d) => d.slice(0, 4),
                           ),
                         ),
@@ -858,21 +727,27 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                     </select>
                   )}
                 </div>
-                <Balance key={period.length} {...{ period, approved, received }} rows={periodRows} />
-                <h2>{me.name} · Commission statement</h2>
-                <p>By conversion date · Estimated at a sample rate of 10% on pending requests.</p>
-                <div className="pGrid pTotals">
-                  {Object.entries(totals).map(([k, v]) => (
-                    <div className="pCard" key={k}>
-                      {k}
-                      <strong>{money(v)}</strong>
-                    </div>
-                  ))}
+                <Balance key={period} period={period} earned={earned} received={received} pending={pending} rows={periodRows} />
+                {!!transfers.length && (
+                  <>
+                    <h2>Confirm payments · All dates</h2>
+                    <p>Confirm only after checking your bank account.</p>
+                    <Cards rows={transfers} render={r => (
+                      <>
+                        <b>{salon(r.lead).name}</b>
+                        <p>{dateText(r.transfer.date)} · {r.transfer.reference}</p>
+                        <button className="pMain" onClick={() => open('Confirm payment', r)}>
+                          Review {money(r.transfer.amount)}
+                        </button>
+                      </>
+                    )} />
+                  </>
+                )}
+                <div className="pLine">
+                  <h2>Commission statement</h2>
+                  <button onClick={() => window.print()}>Print</button>
                 </div>
-                <button className="pMain" onClick={() => window.print()}>
-                  Print statement
-                </button>
-                <h2>Payment history</h2>
+                <p>Grouped by eligibility date. Locked sales appear by request date.</p>
                 <Cards
                   rows={periodRows}
                   render={(r) => (
@@ -884,7 +759,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                       <p>
                         {r.reversed
                           ? 'Reversed ' + money(r.reversed)
-                          : money(r.partnerAmount) + ' approved'}{' '}
+                          : r.lockReason || money(r.partnerEligible) + ' eligible'}{' '}
                         ·{' '}
                         {r.partnerPaid
                           ? (r.partnerReference || r.reference) + ' · ' + (r.partnerPaidAt || r.paidAt)
@@ -904,21 +779,19 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                   {me.email} · {me.phone}
                 </p>
                 <div className="pCard">
-                  {['Profile & settings', 'Notifications', 'Opportunities'].map((s) => (
-                    <button
-                      key={s}
-                      className="pRow"
-                      onClick={() => (s === 'Opportunities' ? go(s) : open(s))}
-                    >
-                      {s}
-                      <ArrowRight />
-                    </button>
-                  ))}
+                  <button className="pRow" onClick={() => open('Profile & settings')}>
+                    Edit profile & notifications <ArrowRight />
+                  </button>
+                  <button className="pRow" onClick={() => open('CRM demo')}>
+                    <MonitorPlay />Show CRM demo <ArrowRight />
+                  </button>
+                  <button className="pRow" onClick={() => open('Help & support')}>
+                    <HelpCircle />Contact distributor <ArrowRight />
+                  </button>
                 </div>
-                {toolkit}
-                <h2>Preview controls</h2>
-                <PreviewMenu />
-                <div className="pCard">
+                <details className="pCard">
+                  <summary>Preview options</summary>
+                  <PreviewMenu />
                   <label>
                     View as partner
                     <select
@@ -932,17 +805,11 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                       ))}
                     </select>
                   </label>
-                  <Link to={appUrl('/login')}>
-                    All dashboard previews <ArrowRight />
-                  </Link>
-                  <Link to={appUrl('/distributor/assignments')}>
-                    Distributor assignments <ArrowRight />
-                  </Link>
-                </div>
+                </details>
               </>
             )}
           </main>
-          <p className="pNote">Interactive preview · Sample data · Times in IST</p>
+          <p className="pNote">Times in IST</p>
           {modal && (
             <Sheet key={title} title={title} close={() => show(null)}>
               {title === 'Visit report' ? (
@@ -961,8 +828,15 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                     {lead.address || lead.area} {lead.locations}
                   </p>
                   {contact(lead)}
-                  <h2>Instructions</h2>
-                  <p>{row.notes || lead.notes || 'No instructions'}</p>
+                  {(row.notes || lead.notes) && <>
+                    <h2>{tasks.includes(row) ? 'Instructions' : 'Notes'}</h2>
+                    <p>{row.notes || lead.notes}</p>
+                  </>}
+                  {available.includes(lead) && (
+                    <button className="pRow" onClick={() => open('Conversion request', { lead: lead.id, team: lead.team, id: uid() })}>
+                      Request conversion <ArrowRight />
+                    </button>
+                  )}
                   <button className="pRow" onClick={() => open('Schedule demo', { lead: lead.id })}>
                     Schedule demo <ArrowRight />
                   </button>
@@ -996,38 +870,24 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                 ) : (
                   <p>You’re all caught up.</p>
                 )
+              ) : title === 'Confirm payment' ? (
+                <>
+                  <h3>{lead.name} · {money(row.transfer.amount)}</h3>
+                  <p>{dateText(row.transfer.date)} · Reference {row.transfer.reference}</p>
+                  <button className="pMain" onClick={() => save(
+                    { payments: replace(db.payments, confirmTransfer(row, day())) },
+                    'Partner receipt confirmed', 'Earnings', row
+                  )}>I received {money(row.transfer.amount)}</button>
+                </>
               ) : resources[title] ? (
                 <>
-                  <article className="resourceSheet">
-                    <small>ApplePai · Salon CRM</small>
-                    <h3>{title === 'Product brochure' ? 'One workspace for every branch' : title}</h3>
-                    <p>{resources[title]}</p>
-                    {title === 'Product brochure' && (
-                      <ul>
-                        <li>Plan appointments and staff shifts.</li>
-                        <li>Keep client preferences and service history together.</li>
-                        <li>Compare collections across locations.</li>
-                      </ul>
-                    )}
-                  </article>
+                  <p>{resources[title]}</p>
                   {title === 'Help & support' ? (
                     <a href={'mailto:' + db.profile.email}>
                       {db.profile.organization} · {db.profile.email}
                     </a>
-                  ) : title === 'CRM demonstrations' ? (
-                    <a href="/#gallery" target="_blank" rel="noreferrer">
-                      Open dashboard demos
-                    </a>
                   ) : (
-                    <a
-                      href={
-                        'data:text/plain;charset=utf-8,' +
-                        encodeURIComponent('ApplePai Salon CRM\n\n' + resources[title])
-                      }
-                      download={title + '.txt'}
-                    >
-                      Download material
-                    </a>
+                    <a href={appUrl('/#gallery')} target="_blank" rel="noreferrer">Open CRM demos</a>
                   )}
                 </>
               ) : (
@@ -1040,7 +900,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                   {lead && <b>{lead.name}</b>}
                   {title === 'Conversion request' ? (
                     <>
-                      <Field name="price" label="Agreed quotation (₹)" type="number" min="1" />
+                      <Field name="price" label="Agreed quotation (₹)" type="number" defaultValue={CRM.price} readOnly />
                       <Field name="scope" label="Project scope" type="textarea" />
                       <Field
                         name="confirmed"
@@ -1052,7 +912,7 @@ function Workspace({ db, setDb, me, active, preview, unavailable }) {
                     <>
                       <Field name="name" label="Full name" defaultValue={me.name} />
                       <Field name="phone" label="Mobile" type="tel" optional defaultValue={me.phone} />
-                      <Field name="email" label="Email" type="email" defaultValue={me.email} />
+                      <Field name="email" label="Email" type="email" readOnly={!!remote} defaultValue={me.email} />
                       <Field
                         name="reminders"
                         label="Show notification badge"

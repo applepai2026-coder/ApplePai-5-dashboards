@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { animate, motion, useDragControls, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, Check, X, Wallet, ArrowRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Check, X, Trophy, Wallet, ArrowRight } from 'lucide-react'
 import { day, dateText, money } from '../distributor/data'
 
 export function Sheet({ title, children, close }) {
@@ -132,13 +132,13 @@ export function Brief({ tasks, go, wins, balance, stats, count }) {
       'Tasks',
     ],
     [
-      'Monthly sales goal',
-      wins + ' / 10 sales',
-      wins >= 10 ? 'Goal reached' : 10 - wins + ' more to reach your goal',
-      wins * 10,
+      'Paid this month',
+      wins + (wins === 1 ? ' sale' : ' sales'),
+      'View my sales',
+      null,
       'Opportunities',
     ],
-    ['Approved this month', money(balance), 'View earnings', null, 'Earnings'],
+    ['Eligible this month', money(balance), 'View earnings', null, 'Earnings'],
   ]
   function jump(i) {
     track.current.scrollTo({
@@ -156,7 +156,7 @@ export function Brief({ tasks, go, wins, balance, stats, count }) {
         {slides.map(([label, value, detail, pct, target], i) => (
           <button
             key={label}
-            onClick={() => go(target, i === 0 ? 'Today' : 'All')}
+            onClick={() => go(target, i === 0 ? 'Today' : i === 1 ? 'Paid' : undefined)}
             onFocus={(e) => {
               if (e.currentTarget.matches(':focus-visible')) jump(i)
             }}
@@ -166,7 +166,7 @@ export function Brief({ tasks, go, wins, balance, stats, count }) {
               <strong>{value}</strong>
               {detail} <ArrowRight />
             </span>
-            {pct === null ? <Wallet className="bigWallet" /> : <Ring percent={pct} />}
+            {i === 1 ? <Trophy className="bigWallet" /> : pct === null ? <Wallet className="bigWallet" /> : <Ring percent={pct} />}
           </button>
         ))}
       </div>
@@ -311,13 +311,13 @@ export function DateStrip({ meetings, selected, select }) {
   )
 }
 
-export function Balance({ period, rows, approved, received }) {
+export function Balance({ period, rows, earned, received, pending }) {
   const [spot, pick] = useState(null),
     value = useRef(null),
     last = useRef(0),
     reduce = useReducedMotion()
   useEffect(() => {
-    const run = animate(last.current, approved, {
+    const run = animate(last.current, earned, {
       duration: reduce ? 0 : 0.4,
       onUpdate: (n) => {
         last.current = n
@@ -325,7 +325,7 @@ export function Balance({ period, rows, approved, received }) {
       },
     })
     return () => run.stop()
-  }, [approved, reduce])
+  }, [earned, reduce])
   const yearly = period.length === 4
   const data = Array.from({ length: yearly ? 12 : 5 }, (_, i) => ({
     label: yearly ? new Date(2020, i).toLocaleDateString('en-IN', { month: 'short' }) : 'W' + (i + 1),
@@ -333,16 +333,16 @@ export function Balance({ period, rows, approved, received }) {
   }))
   for (const r of rows)
     data[
-      yearly ? Number(r.created.slice(5, 7)) - 1 : Math.floor((Number(r.created.slice(-2)) - 1) / 7)
-    ].amount += r.partnerAmount
+      yearly ? Number((r.earnedAt || r.created).slice(5, 7)) - 1 : Math.floor((Number((r.earnedAt || r.created).slice(-2)) - 1) / 7)
+    ].amount += r.partnerEligible
   const max = Math.max(1, ...data.map((d) => d.amount))
   return (
     <div className="walletBrief">
       <div className="pLine">
-        Approved commission <Wallet />
+        Earned commission <Wallet />
       </div>
-      <strong ref={value} aria-label={money(approved)} />
-      <p>{money(received)} received</p>
+      <strong ref={value} aria-label={money(earned)} />
+      <p>{money(pending)} pending · {money(received)} received</p>
       <div className="earningBars">
         {data.map(({ amount, label }, i) => (
           <button

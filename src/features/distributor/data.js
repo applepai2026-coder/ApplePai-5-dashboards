@@ -1,3 +1,4 @@
+import { CRM } from '../business.js'
 export const day = (offset = 0) =>
   new Date(Date.now() + 19800000 + offset * 86400000).toISOString().slice(0, 10)
 export const money = (n) => '₹' + Number(n).toLocaleString('en-IN')
@@ -134,25 +135,25 @@ export function initialData() {
       lead,
       partner: partner.id,
       created: date,
-      price: 60000,
+      price: CRM.price,
       scope: 'Multi-branch Salon CRM',
       status,
       reason: i === 22 ? 'Updated quotation required' : '',
     })
     if (status === 'Approved') {
-      const eligible = i === 16 ? 1500 : 3000
-      const paid = i === 16 ? 0 : i === 28 ? 1500 : 3000
+      const eligible = i === 16 ? 0 : CRM.distributor
+      const paid = i === 16 ? 0 : i === 28 ? 1500 : CRM.distributor
       payments.push({
         id: 'c' + i,
         lead,
         team,
         partner: partner.id,
         created: date,
-        amount: 3000,
+        amount: CRM.distributor,
         eligible,
         paid,
-        partnerAmount: 7000,
-        partnerPaid: i > 28 ? 7000 : 0,
+        partnerAmount: CRM.partner,
+        partnerPaid: i > 28 ? CRM.partner : 0,
         reference: paid ? 'UPI-DEMO-' + i : '',
         paidAt: paid ? day(6 - age) : '',
       })

@@ -1,0 +1,112 @@
+import postgres from 'postgres'
+import {createClient} from '@supabase/supabase-js'
+import {v2 as cloudinary} from 'cloudinary'
+import {randomUUID} from 'node:crypto'
+import {assemble,groups,members,scope,merge,check} from '../server/domain.js'
+
+let pool
+const env=process.env
+const folders={Admin:'expenses',Partner:'visits quotes',Developer:'projects'}
+function validate(value){
+  if(typeof value==='string')check(value.length<=16000&&!/data:[^,]{0,128},|blob:https?:|[A-Za-z0-9+/]{512}/i.test(value))
+  if(value&&typeof value==='object')for(const [key,item] of Object.entries(value)){
+    check(!['__proto__','constructor','prototype','password','secret','token'].includes(key))
+    validate(item)
+  }
+}
+function mediaIds(value,set=new Set()){
+  if(value&&typeof value==='object'){
+    if(value.mediaId)set.add(value.mediaId)
+    for(const item of Object.values(value))mediaIds(item,set)
+  }
+  return set
+}
+async function sync(sql,db,previous){
+  for(const [group,keys] of Object.entries(groups)){
+    for(const kind of keys){
+      const rows=db[group][kind]
+      const existing=previous.filter(r=>r.kind===kind)
+      for(const old of existing)if(!rows.some(r=>r.id===old.id))
+        await sql`delete from applepai_ops.records where kind=${kind} and id=${old.id}`
+      for(const [position,row] of rows.entries()){
+        const old=existing.find(r=>r.id===row.id)
+        if(old?.position===position&&JSON.stringify(old.body)===JSON.stringify(row))continue
+        await sql`insert into applepai_ops.records(kind,id,body,position) values(${kind},${row.id},${sql.json(row)},${position})
+          on conflict(kind,id) do update set body=excluded.body,position=excluded.position`
+      }
+    }
+  }
+}
+export default async function business(req,res){
+  res.setHeader('Cache-Control','private, no-store')
+  const send=(status,value)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(value))}
+  try{
+    check(req.method==='POST',405)
+    const token=req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
+    check(token,401)
+    check(env.DATABASE_URL&&env.VITE_SUPABASE_URL&&env.VITE_SUPABASE_PUBLISHABLE_KEY,503)
+    const auth=createClient(env.VITE_SUPABASE_URL,env.VITE_SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}})
+    const {data:{user},error}=await auth.auth.getUser(token)
+    check(!error&&user?.email_confirmed_at&&user.email&&!user.is_anonymous,401)
+    const body=req.body
+    check(body&&typeof body==='object',400)
+    pool??=postgres(env.DATABASE_URL,{prepare:false,ssl:'require',max:2,idle_timeout:10})
+    const result=await pool.begin(async sql=>{
+      const [{revision,preferences:prefs}]=await sql`select revision,preferences from applepai_ops.workspace where singleton for update`
+      const rows=await sql`select * from applepai_ops.records order by position`
+      let db=assemble(rows,prefs)
+      const email=user.email.toLowerCase()
+      const bootstrap=!rows.length&&email===env.APPLEPAI_ADMIN_EMAIL?.toLowerCase()
+      if(bootstrap)db.a.users.push({id:'admin',name:'ApplePai Admin',email,role:'Admin',status:'Active'})
+      const me=members(db).find(m=>m.email.toLowerCase()===email)
+      check(me?.status==='Active'&&me.role===body.role,403)
+      await sql`insert into applepai_ops.identities(user_id,member_id) values(${user.id},${me.id}) on conflict do nothing`
+      const links=await sql`select member_id from applepai_ops.identities where user_id=${user.id} and member_id=${me.id}`
+      check(links.length,403)
+      const view=scope(db,me,prefs)
+      if(body.op==='upload'||body.op==='download'){
+        check(env.CLOUDINARY_URL,503)
+        const url=new URL(env.CLOUDINARY_URL)
+        check(url.hostname==='edrhskoy',503)
+        cloudinary.config({cloud_name:url.hostname,api_key:decodeURIComponent(url.username),api_secret:decodeURIComponent(url.password),secure:true})
+        if(body.op==='download'){
+          check(mediaIds(view).has(body.mediaId),403)
+          const [row]=await sql`select url from applepai_ops.media where id=${body.mediaId}`
+          check(row,404)
+          const [,type,id,format]=row.url.match(/\/(image|raw)\/authenticated\/v\d+\/([\w-]+)\.(\w+)$/)||[]
+          check(id,404)
+          return {url:cloudinary.utils.private_download_url(type==='raw'?id+'.'+format:id,type==='raw'?'':format,{resource_type:type,type:'authenticated',attachment:true,expires_at:Math.floor(Date.now()/1000)+60})}
+        }
+        check(folders[me.role]?.split(' ').includes(body.folder),403)
+        const {file,folder}=body
+        check(typeof file==='string'&&file.length<4100000&&/^data:(image\/(png|jpeg|webp)|application\/pdf|text\/plain);base64,[A-Za-z0-9+/=]+$/.test(file))
+        const id=randomUUID(), raw=file.startsWith('data:text/')
+        const asset=await cloudinary.uploader.upload(file,{type:'authenticated',resource_type:raw?'raw':'image',asset_folder:'applepai/business/'+folder,public_id:id+(raw?'.txt':''),overwrite:false})
+        await sql`insert into applepai_ops.media(id,owner_id,folder,url) values(${id},${user.id},${folder},${asset.secure_url})`
+        return {mediaId:id}
+      }
+      let version=Number(revision)
+      if(body.op==='save'){
+        check(!bootstrap&&body.revision===version,409)
+        validate(body.data)
+        const allowed=mediaIds(view)
+        for(const id of mediaIds(body.data))if(!allowed.has(id)){
+          const owned=await sql`select id from applepai_ops.media where id=${id} and owner_id=${user.id}`
+          check(owned.length,403)
+        }
+        try{db=merge(db,me,prefs,body.data)}catch(e){check(false,e.status||422)}
+      }else check(body.op==='load',400)
+      if(bootstrap||body.op==='save'){
+        await sync(sql,db,rows)
+        version++
+        await sql`update applepai_ops.workspace set preferences=${sql.json(prefs)},revision=${version} where singleton`
+        await sql`insert into applepai_ops.audit(revision,actor,action) values(${version},${user.id},${me.role+' '+body.op})`
+      }
+      return {revision:version,me,data:scope(db,me,prefs)}
+    })
+    send(200,result)
+  }catch(e){
+    const status=e.status|| (e.code==='23505'?409:500)
+    send(status,{error:({401:'Sign in again.',403:'No active access for this account and dashboard.',409:'Records changed or a duplicate exists. Refresh before retrying.',422:'Check assignment, payment eligibility and required fields.',503:'Server configuration is incomplete.'})[status]||'Could not complete the operation.'})
+  }
+}

@@ -60,7 +60,7 @@ export function Evidence({ file, change }) {
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      <small>Local preview only. Reattach files after a page reload.</small>
+      <small>Up to 3 MB. Reattach unsaved files after a reload.</small>
     </div>
   )
 }
@@ -74,7 +74,7 @@ export function Report({ lead, task, now, submit, files }) {
     } catch {}
     return {
       actual: now(),
-      interest: 'Interested',
+      interest: 'Undecided',
       outcome: 'Met owner',
       branches: lead.branches,
       consent: 'Not obtained',
@@ -106,26 +106,32 @@ export function Report({ lead, task, now, submit, files }) {
     fail('')
   }
   const field = (name) => ({ value: draft[name], onChange: (e) => update({ [name]: e.target.value }) })
-  const labels = ['Visit details', 'Conversation', 'Follow-up', 'Review']
+  const labels = ['Visit details', 'Follow-up', 'Review']
   const declined = draft.consent === 'Declined'
-  const reason = draft.interest === 'Not interested'
-  function next(e) {
+  const reached = ['Met owner', 'Met staff'].includes(draft.outcome)
+  const reason = reached && draft.interest === 'Not interested'
+  async function next(e) {
     e.preventDefault()
-    if (step === 1 && !draft.notes.trim()) return fail('Add a visit note before continuing.')
-    if (reason && step === 1 && !draft.reason.trim()) return fail('Enter the reason for declining.')
-    if (draft.follow && step >= 2 && draft.follow + 'T' + draft.followTime <= now()) {
-      move(2)
+    if (step === 0 && !draft.notes.trim()) return fail('Add a visit note before continuing.')
+    if (reason && step === 0 && !draft.reason.trim()) return fail('Enter the reason for declining.')
+    if (draft.follow && step >= 1 && draft.follow + 'T' + draft.followTime <= now()) {
+      move(1)
       return fail('Choose a future follow-up time.')
     }
-    if (step < 3) {
+    if (step < 2) {
       move(step + 1)
       return
     }
     const data = { ...draft, attachment: file }
+    if (!reached) {
+      data.interest = 'Undecided'
+      data.consent = 'Not obtained'
+      data.objections = ''
+    }
     if (!file) delete data.attachment
     if (!data.follow) delete data.followTime
     if (!reason) delete data.reason
-    submit(e, data)
+    if(await submit(e, data)===false)return
     files.current.delete(key)
     try {
       sessionStorage.removeItem(key)
@@ -135,10 +141,10 @@ export function Report({ lead, task, now, submit, files }) {
     <form onSubmit={next} onInvalidCapture={(e) => fail(e.target.validationMessage)}>
       <b>{lead.name}</b>
       <div className="reportTrack">
-        <motion.div animate={{ width: (step + 1) * 25 + '%' }} />
+        <motion.div animate={{ width: (step + 1) * 100 / labels.length + '%' }} />
       </div>
       <h3 tabIndex={-1} ref={heading}>
-        {step + 1} of 4 · {labels[step]}
+        {step + 1} of {labels.length} · {labels[step]}
       </h3>
       <motion.div key={step} className="formStep" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
         {step === 0 && (
@@ -149,72 +155,77 @@ export function Report({ lead, task, now, submit, files }) {
             </label>
             <label>
               Contact outcome
-              <select {...field('outcome')}>
+              <select value={draft.outcome} onChange={e => {
+                const outcome = e.target.value
+                update(['No contact', 'Salon closed'].includes(outcome)
+                  ? { outcome, branches: lead.branches, consent: 'Not obtained', interest: 'Undecided', objections: '', reason: '' }
+                  : { outcome })
+              }}>
                 {['Met owner', 'Met staff', 'No contact', 'Salon closed'].map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
             </label>
+            {reached && (
+              <>
+                <label>
+                  Verified branch count
+                  <input type="number" required min="1" {...field('branches')} />
+                </label>
+                <b>Interest level</b>
+                <Segmented
+                  label="Interest level"
+                  values={['Interested', 'Negotiation', 'Undecided', 'Not interested']}
+                  value={draft.interest}
+                  change={(interest) => update({ interest })}
+                />
+                {reason && (
+                  <label>
+                    Reason for no interest
+                    <input required {...field('reason')} />
+                  </label>
+                )}
+              </>
+            )}
+            <details open={!!file || !!draft.objections}>
+              <summary>{reached ? 'Objections & evidence' : 'Evidence'} (optional)</summary>
+              {reached && <label>
+                Customer objections
+                <input
+                  list="objectionChoices"
+                  placeholder="Choose or type an objection"
+                  {...field('objections')}
+                />
+              </label>}
+              <datalist id="objectionChoices">
+                {['Pricing', 'Timing', 'Existing CRM', 'Team training', 'None'].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </datalist>
+              <Evidence
+                file={file}
+                change={(f) => {
+                  choose(f)
+                  if (f) files.current.set(key, f)
+                  else files.current.delete(key)
+                }}
+              />
+            </details>
             <label>
-              Verified branch count
-              <input type="number" required min="1" {...field('branches')} />
+              Visit notes
+              <textarea rows={Math.min(12, Math.max(3, Math.ceil(draft.notes.length / 32)))}
+                required {...field('notes')} />
             </label>
           </>
         )}
         {step === 1 && (
           <>
-            <b>Interest level</b>
-            <Segmented
-              label="Interest level"
-              values={['Interested', 'Negotiation', 'Undecided', 'Not interested']}
-              value={draft.interest}
-              change={(interest) => update({ interest })}
-            />
-            {reason && (
-              <label>
-                Reason for no interest
-                <input required {...field('reason')} />
-              </label>
-            )}
-            <label>
-              Customer objections
-              <input
-                list="objectionChoices"
-                placeholder="Choose or type an objection"
-                {...field('objections')}
-              />
-            </label>
-            <datalist id="objectionChoices">
-              {['Pricing', 'Timing', 'Existing CRM', 'Team training', 'None'].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </datalist>
-            <label>
-              Visit notes
-              <textarea
-                rows={Math.min(12, Math.max(4, Math.ceil(draft.notes.length / 32)))}
-                required
-                {...field('notes')}
-              />
-            </label>
-            <Evidence
-              file={file}
-              change={(f) => {
-                choose(f)
-                if (f) files.current.set(key, f)
-                else files.current.delete(key)
-              }}
-            />
-          </>
-        )}
-        {step === 2 && (
-          <>
-            <Switch
+            {reached && <Switch
               label="Contact consent granted"
               checked={draft.consent === 'Granted'}
               onChange={(v) => update({ consent: v ? 'Granted' : 'Not obtained' })}
-            />
-            {draft.consent !== 'Granted' && (
+            />}
+            {reached && draft.consent !== 'Granted' && (
               <Switch
                 label="Contact explicitly declined"
                 checked={declined}
@@ -239,17 +250,17 @@ export function Report({ lead, task, now, submit, files }) {
             )}
           </>
         )}
-        {step === 3 && (
+        {step === 2 && (
           <>
             <p>
               {draft.actual.replace('T', ' ')} IST · {draft.outcome} · {draft.branches}{' '}
               {Number(draft.branches) === 1 ? 'branch' : 'branches'}
             </p>
             <p>
-              {draft.interest} {reason && draft.reason} · Consent: {draft.consent}
+              {reached ? draft.interest : 'No contact'} {reason && draft.reason} · Consent: {reached ? draft.consent : 'Not obtained'}
             </p>
             <p>
-              {draft.objections && 'Objections: ' + draft.objections + '\n'}
+              {reached && draft.objections && 'Objections: ' + draft.objections + '\n'}
               {draft.notes}
             </p>
             {file && <p>{file.name}</p>}
@@ -279,7 +290,7 @@ export function Report({ lead, task, now, submit, files }) {
           </button>
         )}
         <button className="pMain">
-          {step === 3 ? 'Save visit & complete task' : step === 2 ? 'Review visit' : 'Continue'}
+          {step === 2 ? 'Save visit & complete task' : step === 1 ? 'Review visit' : 'Continue'}
         </button>
       </footer>
     </form>

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion } from 'motion/react'
 import { Emblem, Readiness } from './DashboardUI'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Check, LockKeyhole, Download, FileText, Upload, ChevronRight } from 'lucide-react'
 import { money, dateText, day } from '../distributor/data'
 import { working, progress, tabs, late, path } from './model'
@@ -32,7 +32,7 @@ export function Progress({ p }) {
     </>
   )
 }
-export function ProjectCard({ p, accept }) {
+export function ProjectCard({ p, accept, shortcut }) {
   return (
     <article className="dvBox">
       <div className="dvLine">
@@ -48,7 +48,7 @@ export function ProjectCard({ p, accept }) {
       <p>{p.scope}</p>
       <Progress p={p} />
       <div className="dvLine dvRule">
-        <b>{money(p.fee)}</b>
+        <b>{p.status === 'Cancelled' ? 'No fee' : money(p.fee)}</b>
         <small className="dvPriority" data-level={p.priority}>
           {p.priority} priority
         </small>
@@ -57,15 +57,15 @@ export function ProjectCard({ p, accept }) {
             Accept project
           </button>
         ) : (
-          <Link className="dvBtn" to={path(p)}>
-            Open workspace <ChevronRight />
+          <Link className="dvBtn" to={path(p, shortcut)}>
+            {shortcut || 'Open workspace'} <ChevronRight />
           </Link>
         )}
       </div>
     </article>
   )
 }
-function Assets({ p, update, files }) {
+function Assets({ p, update, files, remote }) {
   const [percent, set] = useState(null),
     [error, warn] = useState('')
   const reader = useRef(null)
@@ -77,10 +77,10 @@ function Assets({ p, update, files }) {
     warn('')
     if (
       !['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'text/plain'].includes(file.type) ||
-      file.size > 10 * 1024 * 1024 ||
+      file.size > (remote?3000000:10 * 1024 * 1024) ||
       !file.size
     )
-      return warn('Choose a non-empty PNG, JPG, WebP, PDF or text file up to 10 MB.')
+      return warn('Choose a non-empty PNG, JPG, WebP, PDF or text file up to 3 MB.')
     const r = new FileReader()
     reader.current = r
     set(0)
@@ -89,8 +89,9 @@ function Assets({ p, update, files }) {
       warn('Could not read the file. Try again.')
       set(null)
     }
-    r.onload = () => {
+    r.onload = async () => {
       const asset = { id: crypto.randomUUID(), name: file.name, type: file.type }
+      if(remote){try{asset.mediaId=await remote.upload(file,'projects')}catch(e){warn(e.message);set(null);return}}
       files.current.set(asset.id, URL.createObjectURL(file))
       update({ assets: [asset, ...p.assets] }, 'Asset added · ' + file.name)
       set(100)
@@ -172,7 +173,7 @@ function Assets({ p, update, files }) {
                   </div>
                 </>
               ) : (
-                <p>Local preview expired. Attach again to preview.</p>
+                remote&&a.mediaId?<button onClick={()=>remote.download(a.mediaId)}>Download</button>:<p>Local preview expired. Attach again to preview.</p>
               )}
             </div>
           )
@@ -233,7 +234,7 @@ function Vault({ p, update }) {
           <label>
             Provider
             <select name="provider">
-              {['Supabase', 'Cloudinary', 'Vercel', 'GitHub', 'Other'].map((s) => (
+              {['Supabase', 'Cloudinary', 'Vercel', 'GitHub', 'Hostinger', 'Gmail', 'Chrome', 'Other'].map((s) => (
                 <option key={s}>{s}</option>
               ))}
             </select>
@@ -398,12 +399,7 @@ function Milestones({ p, update }) {
                     </button>
                   )
                 ) : s.owner !== 'You' ? (
-                  <button
-                    className="dvBtn"
-                    onClick={() => finish(i, 'Backend checks passed in preview')}
-                  >
-                    Simulate teammate completion
-                  </button>
+                  <small>Waiting for {s.owner}</small>
                 ) : (
                   <form
                     className="dvInline"
@@ -448,24 +444,15 @@ function Milestones({ p, update }) {
         <div key={i} className="dvRule dvBlocker">
           <b>{b.text}</b>
           <p>{b.feedback || 'Awaiting admin feedback'}</p>
-          {!b.closed && edit && (
+          {!b.closed && b.feedback && edit && (
             <button
               className="dvBtn"
-              onClick={() => {
-                const msg = b.feedback
-                  ? 'Blocker resolved'
-                  : 'Admin preview · Use the approved staging data and rerun checks.'
-                update(
-                  {
-                    blockers: p.blockers.map((v, j) =>
-                      j !== i ? v : b.feedback ? { ...v, closed: true } : { ...v, feedback: msg },
-                    ),
-                  },
-                  msg,
-                )
-              }}
+              onClick={() => update(
+                { blockers: p.blockers.map((v, j) => j === i ? { ...v, closed: true } : v) },
+                'Blocker resolved',
+              )}
             >
-              {b.feedback ? 'Resolve blocker' : 'Simulate admin feedback'}
+              Resolve blocker
             </button>
           )}
           {b.closed && <small>Resolved</small>}
@@ -486,39 +473,13 @@ function Submission({ p, update, drafts }) {
     <>
       <h3>Project delivery</h3>
       <Readiness p={p} />
-      {p.status === 'Completed' && <p>Approved delivery · Track the project fee in Earnings.</p>}
+      {p.status === 'Completed' && (
+        <Link className="dvBtn" to={path(p, 'Earnings')}>Approved · View payment details <ChevronRight /></Link>
+      )}
       {p.status === 'Submitted' && (
         <div className="dvBox">
           <b>Pending review</b>
-          <p>Simulate an admin decision</p>
-          <button
-            className="dvPrimary"
-            onClick={() =>
-              update(
-                {
-                  status: 'Completed',
-                  payment: 'Approved',
-                  transactions: [{ date: day(), status: 'Approved' }],
-                },
-                'Delivery approved',
-              )
-            }
-          >
-            Simulate approval
-          </button>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              const feedback = e.currentTarget.elements.feedback.value
-              update({ status: 'Revision requested', feedback }, 'Revision requested · ' + feedback)
-            }}
-          >
-            <label>
-              Revision instructions
-              <textarea required name="feedback" />
-            </label>
-            <button className="dvBtn">Simulate revision request</button>
-          </form>
+          <p>Admin approval releases your project fee.</p>
         </div>
       )}
       {working(p) &&
@@ -617,43 +578,18 @@ function Submission({ p, update, drafts }) {
   )
 }
 
-function Fee({ p, update }) {
-  const next = { Approved: 'Eligible', Eligible: 'Received', Received: 'Reversed' }[p.payment]
+function Fee({ p }) {
   return (
     <>
-      <h3>Personal fee · {money(p.fee)}</h3>
+      <h3>Project fee · {p.status === 'Cancelled' ? 'Cancelled' : money(p.fee)}</h3>
       <p>
         {p.status === 'Cancelled'
           ? 'Cancelled · no payment due'
           : p.payment === 'Eligible'
-            ? 'Eligible · Pending payment'
+            ? money(p.partial || 0) + ' received · ' + money(p.fee - (p.partial || 0)) + ' pending'
             : p.payment}
       </p>
-      {next && (
-        <button
-          className="dvBtn"
-          onClick={() =>
-            update(
-              {
-                payment: next,
-                partial: 0,
-                transactions: [
-                  {
-                    status: next,
-                    date: day(),
-                    amount: next === 'Received' ? p.fee - (p.partial || 0) : p.fee,
-                  },
-                  ...p.transactions,
-                ],
-              },
-              'Payment · ' + next,
-            )
-          }
-        >
-          Simulate {next === 'Eligible' ? 'eligibility' : next === 'Received' ? 'payment' : 'reversal'}
-        </button>
-      )}
-      {p.transactions.map((t, i) => (
+      {p.transactions.filter(t => t.status !== 'Eligible').map((t, i) => (
         <div className="dvRule" key={i}>
           {dateText(t.date)} · {t.status} · {money(t.amount ?? p.fee)} {t.reference}
         </div>
@@ -661,14 +597,9 @@ function Fee({ p, update }) {
     </>
   )
 }
-export default function Workspace({ p, tab, commit, accept, files, drafts }) {
-  const strip = useRef(null),
-    navigate = useNavigate()
-  useEffect(() => {
-    const node = strip.current.querySelector('[aria-current]')
-    if (node)
-      strip.current.scrollLeft = node.offsetLeft - (strip.current.clientWidth - node.offsetWidth) / 2
-  }, [tab])
+export default function Workspace({ remote, p, tab, detail, commit, accept, files, drafts }) {
+  const needsWork = working(p) && (progress(p) < 100 || p.blockers.some(b => !b.closed))
+  const reviewSteps = needsWork || p.status === 'New assignment'
   const update = (patch, text) => commit(p, patch, text)
   return (
     <div className="dvBox dvWorkspace">
@@ -682,29 +613,15 @@ export default function Workspace({ p, tab, commit, accept, files, drafts }) {
         </div>
         <Badge p={p} />
       </div>
-      <div className="dvTabFrame">
-        <div className="dvTabs" ref={strip} role="navigation" aria-label="Project sections">
+      <div className="dvTabs" role="navigation" aria-label="Project sections">
           {tabs.map((t) => (
             <Link key={t} to={path(p, t)} aria-current={tab === t ? 'page' : undefined}>
               {tab === t && <motion.i layoutId="devTab" />}
               {t}
             </Link>
           ))}
-        </div>
-        <label className="dvTabJump">
-          <ChevronRight />
-          <select
-            aria-label="Jump to project section"
-            value={tab}
-            onChange={(e) => navigate(path(p, e.target.value))}
-          >
-            {tabs.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
       </div>
-      <section key={tab} className="dvPanel">
+      <section key={detail} className="dvPanel">
         {p.status === 'New assignment' && (
           <button className="dvPrimary" onClick={() => accept(p)}>
             Accept project
@@ -713,62 +630,41 @@ export default function Workspace({ p, tab, commit, accept, files, drafts }) {
         {p.feedback && <p className="dvRed">Admin feedback · {p.feedback}</p>}
         {tab === 'Overview' && (
           <>
-            <p>
-              {p.scope} · {p.city} · {p.branches} branches
-            </p>
-            <Readiness p={p} />
-            <Progress p={p} />
-            {p.steps.map((s) => (
-              <div className="dvLine dvRule" key={s.title}>
-                <span>
-                  {s.done ? <Check /> : <i />} {s.title}
-                </span>
-                <small>{s.done ? 'Completed' : 'Pending'}</small>
-              </div>
-            ))}
-            <Link className="dvBtn" to={path(p, 'Milestones')}>
-              Manage milestones <ChevronRight />
-            </Link>
-          </>
-        )}
-        {tab === 'Client' && (
-          <>
-            <h3>{p.name.replace(' CRM', '')}</h3>
-            <p>
-              {p.city} · {p.branches} branches
-            </p>
-            <p>
-              Contact through the ApplePai project coordinator. Client contact and billing details are
-              private.
-            </p>
-          </>
-        )}
-        {tab === 'Requirements' && (
-          <>
             <h3>{p.scope}</h3>
-            <p>
-              Deliver a responsive CRM for {p.branches} branches. Keep staff access scoped to their
-              branch and verify bookings on mobile and desktop.
-            </p>
-            {p.steps.map((s) => (
-              <div className="dvRule" key={s.title}>
-                {s.title} · {s.owner}
-              </div>
-            ))}
+            <p>{p.city} · {p.branches} {Number(p.branches) === 1 ? 'branch' : 'branches'} · Contact through the ApplePai coordinator.</p>
+            <Progress p={p} />
+            {p.status !== 'Cancelled' && (
+              <Link className="dvBtn" to={path(p, reviewSteps ? 'Milestones' : 'Submission')}>
+                {p.status === 'New assignment' ? 'Review milestones' :
+                  needsWork ? 'Continue work' : 'View delivery'}
+                <ChevronRight />
+              </Link>
+            )}
+            <details className="dvRule" open={detail === 'requirements' || detail === 'client'}>
+              <summary>Client & requirements</summary>
+              <b>{p.name.replace(' CRM', '')}</b>
+              <p>Deliver a responsive CRM for {p.branches} {Number(p.branches) === 1 ? 'branch' : 'branches'}. Keep staff access scoped to their branch and verify bookings on mobile and desktop.</p>
+              <Link to={path(p, 'Milestones')}>Checklist and responsibilities</Link>
+            </details>
+            <details className="dvRule" open={detail === 'earnings'}>
+              <summary>Fee & payments</summary>
+              <Fee p={p} />
+            </details>
+            <details className="dvRule" open={detail === 'activity'}>
+              <summary>Project history</summary>
+              {p.events.map((e, i) => (
+                <div className="dvRule dvTimeline" key={i}>
+                  {e.text}
+                  <p>{dateText(e.date)}</p>
+                </div>
+              ))}
+            </details>
           </>
         )}
         {tab === 'Milestones' && <Milestones {...{ p, update }} />}
-        {tab === 'Assets' && <Assets {...{ p, update, files }} />}
-        {tab === 'Credentials' && <Vault {...{ p, update }} />}
-        {tab === 'Activity' &&
-          p.events.map((e, i) => (
-            <div className="dvRule dvTimeline" key={i}>
-              {e.text}
-              <p>{dateText(e.date)}</p>
-            </div>
-          ))}
+        {tab === 'Assets' && <Assets remote={remote} {...{ p, update, files }} />}
+        {tab === 'Credentials' && (remote?<p>Use your approved credential manager. Secrets cannot be stored here.</p>:<Vault {...{ p, update }} />)}
         {tab === 'Submission' && <Submission {...{ p, update, drafts }} />}
-        {tab === 'Earnings' && <Fee {...{ p, update }} />}
       </section>
     </div>
   )

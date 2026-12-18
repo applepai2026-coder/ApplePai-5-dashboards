@@ -1,3 +1,6 @@
+import { CRM, approveDelivery, fullyPaid, markPaid, successful } from '../business'
+import { assignmentStatus } from '../distributor/sales'
+import { useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 import { day, money, dateText, states, stages } from '../distributor/data'
 import { late, progress } from '../developer/model'
@@ -18,10 +21,10 @@ export function Users() {
   } = useAdmin()
   const role = { distributors: 'Distributor', partners: 'Partner', developers: 'Developer' }[page]
   const [statusFilter, filterStatus] = useState('')
-  const [roleFilter, filterRole] = useState('')
+  const [roleFilter, filterRole] = useState(role || '')
   const rows = people.filter(
     (u) =>
-      (!(role || roleFilter) || u.role === (role || roleFilter)) &&
+      (!roleFilter || u.role === roleFilter) &&
       (!statusFilter || u.status === statusFilter) &&
       match(u),
   )
@@ -32,8 +35,8 @@ export function Users() {
       [
         ['name', 'Full name', 'text', user?.name],
         ['email', 'Email', 'email', user?.email],
-        ['role', 'Role', choices, role || user?.role],
-        ['team', 'Team for marketing partners', opts(s.teams), user?.team],
+        ['role', 'Role', choices, user?.role || roleFilter || 'Distributor'],
+        ['team', 'Team for marketing partners', opts(s.teams), user?.team, { forRole: 'Partner' }],
         ['area', 'Territory (optional)', 'text', user?.area, optional],
       ],
       (v) => {
@@ -85,7 +88,6 @@ export function Users() {
   return (
     <>
       <div className="acActions">
-        {!role && (
           <select
             aria-label="Filter by role"
             value={roleFilter}
@@ -96,7 +98,6 @@ export function Users() {
               <option key={r}>{r}</option>
             ))}
           </select>
-        )}
         <select
           aria-label="Filter by account status"
           value={statusFilter}
@@ -342,6 +343,7 @@ export function Leads() {
   )
 }
 export function Sales() {
+  const {remote}=useAdmin()
   const {
     db,
     db: { a, s },
@@ -351,15 +353,21 @@ export function Sales() {
     focus,
     go,
   } = useAdmin()
-  const [tab, set] = useState(
+  const [params, changeView] = useSearchParams()
+  const view = params.get('view')
+  const options = ['Quotations', 'Sales records', 'Paid', 'Opportunities', 'Assignments', 'Meetings']
+  const tab = options.includes(view) ? view :
     by(s.leads, focus)
       ? 'Opportunities'
       : by(s.tasks, focus)
         ? 'Assignments'
         : by(s.meetings, focus)
           ? 'Meetings'
-          : 'Quotations',
-  )
+          : by(s.deals, focus)?.status === 'Approved' ? 'Sales records' : 'Quotations'
+  function set(value) {
+    if (focus) go('sales?view=' + encodeURIComponent(value))
+    else changeView({ view: value })
+  }
   const salon = (r) => by(s.leads, r.lead)
   const choosePartner = (l) => opts(s.partners.filter((u) => u.team === l.team && u.status === 'Active'))
   function create(l, kind) {
@@ -372,7 +380,7 @@ export function Sales() {
         ['partner', 'Partner', choices, s.tasks.find((t) => t.lead === l.id)?.partner],
         ...(quote
           ? [
-              ['price', 'Agreed price (₹)', 'number', a.rules[0].price, { min: 1 }],
+              ['price', 'Agreed price (₹)', 'number', CRM.price, { readOnly: true }],
               ['scope', 'Project scope', 'textarea'],
             ]
           : [
@@ -414,12 +422,16 @@ export function Sales() {
   function review(r, yes) {
     form(
       yes ? 'Approve conversion' : 'Reject conversion',
-      yes ? [['product', 'Commission rule', opts(a.rules)]] : [note],
-      (v) =>
+      yes ? [['price', 'Confirm CRM price (₹)', 'number', CRM.price, { readOnly: true }]] : [note],
+      (v) => {
         commit((yes ? 'Approved' : 'Rejected') + ' conversion · ' + salon(r).name, () => {
-          if (yes) approveSale(db, r, by(a.rules, v.product))
-          else Object.assign(r, { status: 'Rejected', reason: v.reason })
-        }),
+          if (yes) {
+            r.price = v.price
+            approveSale(db, r)
+          } else Object.assign(r, { status: 'Rejected', reason: v.reason })
+        })
+        if (yes && !focus) go('sales', r.id)
+      },
     )
   }
   const rows = (
@@ -429,18 +441,23 @@ export function Sales() {
         ? s.tasks
         : tab === 'Meetings'
           ? s.meetings
-          : s.deals.filter((r) => tab !== 'Sales records' || approved(r))
+          : s.deals.filter(r => tab === 'Paid' ? successful(r) : tab === 'Sales records' ? approved(r) : !approved(r))
+              .sort((a, b) => Number(pending(b)) - Number(pending(a)))
   ).filter((r) => match(r, salon(r)?.name) || (focus && r.lead === focus))
   return (
     <>
-      <Tabs
-        options={['Quotations', 'Opportunities', 'Assignments', 'Meetings', 'Sales records']}
-        value={tab}
-        set={(t) => {
-          set(t)
-          if (focus) go('sales')
-        }}
-      />
+      <div className="acActions">
+        <select aria-label="Sales view" value={tab} onChange={e => {
+          set(e.target.value)
+        }}>
+          <option value="Quotations">Conversion requests</option>
+          <option value="Sales records">Approved sales</option>
+          <option value="Paid">Paid sales</option>
+          <option>Opportunities</option>
+          <option>Assignments</option>
+          <option>Meetings</option>
+        </select>
+      </div>
       <List
         key={tab}
         rows={rows}
@@ -449,7 +466,7 @@ export function Sales() {
           return (
             <Info
               title={l.name}
-              status={r.status}
+              status={r.price && approved(r) ? r.paidAt ? 'Paid' : 'Awaiting payment confirmation' : r.status}
               sub={[
                 by(s.partners, r.partner)?.name,
                 r.price && money(r.price),
@@ -467,6 +484,8 @@ export function Sales() {
                 .filter(Boolean)
                 .join(' · ')}
             >
+              {remote&&r.mediaId&&<button onClick={()=>remote.download(r.mediaId)}>Download quotation</button>}
+              {remote&&s.visits.filter(v=>v.task===r.id&&v.mediaId).map(v=><button key={v.id} onClick={()=>remote.download(v.mediaId)}>Download evidence</button>)}
               {tab === 'Opportunities' ? (
                 choosePartner(l).length ? (
                   <>
@@ -486,9 +505,13 @@ export function Sales() {
                         [
                           ['partner', 'Partner', choosePartner(l), r.partner],
                           ['date', 'Deadline', 'date', r.date],
-                          ['status', 'Status', [...states, 'Cancelled'], r.status],
+                          ['action', 'Assignment', ['Keep open', 'Cancel assignment']],
                         ],
-                        (v) => commit('Assignment updated · ' + l.name, () => Object.assign(r, v)),
+                        ({ partner, date, action }) => commit('Assignment updated · ' + l.name, () => {
+                          const cancel = action === 'Cancel assignment'
+                          r.status = assignmentStatus(r, partner, cancel)
+                          if (!cancel) Object.assign(r, { partner, date })
+                        }),
                       )
                     }
                   >
@@ -552,8 +575,10 @@ export function Sales() {
 }
 
 export function Projects() {
+  const {remote}=useAdmin()
   const {
-    db: { s, d },
+    db,
+    db: { s, d, a },
     people,
     form,
     commit,
@@ -571,7 +596,7 @@ export function Projects() {
     const fields = [
       ['developer', 'Assigned developer', developers, p?.developer],
       ['due', 'Delivery deadline', 'date', p?.due || day(21)],
-      ['fee', 'Developer fee (₹)', 'number', p?.fee || 18000, { min: 1 }],
+      ['fee', 'Developer fee (₹)', 'number', p?.fee || CRM.developer, { readOnly: true }],
       [
         'steps',
         'Milestones, one per line',
@@ -631,13 +656,11 @@ export function Projects() {
   function change(p, status) {
     const submit = ({ reason } = {}) =>
       commit(p.name + ' · ' + status, () => {
-        p.status = status
+        if (status === 'Completed') approveDelivery(p, day())
+        else p.status = status
         logProject(p, [status, reason].filter(Boolean).join(' · '))
         if (status === 'Revision requested') p.feedback = reason
-        if (status === 'Completed') {
-          p.payment = 'Approved'
-          p.transactions.unshift({ date: day(), status: 'Approved' })
-        }
+
       })
     if (status === 'Completed') submit()
     else form(status === 'Cancelled' ? 'Cancel project' : 'Request revision', [note], submit)
@@ -669,13 +692,14 @@ export function Projects() {
             </select>
           </>
         )}
-        {sales.length > 0 && (
+        {sales.length > 0 && (!focus || sales.some(s => s.id === focus)) && (
           <button className="acPrimary" onClick={() => edit()}>
             Create project from sale
           </button>
         )}
       </div>
       <List
+        empty={sales.some(s => s.id === focus) ? 'Ready to assign this sale to a developer.' : 'No matching projects.'}
         rows={
           selected
             ? [selected]
@@ -701,10 +725,18 @@ export function Projects() {
                 ' · ' +
                 money(p.fee) +
                 ' · Due ' +
-                dateText(p.due)
+                dateText(p.due) +
+                (p.sale ? (p.customerPaidAt ? ' · Project paid' : ' · Payment unconfirmed') : '')
               }
               status={(late(p) ? 'Overdue · ' : '') + p.status}
             >
+              {p.sale && !p.customerPaidAt && (
+                fullyPaid(a, by(a.invoices, p.sale)) ?
+                  <button onClick={() => commit('Project marked paid · ' + p.name, () =>
+                    markPaid(db, by(a.invoices, p.sale), day())
+                  )}>Mark project paid</button> :
+                  <RecordLink page="invoices" id={p.sale}>Review payments</RecordLink>
+              )}
               {active(p) && (
                 <>
                   {p.status === 'Submitted' ? (
@@ -720,7 +752,7 @@ export function Projects() {
               )}
             </Info>
             <progress max="100" value={progress(p)} aria-label={p.name + ' progress'} />
-            <details>
+            <details open={!!focus && (p.status === 'Submitted' || p.blockers.some(b => !b.closed))}>
               <summary>
                 {progress(p)}% · Milestones, blockers & delivery ({p.deliveries.length})
               </summary>
@@ -749,7 +781,7 @@ export function Projects() {
                 </Info>
               ))}
               {p.assets.map((x) => (
-                <p key={x.id}>{x.name} · Preview metadata only</p>
+                <p key={x.id}>{x.name} {remote&&x.mediaId&&<button onClick={()=>remote.download(x.mediaId)}>Download</button>}</p>
               ))}
               {p.deliveries.map((v, i) => (
                 <div key={i}>

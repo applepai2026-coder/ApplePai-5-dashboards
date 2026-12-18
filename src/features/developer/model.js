@@ -1,17 +1,38 @@
-import { day } from '../distributor/data'
+import { CRM } from '../business.js'
+import { day } from '../distributor/data.js'
 export const storageKey = 'applepai-developer-demo-1'
 export const path = (p, t = 'Overview') => '/developer/projects/' + p.id + '/' + t.toLowerCase()
-export const tabs = [
-  'Overview',
-  'Client',
-  'Requirements',
-  'Milestones',
-  'Assets',
-  'Credentials',
-  'Activity',
-  'Submission',
-  'Earnings',
-]
+export const tabs = ['Overview', 'Milestones', 'Assets', 'Credentials', 'Submission']
+
+// Keep bookmarks from the original dashboard usable.
+export function developerSection(section) {
+  if (['inbox', 'milestones', 'assets', 'submission'].includes(section)) return 'projects'
+  if (section === 'transactions') return 'earnings'
+  if (section === 'support') return 'settings'
+  return section
+}
+
+export function projectTab(tab) {
+  return tabs.find(t => t.toLowerCase() === tab) || 'Overview'
+}
+
+export function feeSummary(projects) {
+  const approved = projects.filter(p => p.status === 'Completed' && ['Eligible', 'Received'].includes(p.payment))
+  const earned = approved.reduce((sum, p) => sum + p.fee, 0)
+  const received = approved.reduce((sum, p) =>
+    sum + (p.payment === 'Received' ? p.fee : Math.min(p.fee, p.partial || 0)), 0)
+  return { approved, earned, received, pending: earned - received }
+}
+
+export function projectOrder(a, b) {
+  const rank = p => {
+    if (p.status === 'Revision requested') return 0
+    if (late(p)) return 1
+    if (p.status === 'New assignment') return 2
+    return statuses.indexOf(p.status) + 2
+  }
+  return rank(a) - rank(b) || a.due.localeCompare(b.due)
+}
 export const statuses = [
   'New assignment',
   'In progress',
@@ -31,7 +52,18 @@ export function month(offset = 0) {
 }
 export function initial() {
   const saved = sessionStorage.getItem(storageKey)
-  if (saved) return JSON.parse(saved)
+  if (saved) {
+    const db = JSON.parse(saved)
+    // Older demo assignments had an unfinished sample step that required
+    // the retired teammate simulator. Leave completed evidence untouched.
+    for (const project of db.projects) {
+      if (!['AP-CRM-025', 'AP-CRM-028', 'AP-CRM-029'].includes(project.id)) continue
+      const step = project.steps[1]
+      if (!step?.done && step?.title === 'Database and authentication' && step.owner === 'Aarav · Backend')
+        step.owner = 'You'
+    }
+    return db
+  }
   const names = [
     'G-Spirit Salon',
     'Elite Hair Studio',
@@ -56,8 +88,7 @@ export function initial() {
     const status = statuses[[1, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4][i]]
     const id = 'AP-CRM-' + String([24, 28, 29, 27, 26, 25, 23, 22, 21][i] || 29 - i).padStart(3, '0')
     const offset = [7, 15, 22, -2, 12, 18][i] ?? (i < 9 ? 3 : -i)
-    const fee =
-      [25000, 18000, 24000, 32000, 22000, 16000, 23000, 33000, 19000, 30000, 18000][i] || i * 1500
+    const fee = CRM.developer
     const scope = [
       'Multi-branch salon management',
       'Appointments & staff management',
@@ -88,7 +119,7 @@ export function initial() {
         title,
         done,
         due: day(offset - 7 + j),
-        owner: j === 1 ? 'Aarav · Backend' : 'You',
+        owner: done && j === 1 ? 'Aarav · Backend' : 'You',
         evidence: done ? 'Verified in staging · ' + title : '',
       }
     })

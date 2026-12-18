@@ -1,6 +1,8 @@
-import { partnerPreview } from '../partner/preview'
-import { key, day } from '../distributor/data'
-import { initial, storageKey, late, month } from '../developer/model'
+import { CRM, paid, reconcile, successful, fullyPaid } from '../business.js'
+export { paid } from '../business.js'
+import { partnerPreview } from '../partner/preview.js'
+import { key, day } from '../distributor/data.js'
+import { initial, storageKey, late, month } from '../developer/model.js'
 
 export const uid = () => crypto.randomUUID()
 export const by = (rows, id) => rows.find((r) => r.id === id)
@@ -32,10 +34,7 @@ export function load() {
         id: 'dev2',
       },
     ],
-    rules: [
-      { id: 'crm', name: 'Salon CRM', price: 60000, partner: 10, distributor: 5 },
-      { id: 'web', name: 'Salon website', price: 30000, partner: 8, distributor: 4 },
-    ],
+    rules: [CRM],
     invoices: [],
     receipts: [],
     requests: [],
@@ -87,24 +86,37 @@ export function load() {
       Object.assign(u, { name: d.profiles[u.id].name, email: d.profiles[u.id].email })
   for (const p of d.projects) p.developer ??= 'dev'
   for (const team of s.teams) team.distributor ??= 'dist'
+  a.rules = [CRM]
+  for (const project of d.projects) {
+    if (!['Completed', 'Cancelled'].includes(project.status)) project.fee = CRM.developer
+  }
   for (const deal of s.deals.filter(approved)) {
-    const allocation = s.payments.find((p) => p.lead === deal.lead)
-    if (allocation) allocation.sale = deal.id
+    const allocation = s.payments.find(p => p.sale === deal.id || (!p.sale && p.lead === deal.lead))
+    if (allocation) {
+      allocation.sale = deal.id
+      if (!allocation.reversed && (!deal.product || deal.product === CRM.name)) {
+        allocation.amount = Math.max(CRM.distributor, allocation.paid)
+        allocation.partnerAmount = Math.max(CRM.partner, allocation.partnerPaid)
+      }
+    }
     if (!by(a.invoices, deal.id)) {
       a.invoices.push({ id: deal.id, amount: deal.price, date: deal.created, lead: deal.lead })
       if (!a.initialized && /^(d|fieldDeal)\d+$/.test(deal.id)) {
         const i = a.invoices.length
+        const settled = allocation && (allocation.paid || allocation.partnerPaid)
+        if (settled) by(a.invoices, deal.id).paidAt = deal.created
         a.receipts.push({
           id: uid(),
           invoice: deal.id,
-          amount: i % 3 ? deal.price : Math.round(deal.price / 2),
+          amount: settled || i % 3 ? deal.price : Math.round(deal.price / 2),
           reference: 'DEMO-' + i,
           date: deal.created,
-          status: i === 1 ? 'Pending' : 'Verified',
+          status: !settled && i === 1 ? 'Pending' : 'Verified',
         })
       }
     }
   }
+  reconcile({ s, d, a })
   if (!a.initialized) {
     a.initialized = true
     const item = ledger({ s, d, a }).find((l) => l.available > 0)
@@ -121,6 +133,7 @@ export function load() {
   return { s, d, a }
 }
 export function persist({ s, d, a }) {
+  reconcile({ s, d, a })
   const entries = [
     [key, s],
     [storageKey, d],
@@ -137,12 +150,6 @@ export function persist({ s, d, a }) {
 export function people({ s, a }) {
   return [...a.users, ...s.partners.map((p) => ({ ...p, role: 'Partner' }))]
 }
-export function paid(a, id) {
-  return sum(
-    a.receipts.filter((r) => r.invoice === id && r.status === 'Verified'),
-    (r) => r.amount,
-  )
-}
 export function ledger({ s, d, a }) {
   const rows = []
   for (const p of s.payments) {
@@ -150,21 +157,20 @@ export function ledger({ s, d, a }) {
     for (const role of ['Partner', 'Distributor']) {
       const partner = role === 'Partner'
       const amount = partner ? p.partnerAmount : p.amount
-      const received = partner ? p.partnerPaid : p.paid
+      const received = partner ? p.partnerFunded : p.paid
       const user = partner ? p.partner : by(s.teams, p.team)?.distributor
       rows.push({
         id: p.id + role,
         source: p.id,
         role,
         user,
-        name: title + ' · ' + role,
+        name: title + ' · ' + (partner ? 'Partner share via distributor' : role),
+        lockReason: p.lockReason,
+        confirmed: partner ? p.partnerPaid : undefined,
         amount,
         received,
-        eligible: Math.max(
-          received,
-          partner ? (p.partnerEligible ?? (p.eligible >= p.amount ? amount : 0)) : p.eligible,
-        ),
-        date: p.created,
+        eligible: partner ? p.partnerEligible : p.eligible,
+        date: p.earnedAt || p.created,
       })
     }
   }
@@ -199,6 +205,7 @@ export function financial(db, prefix = '') {
   const match = (date) => date?.startsWith(prefix)
   const sales = s.deals.filter((r) => approved(r) && match(r.created))
   const booked = sum(sales, (r) => r.price)
+  const settled = sum(s.deals.filter(r => successful(r) && match(r.paidAt)), r => r.price)
   const receipts = sum(
     a.receipts.filter((r) => match(r.date) && r.status === 'Verified'),
     (r) => r.amount,
@@ -210,7 +217,7 @@ export function financial(db, prefix = '') {
   const fees = ledger(db).filter((r) => match(r.date))
   const commissions = sum(
     fees.filter((r) => r.role !== 'Developer'),
-    (r) => r.amount,
+    (r) => r.eligible,
   )
   const developers = sum(
     fees.filter((r) => r.role === 'Developer'),
@@ -220,7 +227,7 @@ export function financial(db, prefix = '') {
     a.expenses.filter((r) => approved(r) && match(r.date)),
     (r) => r.amount,
   )
-  const gross = booked - commissions - developers
+  const gross = settled - commissions - developers
   const payouts = sum(
     a.payouts.filter((r) => match(r.date)),
     (r) => r.amount,
@@ -236,6 +243,7 @@ export function financial(db, prefix = '') {
   )
   return {
     booked,
+    settled,
     receipts,
     outstanding,
     commissions,
@@ -243,8 +251,8 @@ export function financial(db, prefix = '') {
     expenses,
     gross,
     profit: gross - expenses,
-    pending: sum(fees, (r) => r.eligible - r.received),
-    payable: sum(fees, (r) => r.amount - r.received),
+    pending: sum(fees, (r) => Math.max(0, r.eligible - r.received)),
+    recovery: sum(fees, (r) => Math.max(0, r.received - r.eligible)),
     cash: receipts - payouts - historical - expenses,
   }
 }
@@ -257,7 +265,11 @@ export function queues(db) {
     ['Conversion requests', 'sales', s.deals.filter(pending)],
     ['Project submissions', 'projects', d.projects.filter((p) => p.status === 'Submitted')],
     ['Payout requests', 'commissions', a.requests.filter(pending)],
-    ['Payment reconciliation', 'invoices', a.receipts.filter(pending)],
+    ['Verify payments', 'invoices', a.receipts.filter(pending)],
+    ['Mark projects paid', 'invoices', a.invoices.filter(i =>
+      !i.paidAt && by(s.deals, i.id)?.status === 'Approved' && fullyPaid(a, i))],
+    ['Project blockers', 'projects', d.projects.filter(p =>
+      active(p) && p.blockers.some(b => !b.closed && !b.feedback))],
     ['Expense approvals', 'expenses', a.expenses.filter(pending)],
     ['Overdue projects', 'projects', d.projects.filter(late)],
   ]
@@ -265,11 +277,14 @@ export function queues(db) {
 export function logProject(p, text) {
   p.events.unshift({ date: day(), time: Date.now(), text })
 }
-export function approveSale(db, deal, rule) {
+export function approveSale(db, deal) {
   const { s, a } = db
+  if (!pending(deal) || !Number.isFinite(deal.price) || deal.price <= 0 ||
+      s.deals.some(other => approved(other) && other.lead === deal.lead) || by(a.invoices, deal.id))
+    throw new Error('Review this quotation. Each salon can have one approved sale.')
   deal.status = 'Approved'
   deal.created = day()
-  deal.product = rule.name
+  deal.product = CRM.name
   s.payments.unshift({
     id: uid(),
     lead: deal.lead,
@@ -277,15 +292,17 @@ export function approveSale(db, deal, rule) {
     team: deal.team,
     created: day(),
     sale: deal.id,
-    amount: Math.round((deal.price * rule.distributor) / 100),
-    partnerAmount: Math.round((deal.price * rule.partner) / 100),
+    amount: CRM.distributor,
+    partnerAmount: CRM.partner,
     paid: 0,
     partnerPaid: 0,
+    partnerFunded: 0,
     partnerEligible: 0,
     eligible: 0,
     reference: '',
     paidAt: '',
   })
   a.invoices.unshift({ id: deal.id, date: day(), lead: deal.lead, amount: deal.price })
+  reconcile(db)
   s.alerts.unshift({ text: 'Conversion approved · ' + by(s.leads, deal.lead).name, page: 'Conversions' })
 }

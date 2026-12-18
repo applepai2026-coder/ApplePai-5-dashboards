@@ -191,16 +191,16 @@ export function Messages() {
     </>
   )
 }
-export function deliver({ s, d, a }) {
+export function deliver({ s, d, a },live=false) {
   let changed = false
   for (const m of a.messages) {
     if (m.status !== 'Scheduled' || (m.schedule && Date.parse(m.schedule) > Date.now())) continue
     changed = true
-    m.status = 'Delivered in preview'
+    m.status = live?'Delivered':'Delivered in preview'
     const text = m.title + ' · ' + m.body
-    if (m.recipients.includes('dist')) s.alerts.unshift({ page: 'Notifications', text })
+    for(const u of a.users.filter(u=>u.role==='Distributor'&&m.recipients.includes(u.id)))s.alerts.unshift({recipient:u.id,page:'Notifications',text})
     for (const u of a.users.filter((u) => u.role === 'Developer' && m.recipients.includes(u.id)))
-      (d.notices ??= []).unshift({ id: m.id, developer: u.id, text, date: day() })
+      (d.notices ??= []).unshift({ id: m.id+'-'+u.id, developer: u.id, text, date: day() })
     for (const p of s.partners) if (m.recipients.includes(p.id)) (p.notices ??= []).unshift(text)
   }
   return changed
@@ -263,7 +263,7 @@ export function Security() {
   if (page === 'logs')
     return (
       <>
-        <Tabs options={['Audit log', 'Access log', 'Sessions']} value={tab} set={set} />
+        <Tabs options={['Audit log', 'Access log']} value={tab} set={set} />
         {tab === 'Sessions' ? (
           <List
             rows={a.sessions}
@@ -309,7 +309,7 @@ export function Security() {
           Website title · {config.site} · {config.support}
         </p>
         <p>
-          MFA · {config.mfa} · {config.approval} · {config.timezone} · {config.currency}
+          {config.approval} · {config.timezone} · {config.currency}
         </p>
         <button
           className="acBtn"
@@ -320,7 +320,7 @@ export function Security() {
                 ['company', 'Company', 'text', config.company],
                 ['site', 'Website title', 'text', config.site],
                 ['support', 'Support email', 'email', config.support],
-                ['mfa', 'MFA policy (preview)', ['Required', 'Admin only', 'Optional'], config.mfa],
+
                 [
                   'approval',
                   'Approval workflow',

@@ -18,6 +18,8 @@ export function Form({ config, close }) {
 
   const [error, fail] = useState('')
   const { title, fields, action, button } = config
+  const [role, setRole] = useState(fields.find(([name]) => name === 'role')?.[3])
+  const visibleFields = fields.filter(([, , , , props]) => !props?.forRole || props.forRole === role)
   useEffect(() => {
     if (error) errorRef.current?.focus()
   }, [error])
@@ -67,7 +69,7 @@ export function Form({ config, close }) {
           fail('')
           const values = {}
           try {
-            for (const [key, label, type, , props = {}] of fields) {
+            for (const [key, label, type, , props = {}] of visibleFields) {
               let value = data.get(key)
               if (type === 'file') {
                 check(!value?.size || value.size <= 1500000, 'Use a file up to 1.5 MB.')
@@ -85,13 +87,13 @@ export function Form({ config, close }) {
           }
         }}
       >
-        {fields.map(([name, label, type = 'text', value, props = {}]) => {
+        {visibleFields.map(([name, label, type = 'text', value, { forRole, ...props } = {}]) => {
           const attrs = { name, required: true, defaultValue: value, ...props }
           return (
             <label key={name}>
               {label}
               {Array.isArray(type) ? (
-                <select {...attrs}>
+                <select {...attrs} onChange={name === 'role' ? e => setRole(e.target.value) : undefined}>
                   {type.map((o) =>
                     Array.isArray(o) ? (
                       <option key={o[0]} value={o[0]}>
