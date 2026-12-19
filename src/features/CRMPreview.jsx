@@ -63,19 +63,7 @@ export default function CRMPreview() {
   return (
     <main className="crmPreview" data-mobile={mobile} data-preview-role={role}>
       <div className="crmToolbar">
-        <div className="crmIdentity">
-          <strong>CRM Preview</strong>
-          <button
-            className="crmSize"
-            type="button"
-            aria-label={mobile ? "Use full width" : "Use mobile width"}
-            title={mobile ? 'Use full width' : 'Use mobile width'}
-            onClick={() => setParams(mobile ? {} : { view: 'mobile' }, { replace: true })}
-          >
-            {mobile ? <Monitor size={17} /> : <Smartphone size={17} />}
-            {mobile ? 'Full width' : 'Mobile'}
-          </button>
-        </div>
+        <strong className="crmIdentity">CRM Preview</strong>
         <nav aria-label="Salon dashboard">
           {roles.map((name) => (
             <Link
@@ -90,23 +78,36 @@ export default function CRMPreview() {
         </nav>
         <div className="crmActions">
           <button
+            className="crmSize"
             type="button"
+            aria-label={mobile ? "Use full width" : "Use mobile width"}
+            title={mobile ? 'Use full width' : 'Use mobile width'}
+            onClick={() => setParams(mobile ? {} : { view: 'mobile' }, { replace: true })}
+          >
+            {mobile ? <Monitor size={17} /> : <Smartphone size={17} />}
+            {mobile ? 'Full width' : 'Mobile'}
+          </button>
+          <button
+            type="button"
+            className="crmRestore"
+            aria-label="Reset Demo"
+            title="Reset Demo"
             onClick={() => {
               setMessage('')
               dialog.current.showModal()
             }}
           >
-            <RotateCcw size={15} />
-            Reset Demo
+            <RotateCcw size={16} />
+            <span>Reset Demo</span>
           </button>
-          <a href="/#gallery" className="crmExit">
+          <a href="/#gallery" className="crmExit" aria-label="Close Preview">
             <X size={16} />
-            Close Preview
+            <span>Close<span className="crmExitSuffix"> Preview</span></span>
           </a>
         </div>
-      </div>
-      <div role="status" className="crmNotice">
-        {message || 'Cloud demo · Resets monthly. Use fictional data and sample photos only.'}
+        <div role="status" className="crmNotice">
+          {message || <span>Cloud demo · Resets monthly. Use fictional data and sample photos only.</span>}
+        </div>
       </div>
       <dialog
         className="crmReset"
