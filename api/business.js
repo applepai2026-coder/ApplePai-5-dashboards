@@ -1,3 +1,6 @@
+import {projectAction,handover} from '../server/projects.js'
+import {shareLink,enabled} from '../server/checkout.js'
+import {vault} from '../server/vault.js'
 import {applyChanges} from '../server/changes.js'
 import {summary,purge} from '../server/preview.js'
 import postgres from 'postgres'
@@ -64,25 +67,33 @@ export default async function business(req,res){
       check(step==='ready'||(step==='password'&&body.op==='changePassword'),403)
       let version=Number(revision)
       if(reading&&body.revision===version)return {unchanged:true}
+      const workflow=body.op==='project'
+      if(workflow){validate(body);check(['Admin','Distributor'].includes(me.role),403)}
       const key=writeKey(user.id,body)
       if(key&&body.op==='upload')
         await sql`select pg_advisory_xact_lock(hashtextextended(${user.id+key.id},0))`
       const replay=await receipt(sql,key)
       if(replay&&body.op==='upload')return {mediaId:replay.media_id}
-      const needsView=['load','save','inspect','download'].includes(body.op)
+      const needsView=['load','save','inspect','download','project','link'].includes(body.op)
       const prefs=needsView?(await sql`select preferences from applepai_ops.workspace where singleton`)[0].preferences:{}
-      const full=body.op==='save'&&!replay
+      const full=(body.op==='save'||workflow)&&!replay
       const directory=['accountInfo','endSessions','reset','inspect'].includes(body.op)||(body.op==='load'&&!!body.inspectId)
       const rows=full?await sql`select * from applepai_ops.records order by position,id`
         :directory?await sql`select * from applepai_ops.records where kind in ('users','partners','teams') order by position,id`
         :needsView?await readRecords(sql,me):[]
       let db=assemble(rows,prefs)
       const currentView=async actor=>scope(assemble(await readRecords(sql,actor),prefs),actor,prefs)
-      if(replay)return {revision:version,me,data:scope(db,me,prefs),replayed:true}
+      if(replay)return {revision:version,me,checkoutEnabled:enabled(),data:scope(db,me,prefs),replayed:true}
       async function log(action){
         version++
         await sql`update applepai_ops.workspace set revision=${version} where singleton`
         await sql`insert into applepai_ops.audit(revision,actor,action) values(${version},${user.id},${action})`
+      }
+      if(body.op==='link')return shareLink(sql,scope(db,me,prefs),me,body.id)
+      if(body.op==='vault')return vault(sql,{...me,userId:user.id},body,log)
+      if(body.op==='vaultRequests'){
+        check(me.role==='Admin',403)
+        return {requests:await sql`select project from applepai_ops.project_vault where requested`}
       }
       if(body.op==='changePassword'){
         check(step==='password',403)
@@ -129,7 +140,7 @@ export default async function business(req,res){
           const target=managedMember(db,me,body.inspectId)
           inspection={me:target,data:await currentView(target)}
         }catch(e){if(e.status!==403)throw e}
-        return {revision:version,me,data:await currentView(me),inspection}
+        return {revision:version,me,checkoutEnabled:enabled(),data:await currentView(me),inspection}
       }
       const view=needsView?scope(db,me,prefs):null
       if(body.op==='upload'||body.op==='download'){
@@ -156,7 +167,13 @@ export default async function business(req,res){
         await acknowledge(sql,key,version,id)
         return {mediaId:id}
       }
-      if(body.op==='save'){
+      if(workflow){
+        check(body.revision===version,409)
+        const next=structuredClone(db)
+        if(body.action==='handover')handover(next,me,body)
+        else projectAction(next,me,body,prefs)
+        db=merge(db,{id:me.id,role:'Admin'},prefs,next)
+      }else if(body.op==='save'){
         // Older installed clients must never replace a newer snapshot.
         if(body.changes!==undefined){
           validate(body.changes)
@@ -170,17 +187,26 @@ export default async function business(req,res){
         }
         const previous=db
         try{db=merge(db,me,prefs,body.data)}catch(e){check(false,e.status||422)}
+        if(me.role==='Admin'){
+          const prior=new Set(previous.s.payments.map(r=>r.id))
+          for(const p of db.s.payments)if(!prior.has(p.id))p.direct=true
+          const ids=new Set(previous.a.receipts.map(r=>r.id))
+          for(const r of db.a.receipts)if(!ids.has(r.id)&&r.amount>0){
+            const open=await sql`select sale from applepai_ops.checkout where sale=${r.invoice} and order_id is not null and payment_id is null`
+            check(!open.length,409)
+          }
+        }
         for(const [id,action,end] of accessChanges(previous,db,me))
           await recordAccess(sql,me.id,id,action,end)
       }else check(body.op==='load',400)
-      if(body.op==='save'){
+      if(body.op==='save'||workflow){
         await sync(sql,db,rows)
         await acknowledge(sql,key,version+1)
         version++
         await sql`update applepai_ops.workspace set preferences=${sql.json(prefs)},revision=${version} where singleton`
         await sql`insert into applepai_ops.audit(revision,actor,action) values(${version},${user.id},${me.role+' '+body.op})`
       }
-      return {revision:version,me,data:scope(db,me,prefs)}
+      return {revision:version,me,checkoutEnabled:enabled(),data:scope(db,me,prefs)}
     })
     send(200,result)
   }catch(e){

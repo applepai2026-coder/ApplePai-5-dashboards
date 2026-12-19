@@ -57,7 +57,7 @@ export function OverviewStats({ projects, monthly, deadlines, visit }) {
       () => visit('projects', 'Overdue'),
     ],
     ['My milestones', Clock3, deadlines.length, due + ' due today', () => visit('deadlines')],
-    ['Monthly earnings', Wallet, monthly, 'Approved this month', () => visit('earnings')],
+    ['Earnings', Wallet, monthly, 'Approved in period', () => visit('earnings')],
   ]
   return (
     <section className="dvSummary">

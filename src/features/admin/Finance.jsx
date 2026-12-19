@@ -239,7 +239,7 @@ export function Rules() {
       <h2>Salon CRM · {money(CRM.price)}</h2>
       <p>Distributor {money(CRM.distributor)} · Partner {money(CRM.partner)} · Developer {money(CRM.developer)}</p>
       <p>Verify the full invoice and mark the project paid to release both sales shares.
-        Record the partner share as funding sent to the distributor. Track the partner’s receipt separately.</p>
+        Pay the partner directly on new sales. Distributor self-sales retain ₹10,000. Admin self-sales have no marketing fee.</p>
       <p>Developer fees become eligible when Admin approves delivery.</p>
     </>
   )
@@ -257,6 +257,7 @@ export function Commissions() {
   const [tab, set] = useState(focus ? 'Payout requests' : 'Ledger')
   const rows = ledger(db)
   function combinedAmount(line) {
+    if(line.direct)return 0
     if (line.role !== 'Distributor' || !line.available) return 0
     const partner = by(rows, line.source + 'Partner')
     if (!partner?.available || line.available !== line.eligible - line.received ||
@@ -277,41 +278,7 @@ export function Commissions() {
       ),
     )
   }
-  function apply(l, n, reference) {
-    check(
-      l && l.received + n >= 0 && (n < 0 || l.received + n <= l.eligible),
-      'The outstanding amount changed. Review the allocation.',
-    )
-    check(!a.payouts.some((x) => x.reference === reference), 'Payment reference already used.')
-    const received = l.received + n
-    if (l.role === 'Developer') {
-      const p = by(d.projects, l.id)
-      p.partial = received
-      p.payment = received === l.amount ? 'Received' : 'Eligible'
-      p.transactions.unshift({
-        date: day(),
-        status: n < 0 ? 'Recovery' : received === l.amount ? 'Received' : 'Partial payment',
-        amount: n,
-        reference,
-      })
-      logProject(p, reference + ' · ' + money(n))
-    } else {
-      const p = by(s.payments, l.source)
-      if (l.role === 'Partner') {
-        check(received >= p.partnerPaid + (p.transfer?.amount || 0), 'Reconcile transferred funds before recovery.')
-        p.partnerFunded = received
-        p.fundingReference = reference
-        p.fundedAt = day()
-      } else {
-        p.paid = received
-        p.partnerReference ??= p.reference
-        p.partnerPaidAt ??= p.paidAt
-        p.reference = reference
-        p.paidAt = day()
-      }
-    }
-    a.payouts.unshift({ item: l.id, id: uid(), name: l.name, date: day(), amount: n, reference })
-  }
+  function apply(l,n,reference){return recordTransfer(db,l,n,reference)}
   return (
     <>
       <div className="acActions">
@@ -331,7 +298,7 @@ export function Commissions() {
               sub={[
                 by(people, l.user)?.name,
                 'Eligible ' + money(l.eligible),
-                (l.role === 'Partner' ? 'Sent to distributor ' : 'Paid ') + money(l.received),
+                (l.role === 'Partner'&&!l.direct ? 'Sent to distributor ' : 'Paid ') + money(l.received),
                 l.role === 'Partner' && 'Partner received ' + money(l.confirmed),
                 l.lockReason,
                 l.received > l.eligible && 'Review prior payment ' + money(l.received - l.eligible),
@@ -344,10 +311,10 @@ export function Commissions() {
                 )}>Record distributor transfer · {money(combinedAmount(l))}</button>
               )}
               {l.available > 0 && <button onClick={() => request(l)}>Request payout</button>}
-              {l.received > (l.confirmed || 0) && (
+              {l.received > (l.direct?0:l.confirmed || 0) && (
                 <button
                   onClick={() =>
-                    form('Record recovery', [amount(l.received - (l.confirmed || 0)), ref], (v) =>
+                    form('Record recovery', [amount(l.received - (l.direct?0:l.confirmed || 0)), ref], (v) =>
                       commit('Recovery · ' + l.name, () => apply(l, -v.amount, v.reference)),
                     )
                   }
@@ -620,4 +587,68 @@ export function Finance() {
       </div>
     </>
   )
+}
+
+export function recordTransfer(db,l,n,reference){
+    const {a,s,d}=db
+    reference=reference.trim()
+    check(reference&&n!==0,'Enter a valid bank reference.')
+    if(n>0&&(l.role!=='Partner'||l.direct)){
+      const text=money(n)+' paid · '+l.name+' · '+reference
+      if(l.role==='Developer')d.notices.unshift({id:uid(),date:day(),developer:l.user,text})
+      else s.alerts.unshift({id:uid(),recipient:l.user,text,page:'Earnings'})
+    }
+
+    check(
+      l && l.received + n >= 0 && (n < 0 || l.received + n <= l.eligible),
+      'The outstanding amount changed. Review the allocation.',
+    )
+    check(!a.payouts.some((x) => x.reference === reference), 'Payment reference already used.')
+    const received = l.received + n
+    if (l.role === 'Developer') {
+      const p = by(d.projects, l.id)
+      p.partial = received
+      p.payment = received === l.amount ? 'Received' : 'Eligible'
+      p.transactions.unshift({
+        date: day(),
+        status: n < 0 ? 'Recovery' : received === l.amount ? 'Received' : 'Partial payment',
+        amount: n,
+        reference,
+      })
+      logProject(p, reference + ' · ' + money(n))
+    } else {
+      const p = by(s.payments, l.source)
+      if (l.role === 'Partner') {
+        check(p.direct||received >= p.partnerPaid + (p.transfer?.amount || 0), 'Reconcile transferred funds before recovery.')
+        if(p.direct){p.partnerPaid=received;p.partnerPaidAt=day();p.partnerReference=reference}
+        p.partnerFunded = received
+        p.fundingReference = reference
+        p.fundedAt = day()
+      } else {
+        p.paid = received
+        p.partnerReference ??= p.reference
+        p.partnerPaidAt ??= p.paidAt
+        p.reference = reference
+        p.paidAt = day()
+      }
+    }
+    a.payouts.unshift({ item: l.id, id: uid(), name: l.name, date: day(), amount: n, reference })
+  }
+
+export function ProjectPay({sale,project}){
+ const {db,form,commit}=useAdmin()
+ const invoice=by(db.a.invoices,sale.id)
+ const lines=ledger(db).filter(l=>l.source===project?.id||l.source===db.s.payments.find(r=>r.sale===sale.id)?.id)
+ return <div className="pjPay">
+ {!invoice?.paidAt&&(fullyPaid(db.a,invoice)?<button className="pjBtn" onClick={()=>commit('Project marked paid · '+sale.id,()=>markPaid(db,invoice,day()))}>Mark project paid</button>:<RecordLinkForInvoice id={sale.id}/>)}
+ {lines.map(l=><div className="pjLine" key={l.id}><span>{l.role} · {money(l.amount)}</span>
+ {l.available>0?<button className="pjBtn" onClick={()=>form('Record '+l.role+' transfer · '+money(l.available),[ref,['confirm','Type PAID after completing the bank or UPI transfer']],v=>{
+ check(v.confirm==='PAID','Complete the transfer in your bank first.')
+ return commit('Recorded payment · '+l.name,()=>recordTransfer(db,l,l.available,v.reference))
+ },'Record completed transfer')}>Pay · {money(l.available)} · Record transfer</button>:<small>{l.received>=l.amount?'Paid':l.lockReason||'Pending approval'}</small>}</div>)}
+ </div>
+}
+function RecordLinkForInvoice({id}){
+ const {go}=useAdmin()
+ return <button className="pjBtn" onClick={()=>go('invoices',id)}>Review invoice</button>
 }

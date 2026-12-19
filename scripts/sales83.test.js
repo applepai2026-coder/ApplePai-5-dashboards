@@ -1,0 +1,169 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {assemble,scope,merge} from '../server/domain.js'
+import {projectAction,handover} from '../server/projects.js'
+import {approveSale,ledger,financial} from '../src/features/admin/model.js'
+import {markPaid} from '../src/features/business.js'
+import {businessDate,pipeline,plusWorkdays,distributorAmounts} from '../src/features/projectRules.js'
+import {captured,amount,checkout} from '../server/checkout.js'
+import {seal,reveal} from '../server/vault.js'
+import {randomBytes} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {PGlite} from '@electric-sql/pglite'
+import {shareLink} from '../server/checkout.js'
+import {vault} from '../server/vault.js'
+
+const admin={id:'admin',role:'Admin',status:'Active',email:'admin@example.invalid'}
+const dist={...admin,id:'dist',role:'Distributor',email:'sales@example.invalid'}
+const partner={...admin,id:'rep',role:'Partner',team:'team',email:'rep@example.invalid'}
+const salon={action:'create',name:'Salon',owner:'Owner',phone:'9000000001',area:'West',branches:1,seller:'self'}
+function fixture(){
+ const db=assemble([],{})
+ db.a.users=[admin,dist]
+ db.s.teams=[{id:'team',distributor:dist.id}]
+ db.s.partners=[partner]
+ return db
+}
+function command(db,me,args){
+ const next=structuredClone(db)
+ projectAction(next,me,args,{})
+ return merge(db,admin,{},next)
+}
+test('Website enquiry, assignment, partner boundaries and duplicate prevention',()=>{
+ let db=fixture()
+ db.a.enquiries.push({...salon,id:'web',salon:'Salon',name:'Owner',locality:'West',status:'New'})
+ db=command(db,admin,{action:'convert',id:'web',seller:dist.id})
+ const id=db.s.leads[0].id
+ assert.equal(scope(db,dist,{}).leads.length,1)
+ assert.equal(scope(db,partner,{}).leads.length,0)
+ assert.throws(()=>command(db,admin,salon))
+ assert.throws(()=>command(db,dist,{action:'assign',seller:'other',team:'team',id}))
+ db=command(db,dist,{action:'assign',id,team:'team',seller:partner.id,date:businessDate()})
+ assert.equal(scope(db,partner,{}).tasks[0].lead,id)
+ assert.throws(()=>command(db,dist,{action:'assign',id,seller:'self'}))
+ assert.throws(()=>command(db,partner,salon))
+ assert.equal(pipeline(db.s)[0].stage,1)
+})
+for(const me of [dist,admin])test(me.role+' own sale through manual confirmation',()=>{
+ let db=command(fixture(),me,salon)
+ const id=db.s.leads[0].id
+ db=command(db,me,{id,action:'meeting',date:businessDate(),time:'12:30'})
+ assert.equal(pipeline(db.s)[0].stage,2)
+ db=command(db,me,{id,action:'stage',status:'Interested',notes:'Demo complete'})
+ db=command(db,me,{id,action:'quote',scope:'CRM'})
+ const next=structuredClone(db)
+ approveSale(next,next.s.deals[0])
+ next.s.payments[0].direct=true
+ db=merge(db,admin,{},next)
+ assert.equal(pipeline(db.s)[0].stage,6)
+ assert.throws(()=>markPaid(db,db.a.invoices[0],businessDate()))
+ db.a.receipts.push({id:'receipt',invoice:db.a.invoices[0].id,status:'Verified',amount:60000,reference:'external',date:businessDate()})
+ const confirmation=structuredClone(db)
+ markPaid(confirmation,confirmation.a.invoices[0],businessDate())
+ db=merge(db,admin,{},confirmation)
+ assert.equal(pipeline(db.s)[0].stage,7)
+ assert.equal(financial(db).profit,me===admin?60000:50000)
+ assert.equal(financial(db).pending,me===admin?0:10000)
+})
+test('Partner sale direct transfers reconcile and never duplicate the marketing fee',()=>{
+ const db=fixture()
+ db.s.leads.push({...salon,id:'salon'})
+ db.s.deals.push({id:'s',lead:'salon',price:60000,status:'Pending',partner:'rep',team:'team'})
+ approveSale(db,db.s.deals[0])
+ db.s.payments[0].direct=true
+ db.a.receipts=[{invoice:'s',id:'paid',status:'Verified',amount:60000,reference:'external'}]
+ markPaid(db,db.a.invoices[0],businessDate())
+ assert.deepEqual(distributorAmounts(db.s.payments),[10000,7000,0,3000])
+ const next=structuredClone(db)
+ for(const l of ledger(db)){
+   next.a.payouts.push({item:l.id,id:l.role,reference:l.role,amount:l.available})
+ }
+ Object.assign(next.s.payments[0],{partnerFunded:7000,partnerPaid:7000,paid:3000})
+ assert.deepEqual(distributorAmounts(merge(db,admin,{},next).s.payments),[10000,0,7000,3000])
+ next.a.payouts[0].reference=next.a.payouts[1].reference
+ assert.throws(()=>merge(db,admin,{},next))
+})
+test('Handover requires paid sale, admin and completed delivery',()=>{
+ const db=fixture(),args={id:'p',owner:'Owner'}
+ for(const role of ['admin','manager','staff','client'])args[role]='https://example.invalid/'+role
+ db.d.projects.push({id:'p',sale:'s',status:'Completed',events:[]})
+ db.s.deals.push({id:'s'})
+ assert.throws(()=>handover(db,admin,args))
+ db.s.deals[0].paidAt=businessDate()
+ assert.throws(()=>handover(db,dist,args))
+ handover(db,admin,args)
+ assert.equal(db.d.projects[0].handover.links.length,4)
+ assert.throws(()=>handover(db,admin,args))
+ assert.equal(plusWorkdays('2026-12-18'),'2026-12-23')
+})
+test('Strict capture check and disabled checkout',async()=>{
+ const p={order_id:'order_1',id:'pay_valid',amount,currency:'INR',status:'captured',captured:true,amount_refunded:0}
+ assert.equal(amount,6000000)
+ assert.ok(captured(p,p.order_id))
+ for(const changes of [{amount:1},{order_id:'different'},{status:'authorized'},{currency:'USD'},{amount_refunded:1},{captured:false}]){
+  assert.ok(!captured({...p,...changes},p.order_id))
+ }
+ const previous=process.env.APPLEPAI_CHECKOUT_ENABLED
+ try{delete process.env.APPLEPAI_CHECKOUT_ENABLED;await assert.rejects(checkout(null,{}),{status:503})}
+ finally{if(previous)process.env.APPLEPAI_CHECKOUT_ENABLED=previous}
+})
+test('Credential storage binds each entry to the project',()=>{
+ const key=randomBytes(32)
+ const sealed=seal('example','p',key)
+ assert.equal(reveal(sealed,'p',key),'example')
+ assert.throws(()=>reveal(sealed,'other',key))
+})
+test('PostgreSQL checkout, gateway reconciliation, replay and write-once credentials',async t=>{
+ const pg=new PGlite()
+ const sql=(parts,...values)=>{
+   const args=[]
+   const query=parts.reduce((acc,part,i)=>{
+     const value=values[i-1]
+     if(value?.fragment)return acc+value.fragment.replace('$1','$'+args.push(value.value))+part
+     return acc+'$'+args.push(value)+part
+   })
+   if(query==='link=$1'||query==='order_id=$1')return {fragment:query,value:values[0]}
+   return pg.query(query,args).then(r=>r.rows)
+ }
+ sql.json=JSON.stringify
+ const settings={RAZORPAY_KEY_ID:'rzp_live_fixture',RAZORPAY_KEY_SECRET:'fixture',RAZORPAY_WEBHOOK_SECRET:'fixture',APPLEPAI_CHECKOUT_ENABLED:'true',APPLEPAI_VAULT_KEY:randomBytes(32).toString('base64')}
+ const old={...process.env}
+ let payment=null,calls=0
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+   if(options.method==='POST'){calls++;return Response.json({id:'order_1',amount,currency:'INR'})}
+   return Response.json(url.endsWith('/payments')?{items:payment?[payment]:[]}:payment)
+ })
+ try{
+   Object.assign(process.env,settings)
+   await pg.exec('create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key)')
+   for(const name of ['202612180001_operations','202612240001_sales'])
+     await pg.exec(readFileSync('supabase/migrations/'+name+'.sql','utf8'))
+   const sale={id:'sale',lead:'salon',status:'Approved'}
+   for(const [kind,r] of [['deals',sale],['invoices',{id:'sale',amount:60000}],['leads',{id:'salon',name:'Salon'}],['projects',{id:'work',developer:'dev'}]])
+     await sql`insert into applepai_ops.records(kind,id,position,body) values(${kind},${r.id},0,${sql.json(r)})`
+   const {link}=await shareLink(sql,{s:{deals:[sale]}},admin,'sale')
+   assert.equal((await checkout(sql,{link,op:'status'})).status,'ready')
+   for(let i=0;i<2;i++)assert.equal((await checkout(sql,{link,op:'order'})).order,'order_1')
+   assert.equal(calls,1)
+   payment={order_id:'order_1',id:'pay_valid',amount,currency:'INR',status:'authorized',captured:false}
+   assert.equal((await checkout(sql,{link,op:'order'})).status,'pending')
+   await assert.rejects(checkout(sql,{link,op:'verify',payment:payment.id,signature:'not-valid'}),{status:403})
+   payment.status='captured';payment.captured=true
+   assert.equal((await checkout(sql,{op:'hook',order:'order_1',payment:payment.id})).status,'paid')
+   assert.equal((await checkout(sql,{link,op:'order'})).status,'paid')
+   assert.equal((await sql`select * from applepai_ops.records where kind='receipts'`).length,1)
+   const dev={role:'Developer',id:'dev'},actor=crypto.randomUUID()
+   const run=(me,action)=>vault(sql,{...me,userId:actor},{id:'work',action,value:'placeholder'},async()=>{})
+   await run(dev,'write')
+   await assert.rejects(run(dev,'read'),{status:403})
+   await assert.rejects(run(dev,'write'),{status:403})
+   await run(dev,'request')
+   assert.equal((await run(admin,'status')).requested,true)
+   assert.equal((await run(admin,'read')).value,'placeholder')
+   await run(admin,'write')
+   assert.equal((await run(admin,'status')).requested,false)
+ }finally{
+   for(const k of Object.keys(settings))if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k]
+   await pg.close()
+ }
+})

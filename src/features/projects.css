@@ -1,0 +1,40 @@
+.pjBoard,.pjGrid,.pjCard,.pjSlides,.pjSlides>div{min-width:0;max-width:100%}
+.pjBoard{--project-accent:#6331cd;margin:12px 0 26px}
+.pjBoard[data-role=Partner]{--project-accent:#1851d6}
+.pjGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.pjGrid .pjCard,.pjCheckout article{display:flex;flex-direction:column;align-items:stretch;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:23px;padding:clamp(14px,2vw,24px);box-shadow:0 2px 4px #14244e05,0 10px 36px #14244e09;overflow-wrap:anywhere;text-align:left}
+.pjCard :is(h3,p),.pjCheckout :is(h1,h2,p){margin:0}
+.pjCard h3{font-size:20px;letter-spacing:-.03em}
+.pjCard small,.pjEmpty,.pjCheckout p{color:var(--muted);line-height:1.55}
+.pjActions,.pjPay,.pjPeriod,.pjLine,.pjTabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:100%;min-width:0}
+.pjLine{justify-content:space-between;padding:10px 0;border-block-end:1px solid var(--line)}
+.pjLine>span{flex:1;min-width:100px;overflow-wrap:anywhere}
+.pjActions:empty,.pjPay:empty{display:none}
+body .pjActions :is(a,button),body .pjTabs button,body button.pjBtn,body .pjCheckout button,body button.pjPause{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;height:auto;min-height:40px;padding:9px 13px;color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,var(--surface));border:1px solid var(--line);border-radius:14px;font-size:13px;font-weight:600;line-height:1.35;text-decoration:none;transition:transform .16s,background-color .16s}
+body .pjTabs button[aria-pressed=true],body .pjActions .pjPrimary,body .pjCheckout button,body button.pjBtn.pjPrimary{color:white;background:var(--project-accent,#344ccd);box-shadow:0 4px 12px #344ccd26}
+body :is(.pjActions,.pjTabs,.pjCheckout) :is(button,a):active{transform:scale(.98)}
+.pjActions svg,.pjBtn svg{width:17px;height:17px}
+.pjTabs{margin:14px 0;gap:6px}
+body .pjTabs button{font-size:12px;min-height:36px;border-radius:30px;padding-inline:12px}
+.pjPeriod{margin:8px 0 14px}
+.pjForm,.pjForm label{display:grid;gap:7px;min-width:0}
+.pjForm{gap:12px}
+.pjForm label:has([type=checkbox]){display:block}
+body :is(.pjPeriod,.pjForm,.pjActions) :is(input:not([type=checkbox]),select,textarea){min-width:0;min-height:42px;max-width:100%;border-radius:13px;border:1px solid var(--line);padding:9px 12px;font-size:14px;background:var(--surface);color:var(--ink)}
+body .pjPeriod :is(select,input){width:auto}
+.pjActions>input{flex:1 1 155px}
+.pjForm textarea{min-height:100px}
+.pjMoney{display:flex;flex-wrap:wrap;gap:18px 12px;color:white;background:radial-gradient(ellipse at top right,#9161fa,transparent 70%),linear-gradient(125deg,#281572,#5432ce);box-shadow:0 12px 32px #3213a523,inset 0 1px #ffffff42;border-radius:24px;padding:clamp(18px,2.4vw,32px);margin:0 0 16px;font-size:13px;font-weight:500}
+.pjMoney>div{flex:1 1 126px}
+body .pjMoney strong{display:block;color:white;font-size:clamp(19px,2vw,28px);font-variant-numeric:tabular-nums;letter-spacing:-.035em;margin-top:5px;overflow-wrap:anywhere}
+.pjSlides{display:flex;scroll-snap-type:x mandatory;overflow:auto;scrollbar-width:none}
+.pjSlides>div{flex:0 0 100%;scroll-snap-align:start}
+.pjSlides .pjMoney{background:linear-gradient(120deg,#142670,#226be5)}
+body button.pjPause{display:flex;margin:4px auto;font-size:11px;min-height:30px}
+.pjCheckout{min-height:100dvh;background:radial-gradient(ellipse at top,#657def20,transparent 65%),var(--bg);display:grid;place-items:center;padding:18px;color:var(--ink)}
+.pjCheckout article{width:min(100%,530px);gap:18px;padding:clamp(22px,4vw,40px)}
+.pjCheckout h1{font-size:32px;letter-spacing:-.045em}
+.pjCheckout ul{padding-left:20px;line-height:1.75}
+body .pjCheckout button{font-size:16px;min-height:50px}
+.pjCheckout button:disabled{opacity:.65}
+@media(max-width:600px){.pjMoney>div:first-child{flex-basis:100%}.pjMoney>div:first-child strong{font-size:32px}.pjBoard .pjTabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}.pjBoard .pjTabs button{flex:none}.pjCard .pjLine .pjActions{gap:4px}.pjCard .pjActions a{padding:10px}}

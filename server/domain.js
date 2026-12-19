@@ -1,4 +1,5 @@
 import { isDeepStrictEqual as same } from 'node:util'
+import {allocation} from '../src/features/projectRules.js'
 import { mobile } from '../src/features/mobile.js'
 import { randomUUID } from 'node:crypto'
 import { CRM, paid, fullyPaid, reconcile, partnerTransfer, confirmTransfer } from '../src/features/business.js'
@@ -96,7 +97,10 @@ function authorize(key,old,r,me,view,next){
   }
   if(key==='leads'){
     if(partner){check(old);only(old,r,['branches','status'])}
-    else check(by(view.teams,r.team))
+    else {
+      check(by(view.teams,r.team))
+      check(old?.adminSeller===r.adminSeller&&old?.seller===r.seller&&(!old||old.team===r.team))
+    }
     return
   }
   check(by(view.leads,r.lead)?.team===r.team&&by(view.partners,r.partner)?.team===r.team)
@@ -110,7 +114,7 @@ function authorize(key,old,r,me,view,next){
     }else check((!old||['Assigned','Accepted','In progress'].includes(old.status))&&['Assigned','Cancelled',old?.status].includes(r.status))
   }else if(key==='visits')check(partner&&!old&&by(next.tasks,r.task)?.status==='Completed'&&by(view.tasks,r.task)?.status==='In progress')
   else if(key==='meetings')check(['Proposed','Confirmed','Held','No show','Cancelled'].includes(r.status))
-  else if(key==='deals')check(!old&&r.status==='Pending'&&!r.paidAt&&r.price===CRM.price)
+  else if(key==='deals')check(!old&&r.status==='Pending'&&!r.paidAt&&!r.captured&&!r.marketing&&r.price===CRM.price)
   else check(false,403)
 }
 function finances(before,db){
@@ -124,7 +128,16 @@ function finances(before,db){
   for(const old of before.s.payments)check(by(s.payments,old.id))
   for(const old of before.d.projects)check(by(d.projects,old.id))
   for(const r of a.receipts)check(by(a.invoices,r.invoice)&&r.reference?.trim()&&Number.isFinite(r.amount)&&r.amount!==0&&(by(before.a.receipts,r.id)||r.status==='Pending'))
+  const sold=new Set()
+  const projects=new Set()
   for(const sale of s.deals){
+    const old=by(before.s.deals,sale.id)
+    check(sale.captured===old?.captured)
+    if(sale.status==='Approved'){
+      check(!sold.has(sale.lead))
+      sold.add(sale.lead)
+      if(old?.status==='Approved')only(old,sale,['paidAt'])
+    }
     check(sale.price===CRM.price)
     if(sale.status==='Approved')check(by(a.invoices,sale.id)&&s.payments.some(p=>p.sale===sale.id))
   }
@@ -137,22 +150,31 @@ function finances(before,db){
   const ledger=new Map()
   for(const p of s.payments){
     const sale=by(s.deals,p.sale)
-    check(sale?.status==='Approved'&&sale.partner===p.partner&&sale.team===p.team&&sale.lead===p.lead&&p.amount===CRM.distributor&&p.partnerAmount===CRM.partner)
+    check(sale?.status==='Approved'&&sale.partner===p.partner&&sale.team===p.team&&sale.lead===p.lead&&p.amount===allocation(sale).amount&&p.partnerAmount===allocation(sale).partnerAmount)
     const old=by(before.s.payments,p.id)
-    check(p.partnerPaid===(old?.partnerPaid||0)&&p.partnerPaid<=p.partnerFunded&&same(p.transfer,old?.transfer))
+    if(old)check(!!p.direct===!!old.direct)
+    check((p.direct?p.partnerPaid===p.partnerFunded:p.partnerPaid===(old?.partnerPaid||0))&&p.partnerPaid<=p.partnerFunded&&same(p.transfer,old?.transfer))
     ledger.set(p.id+'Distributor',[p.paid,p.amount,!p.lockReason&&old?.earnedAt])
     ledger.set(p.id+'Partner',[p.partnerFunded,p.partnerAmount,!p.lockReason&&old?.earnedAt])
   }
   for(const p of d.projects){
     const old=by(before.d.projects,p.id)
-    check(p.fee===CRM.developer&&by(s.deals,p.sale)?.status==='Approved')
+    check(!projects.has(p.sale))
+    projects.add(p.sale)
+    if(old?.handover)check(same(p.handover,old.handover))
+    check(p.fee===(p.selfDevelopment?0:CRM.developer)&&(!p.selfDevelopment||a.users.some(u=>u.id===p.developer&&u.role==='Admin'))&&by(s.deals,p.sale)?.status==='Approved')
     if(p.status==='Completed')check(['Submitted','Completed'].includes(old?.status))
     else check(!['Received','Eligible','Approved'].includes(p.payment))
     ledger.set(p.id,[p.payment==='Received'?p.fee:p.partial||0,p.fee,p.status==='Completed'&&old?.status==='Completed'])
   }
   for(const r of a.payouts){
     check(ledger.has(r.item)&&Number.isFinite(r.amount))
-    if(!by(before.a.payouts,r.id)&&r.amount>0)check(ledger.get(r.item)[2]&&r.reference?.trim())
+    if(!by(before.a.payouts,r.id)&&r.amount>0){
+      const allocation=s.payments.find(x=>[x.id+'Partner',x.id+'Distributor'].includes(r.item))
+      if(allocation?.direct)check(!a.payouts.some(x=>x.id!==r.id&&x.reference===r.reference))
+      check(!before.a.payouts.some(x=>x.reference===r.reference))
+      check(ledger.get(r.item)[2]&&r.reference?.trim())
+    }
   }
   for(const [id,[total,max]] of ledger)check(total>=0&&total<=max&&total===a.payouts.filter(r=>r.item===id).reduce((n,r)=>n+r.amount,0))
 }

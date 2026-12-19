@@ -113,32 +113,34 @@ export function Ring({ percent }) {
   )
 }
 
-export function Brief({ tasks, go, wins, balance, stats, count }) {
+export function Brief({ tasks, go, wins, balance, stats, count, period }) {
   const [page, setPage] = useState(0),
     track = useRef(null),
     reduced = useReducedMotion()
-  const due = tasks.filter((t) => t.date === day() && t.status !== 'Cancelled')
+  const [paused,pause]=useState(false)
+  useEffect(()=>{
+    if(reduced||paused)return
+    const id=setInterval(()=>{if(!document.hidden&&!track.current?.matches(':focus-within,:active'))jump((page+1)%3)},2800)
+    return ()=>clearInterval(id)
+  },[page,paused,reduced])
+  const due = tasks.filter((t) => t.date.startsWith(period) && t.status !== 'Cancelled')
   const done = due.filter((t) => t.status === 'Completed').length
   const slides = [
     [
-      'Today’s progress',
+      'Task progress',
       done + ' / ' + due.length + ' tasks',
       due.length
         ? due.length === done
           ? 'All tasks complete'
-          : due.length - done + ' left for today'
-        : 'No tasks due today',
+          : due.length - done + ' remaining'
+        : 'No tasks due',
       Math.round((100 * done) / (due.length || 1)),
-      'Tasks',
+      'Projects',
     ],
     [
-      'Paid this month',
-      wins + (wins === 1 ? ' sale' : ' sales'),
-      'View my sales',
-      null,
-      'Opportunities',
+      'Paid amount',money(wins),'View earnings',null,'Earnings',
     ],
-    ['Eligible this month', money(balance), 'View earnings', null, 'Earnings'],
+    ['Pending amount', money(balance), 'View earnings', null, 'Earnings'],
   ]
   function jump(i) {
     track.current.scrollTo({
@@ -156,7 +158,7 @@ export function Brief({ tasks, go, wins, balance, stats, count }) {
         {slides.map(([label, value, detail, pct, target], i) => (
           <button
             key={label}
-            onClick={() => go(target, i === 0 ? 'Today' : i === 1 ? 'Paid' : undefined)}
+            onClick={() => go(target, i === 0 ? 'Open' : i === 1 ? 'Paid' : 'Pending')}
             onFocus={(e) => {
               if (e.currentTarget.matches(':focus-visible')) jump(i)
             }}
@@ -175,9 +177,9 @@ export function Brief({ tasks, go, wins, balance, stats, count }) {
           <button key={label} aria-label={label} aria-pressed={page === i} onClick={() => jump(i)} />
         ))}
       </div>
-      <div className="briefStats">
+      {!reduced&&<button type="button" className="pjPause" onClick={()=>pause(!paused)}>{paused?"Resume":"Pause"} slides</button>}<div className="briefStats">
         {stats.map((f) => (
-          <button key={f} onClick={() => go('Tasks', f)}>
+          <button key={f} onClick={() => go('Projects', f)}>
             <strong>{count(f)}</strong>
             {f}
           </button>
@@ -326,14 +328,14 @@ export function Balance({ period, rows, earned, received, pending }) {
     })
     return () => run.stop()
   }, [earned, reduce])
-  const yearly = period.length === 4
-  const data = Array.from({ length: yearly ? 12 : 5 }, (_, i) => ({
-    label: yearly ? new Date(2020, i).toLocaleDateString('en-IN', { month: 'short' }) : 'W' + (i + 1),
+  const daily=period.length===10,yearly = period.length === 4
+  const data = Array.from({ length: daily?1:yearly ? 12 : 5 }, (_, i) => ({
+    label: daily?period:yearly ? new Date(2020, i).toLocaleDateString('en-IN', { month: 'short' }) : 'W' + (i + 1),
     amount: 0,
   }))
   for (const r of rows)
     data[
-      yearly ? Number((r.earnedAt || r.created).slice(5, 7)) - 1 : Math.floor((Number((r.earnedAt || r.created).slice(-2)) - 1) / 7)
+      daily?0:yearly ? Number((r.earnedAt || r.created).slice(5, 7)) - 1 : Math.floor((Number((r.earnedAt || r.created).slice(-2)) - 1) / 7)
     ].amount += r.partnerEligible
   const max = Math.max(1, ...data.map((d) => d.amount))
   return (

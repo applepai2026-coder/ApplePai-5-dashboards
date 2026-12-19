@@ -18,7 +18,11 @@ export default defineConfig({
   plugins: [
     {name:'business-api',configureServer(server){
       const env=loadEnv(server.config.mode,server.config.root,'')
-      for(const key of ['VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY','DATABASE_URL','CLOUDINARY_URL','SUPABASE_SECRET_KEY','SUPABASE_SERVICE_ROLE_KEY','APPLEPAI_ADMIN_EMAIL']) if(env[key])process.env[key]=env[key]
+      for(const key of ['VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY','DATABASE_URL','CLOUDINARY_URL','SUPABASE_SECRET_KEY','SUPABASE_SERVICE_ROLE_KEY','APPLEPAI_ADMIN_EMAIL','APPLEPAI_VAULT_KEY']) if(env[key])process.env[key]=env[key]
+      server.middlewares.use('/api/checkout',async(req,res)=>{
+        const handler=await server.ssrLoadModule('/api/checkout.js')
+        await handler.default(req,res)
+      })
       for(const route of ['business','public'])server.middlewares.use('/api/'+route,async(req,res)=>{
         try{
           let body=''

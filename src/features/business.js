@@ -103,6 +103,7 @@ export function settleDistributor(db, source, reference, date) {
     { role: 'Distributor', amount: row.amount - row.paid },
     { role: 'Partner', amount: row.partnerAmount - row.partnerFunded },
   ]
+  if(!row.partnerAmount)parts.pop()
   if (parts.some(part => part.amount <= 0 || a.requests.some(request =>
     request.status === 'Pending' && request.item === source + part.role)))
     throw new Error('Check previous transfers and pending payout requests.')

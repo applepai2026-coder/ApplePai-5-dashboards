@@ -1,6 +1,7 @@
 import { load } from '../admin/model'
 import { CRM } from '../business'
-import PreviewMenu from '../../components/PreviewMenu'
+import {InstallButton} from '../../components/Install'
+import {Period,Tabs,MoneyCard} from '../ProjectUI'
 import '@fontsource-variable/inter'
 import { MotionConfig, motion, LayoutGroup } from 'motion/react'
 import { ThemeSwitch } from '../../components/ui'
@@ -89,7 +90,7 @@ export default function Developer({ preview, remote }) {
     [collapsed, toggle] = useState(false),
     [drawer, open] = useState(false),
     [query, search] = useState(''),
-    [filter, choose] = useState('All'),
+    [filter, choose] = useState('All'), [range,period]=useState(day().slice(0,7)),[slide,slideTo]=useState(0),
     [toast, tell] = useState('')
   const files = useRef(new Map()),
     drafts = useRef(new Map()),
@@ -197,12 +198,9 @@ export default function Developer({ preview, remote }) {
     .filter((p) => working(p) || p.status === statuses[0])
     .flatMap((p) => p.steps.filter((s) => !s.done && s.owner === 'You').map((s) => ({ ...s, p })))
     .sort((a, b) => a.due.localeCompare(b.due))
-  const monthly = total(
-    feeSummary(projects).approved.filter(
-      (p) =>
-        p.transactions.some((t) => t.status === 'Approved' && t.date.startsWith(month())),
-    ),
-  )
+  const selectedProjects=projects.filter(p=>(p.assignedAt||p.created||p.due||'').startsWith(range))
+  const earnings=feeSummary(projects.filter(p=>p.transactions.some(t=>t.status==='Approved'&&t.date.startsWith(range))))
+  const filters=['New assignment','Active','Submitted','Completed','Cancelled']
   const incoming = projects.filter((p) => p.status === statuses[0]).length
   const list = projects.filter(
     (p) =>
@@ -303,7 +301,7 @@ export default function Developer({ preview, remote }) {
                 </button>
               </div>
             ))}
-            <div className="dvAccount">
+            {!preview&&<InstallButton/>}<div className="dvAccount">
               <b>{profile.name}</b>
               <p>{profile.role}</p>
             </div>
@@ -398,7 +396,12 @@ export default function Developer({ preview, remote }) {
                       <i /> {profile.available ? 'Available for projects' : 'Unavailable'}
                     </button>
                   </div>
-                  <OverviewStats {...{ projects, monthly, deadlines, visit }} />
+                  <Period value={range} change={period}/>
+                  <div className="pjSlides" id="developer-slides" onScroll={e=>slideTo(Math.round(e.currentTarget.scrollLeft/e.currentTarget.clientWidth))}>
+                    <div><OverviewStats projects={selectedProjects} monthly={earnings.earned} deadlines={deadlines.filter(d=>d.due.startsWith(range))} visit={visit}/></div>
+                    <div><MoneyCard labels={['Total earning','Pending amount','Paid amount']} values={[earnings.earned,earnings.pending,earnings.received]}/><small>Grouped by delivery approval date</small></div>
+                  </div>
+                  <Tabs value={slide} options={['Assignments','Earnings']} onChange={i=>{const el=document.getElementById('developer-slides');el.scrollTo({left:el.clientWidth*i,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})}}/>
                   <div className="dvGrid dvFocus">
                     <section>
                       <div className="dvLine">
@@ -426,17 +429,7 @@ export default function Developer({ preview, remote }) {
                   {section === 'projects' ? (
                     <>
                       <div className="dvLine dvTools">
-                        <select
-                          aria-label="Project status"
-                          value={filter}
-                          onChange={(e) => choose(e.target.value)}
-                        >
-                          {['All', 'Active', ...statuses, 'Overdue'].map((f) => (
-                            <option key={f} value={f}>
-                              {f === 'All' ? 'All statuses' : f === 'Active' ? 'In progress & revisions' : f}
-                            </option>
-                          ))}
-                        </select>
+                        <Tabs options={['New assignments','In progress','Submitted','Completed','Cancelled']} value={filters.indexOf(filter)} onChange={i=>choose(filters[i]===filter?'All':filters[i])}/>
                         <small>{list.length} {list.length === 1 ? 'project' : 'projects'}</small>
                       </div>
                       {!list.length ? (
@@ -519,22 +512,7 @@ export default function Developer({ preview, remote }) {
                         <p>Report a blocker under the project’s Milestones tab. Admin replies appear there. For payment queries, share the project ID and payment reference with Admin.</p>
                         {db.tickets?.map((ticket, i) => <p key={i}>{ticket}</p>)}
                       </details>
-                      <details className="dvRule">
-                        <summary>Preview options</summary>
-                        <PreviewMenu />
-                        {users.length > 1 && (
-                          <label>
-                            Preview account
-                            <select value={currentId} onChange={e => {
-                              setDb({ ...db, selectedDeveloper: e.target.value })
-                              visit('overview')
-                            }}>
-                              {users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-                            </select>
-                          </label>
-                        )}
-                      </details>
-                    </form>
+                      </form>
                   ) : (
                       <>
                         {section === 'earnings' && (
@@ -565,7 +543,7 @@ export default function Developer({ preview, remote }) {
                               <span>
                                 {section === 'earnings'
                                   ? p.status === 'Cancelled' ? 'No fee' : money(p.fee)
-                                  : p.credentials.length + ' credentials'}{' '}
+                                  : remote?'Secure submission':p.credentials.length + ' credentials'}{' '}
                                 →
                               </span>
                             </Link>

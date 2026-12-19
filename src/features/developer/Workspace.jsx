@@ -1,3 +1,4 @@
+import {VaultPanel} from '../ProjectUI'
 import { useState, useEffect, useRef } from 'react'
 import { motion } from 'motion/react'
 import { Emblem, Readiness } from './DashboardUI'
@@ -670,7 +671,7 @@ export default function Workspace({ remote, p, tab, detail, commit, accept, file
         )}
         {tab === 'Milestones' && <Milestones {...{ p, update }} />}
         {tab === 'Assets' && <Assets remote={remote} {...{ p, update, files }} />}
-        {tab === 'Credentials' && (remote?<p>Use your approved credential manager. Secrets cannot be stored here.</p>:<Vault {...{ p, update }} />)}
+        {tab === 'Credentials' && (remote?<VaultPanel remote={remote} id={p.id}/>:<Vault {...{ p, update }} />)}
         {tab === 'Submission' && <Submission {...{ p, update, drafts }} />}
       </section>
     </div>

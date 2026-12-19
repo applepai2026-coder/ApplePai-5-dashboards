@@ -1,0 +1,106 @@
+import {randomUUID} from 'node:crypto'
+import {check,scope,members} from './domain.js'
+import {CRM} from '../src/features/business.js'
+import {businessDate,plusWorkdays} from '../src/features/projectRules.js'
+import {mobile} from '../src/features/mobile.js'
+
+const by=(rows,id)=>rows.find(x=>x.id===id)
+function field(v,max=140){
+  check(typeof v==='string'&&v.trim()&&v.length<=max)
+  return v.trim()
+}
+export function projectAction(db,me,body,prefs){
+  const {a,s}=db,admin=me.role==='Admin',dist=me.role==='Distributor'
+  const today=businessDate(),{action,id}=body
+  check(admin||dist,403)
+  const view=scope(db,me,prefs)
+  const visible=admin?s:view
+  let lead=by(visible.leads,id)
+  if(action==='create'){
+    const phone=mobile(body.phone)
+    check(phone&&!s.leads.some(l=>mobile(l.phone)===phone),409)
+    lead={id:randomUUID(),name:field(body.name),owner:field(body.owner),area:field(body.area),phone,
+      branches:Number(body.branches),source:'Field visit',status:'New',created:today}
+    check(Number.isInteger(lead.branches)&&lead.branches>0&&lead.branches<=9999)
+    s.leads.unshift(lead)
+  }else if(action==='convert'){
+    check(admin,403)
+    const r=by(a.enquiries,id)
+    check(r?.status==='New'&&!r.lead,409)
+    check(!s.leads.some(l=>mobile(r.phone)&&mobile(l.phone)===mobile(r.phone)),409)
+    lead={id:randomUUID(),name:r.salon,owner:r.name,phone:mobile(r.phone.replace(/^0/,''))||r.phone,branches:Number(r.branches)||1,area:r.locality,
+      notes:r.message||'',source:'Website',status:'New',created:today}
+    s.leads.unshift(lead)
+    r.lead=lead.id
+    r.status='Converted'
+  }
+  check(lead,403)
+  check(!s.deals.some(r=>r.lead===lead.id&&r.status!=='Rejected'),409)
+  const active=s.tasks.find(t=>t.lead===lead.id&&!['Completed','Cancelled'].includes(t.status))
+  if(['create','assign','convert'].includes(action)){
+    check(!active&&!s.visits.some(r=>r.lead===lead.id)&&!s.meetings.some(r=>r.lead===lead.id&&r.status!=='Cancelled'),409)
+    if(admin&&body.seller==='self'){
+      lead.team=null
+      lead.adminSeller=me.id
+      lead.seller=me.id
+      return
+    }
+    let team=by(visible.teams,body.team)
+    const owner=admin?body.seller:me.id
+    check(a.users.some(u=>u.id===owner&&u.role==='Distributor'&&u.status==='Active'),403)
+    if(admin||!team&&body.seller==='self'){
+      team=s.teams.find(t=>t.distributor===owner)
+      if(!team){team={id:randomUUID(),distributor:owner,name:'Direct sales',area:lead.area||'Local',created:today};s.teams.unshift(team)}
+    }
+    check(team?.distributor===owner,403)
+    lead.team=team.id
+    delete lead.adminSeller
+    lead.seller=owner
+    if(dist&&body.seller!=='self'){
+      const rep=by(s.partners,body.seller)
+      check(rep&&rep.status==='Active'&&rep.team===team.id,403)
+      lead.seller=rep.id
+      const date=field(body.date,10)
+      check(/^\d{4}-\d{2}-\d{2}$/.test(date)&&date>=today)
+      s.tasks.unshift({id:randomUUID(),lead:lead.id,team:team.id,partner:rep.id,priority:'Normal',
+        status:'Assigned',created:today,date,notes:'Visit '+lead.name+' and present ApplePai Salon CRM.'})
+    }
+    s.alerts.unshift({id:randomUUID(),recipient:owner,page:'Projects',text:lead.name+' · Project assigned'})
+    return
+  }
+  check(!active&&lead.seller===me.id,403)
+  if(action==='meeting'){
+    const date=field(body.date,10),time=field(body.time,5)
+    check(date>=today&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&/^\d\d:\d\d$/.test(time))
+    const meeting=s.meetings.find(r=>r.lead===lead.id&&r.status==='Confirmed')
+    const info={date,time,status:'Confirmed',type:'Demo',location:lead.area,mode:'Offline'}
+    if(meeting)Object.assign(meeting,info)
+    else s.meetings.unshift({id:randomUUID(),lead:lead.id,created:today,team:lead.team,partner:me.id,...info})
+    return
+  }
+  if(action==='stage'){
+    check(['Visited','Interested','Not interested'].includes(body.status))
+    lead.status=body.status
+    for(const m of s.meetings)if(m.lead===lead.id&&m.status==='Confirmed')Object.assign(m,{status:'Held',outcome:lead.status})
+    s.visits.unshift({id:randomUUID(),created:today,actual:new Date().toISOString(),lead:lead.id,team:lead.team,partner:me.id,
+      interest:lead.status,notes:field(body.notes,1500),outcome:'Met owner',branches:lead.branches})
+    return
+  }
+  check(action==='quote'&&lead.status==='Interested')
+  s.deals.unshift({id:randomUUID(),price:CRM.price,lead:lead.id,team:lead.team,partner:me.id,marketing:admin?'admin':'distributor',
+    status:'Pending',scope:field(body.scope,1500),created:today,confirmed:true})
+}
+
+export function handover(db,me,body){
+  const project=by(db.d.projects,body.id)
+  check(me.role==='Admin'&&project,403)
+  const deal=by(db.s.deals,project.sale)
+  check(deal?.paidAt&&project.status==='Completed'&&!project.handover,409)
+  const links=['admin','manager','staff','client'].map(role=>{
+    const link=field(body[role],500)
+    check(/^https:\/\//.test(link)&&!new URL(link).username&&!new URL(link).password)
+    return {role,link}
+  })
+  project.handover={links,owner:field(body.owner),date:businessDate(),by:me.id}
+  project.events.unshift({date:businessDate(),time:Date.now(),text:'On-site setup and handover confirmed · '+project.handover.owner})
+}

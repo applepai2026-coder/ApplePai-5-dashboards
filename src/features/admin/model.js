@@ -1,3 +1,4 @@
+import {allocation} from '../projectRules.js'
 import { CRM, paid, reconcile, successful, fullyPaid } from '../business.js'
 export { paid } from '../business.js'
 import { partnerPreview } from '../partner/preview.js'
@@ -157,14 +158,16 @@ export function ledger({ s, d, a }) {
     for (const role of ['Partner', 'Distributor']) {
       const partner = role === 'Partner'
       const amount = partner ? p.partnerAmount : p.amount
+      if(!amount)continue
       const received = partner ? p.partnerFunded : p.paid
       const user = partner ? p.partner : by(s.teams, p.team)?.distributor
       rows.push({
+        direct:p.direct,
         id: p.id + role,
         source: p.id,
         role,
         user,
-        name: title + ' · ' + (partner ? 'Partner share via distributor' : role),
+        name: title + ' · ' + (partner&&!p.direct ? 'Partner share via distributor' : role),
         lockReason: p.lockReason,
         confirmed: partner ? p.partnerPaid : undefined,
         amount,
@@ -174,7 +177,7 @@ export function ledger({ s, d, a }) {
       })
     }
   }
-  for (const p of d.projects.filter((p) => p.status === 'Completed' && p.payment !== 'Reversed')) {
+  for (const p of d.projects.filter((p) => p.fee>0 && p.status === 'Completed' && p.payment !== 'Reversed')) {
     rows.push({
       id: p.id,
       source: p.id,
@@ -242,6 +245,7 @@ export function financial(db, prefix = '') {
       ),
   )
   return {
+    payouts,
     booked,
     settled,
     receipts,
@@ -292,8 +296,8 @@ export function approveSale(db, deal) {
     team: deal.team,
     created: day(),
     sale: deal.id,
-    amount: CRM.distributor,
-    partnerAmount: CRM.partner,
+    ...allocation(deal),
+    direct:true,
     paid: 0,
     partnerPaid: 0,
     partnerFunded: 0,
@@ -304,5 +308,5 @@ export function approveSale(db, deal) {
   })
   a.invoices.unshift({ id: deal.id, date: day(), lead: deal.lead, amount: deal.price })
   reconcile(db)
-  s.alerts.unshift({ text: 'Conversion approved · ' + by(s.leads, deal.lead).name, page: 'Conversions' })
+  s.alerts.unshift({ recipient:deal.partner,text: 'Conversion approved · ' + by(s.leads, deal.lead).name, page: 'Conversions' })
 }

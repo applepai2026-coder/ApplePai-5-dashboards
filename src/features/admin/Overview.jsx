@@ -1,3 +1,4 @@
+import {MoneyCard} from '../ProjectUI'
 import { successful } from '../business'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -145,51 +146,7 @@ export function Overview() {
           </select>
         </div>
       </div>
-      <div className="acHero">
-        <svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1100 200">
-          {Array.from({ length: 29 }, (_, i) => (
-            <path
-              key={i}
-              d={
-                'M0 ' +
-                (132 + i * 5) +
-                ' C270 ' +
-                (285 - i * 3) +
-                ' 380 ' +
-                (10 + i * 8) +
-                ' 650 ' +
-                (112 + i * 5) +
-                ' S950 ' +
-                (172 - i * 6) +
-                ' 1110 ' +
-                (5 + i * 4)
-              }
-            />
-          ))}
-        </svg>
-        <div>
-          <span>
-            Paid sales ·{' '}
-            {period === 'month' ? 'This month' : period === 'year' ? 'This year' : 'All time'}
-          </span>
-          <motion.strong key={period} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-            {money(f.settled)}
-          </motion.strong>
-          {period === 'month' && (
-            <small>
-              {previous.settled
-                ? (((f.settled - previous.settled) * 100) / previous.settled).toFixed(1) + '% vs last month'
-                : 'No prior sales'}
-            </small>
-          )}
-        </div>
-        <div>
-          Customer receipts<b>{money(f.receipts)}</b>
-        </div>
-        <div>
-          Total outstanding<b>{money(all.outstanding)}</b>
-        </div>
-      </div>
+      <MoneyCard labels={['Total revenue','Paid amount','Pending amount','Project expenses','Net profit']} values={[f.settled,f.payouts,f.pending,a.expenses.filter(e=>e.status==='Approved'&&e.project!=='overhead'&&e.date.startsWith(prefix)).reduce((n,e)=>n+e.amount,0),f.profit]}/>
       <div className="acKeyStats">
         <Stats items={cards} />
       </div>

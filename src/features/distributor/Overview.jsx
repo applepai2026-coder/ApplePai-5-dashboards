@@ -1,3 +1,4 @@
+import {DistributorMoney} from '../ProjectUI'
 import { needsTransfer } from './sales'
 import { successful } from '../business'
 import { motion, animate, useReducedMotion } from 'motion/react'
@@ -215,16 +216,7 @@ export default function Overview() {
   const transfers = payments.filter(needsTransfer)
   return (
     <>
-      <div className="metrics">
-        {cards.map(([title, rows, Icon, page, filter]) => (
-          <button key={title} className="dCard metric" onClick={() => go(page, filter)}>
-            <i><Icon size={20} /></i>
-            <span>{title}</span>
-            <Amount value={rows === payments ? total(rows, 'eligible') : rows.length} currency={rows === payments} />
-            <Spark rows={rows} from={day(-83)} to={day()} currency={rows === payments} />
-          </button>
-        ))}
-      </div>
+      <DistributorMoney rows={payments} leads={leads}/>
       <div className="dColumns">
         <div className="dCard">
           <h3>Needs attention</h3>

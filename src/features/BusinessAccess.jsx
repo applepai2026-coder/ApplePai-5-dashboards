@@ -168,6 +168,10 @@ export default function Business({role,children}){
     }catch{say('Could not reach Supabase. Try again.')}finally{wait(false)}
   }
   const remote={...snapshot,refresh,previewStorage:request,
+    project:args=>request({...args,op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
+    link:id=>request({op:'link',id}),
+    vault:(id,action,value)=>request({op:'vault',id,action,value}),
+    vaultRequests:()=>request({op:'vaultRequests'}),
     accountInfo:target=>request({op:'accountInfo',target}),
     endSessions:async target=>{
       await request({op:'endSessions',target})

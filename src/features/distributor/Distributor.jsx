@@ -2,7 +2,8 @@ import { load } from '../admin/model'
 import { successful } from '../business'
 import { appUrl } from '../../pwa'
 import { Segmented } from '../../components/Controls'
-import PreviewMenu from '../../components/PreviewMenu'
+import {InstallButton} from '../../components/Install'
+import {SiteActions,DistributorMoney,ProjectBoard} from '../ProjectUI'
 import { useRef, useState, useEffect } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -36,6 +37,7 @@ import './polish.css'
 
 const pages = [
   ['Overview', LayoutDashboard],
+  ['Projects', Store, 'projects'],
   ['Teams', Users, 'teams'],
   ['Partners', Contact, 'partners'],
   ['Salon leads', Store, 'leads'],
@@ -46,7 +48,7 @@ const pages = [
   ['Notifications', Bell],
   ['Settings', Settings],
 ]
-const mainPages = ['Overview', 'Teams', 'Partners', 'Salon leads', 'Earnings']
+const mainPages = ['Overview', 'Projects', 'Teams', 'Partners', 'Earnings']
 const salesPages = ['Salon leads', 'Assignments', 'Meetings', 'Conversions']
 const salesTabs = ['Salons', 'Assignments', 'Meetings', 'Sales']
 const url = (name) =>
@@ -58,7 +60,7 @@ export default function Distributor({ preview, remote }) {
   const [page, , type] =
     pages.find(([name]) => url(name) === '/distributor/' + (section || '')) || pages[0]
   const inSales = salesPages.includes(page)
-  const current = inSales ? 'Salon leads' : page
+  const current = inSales ? 'Projects' : page
   const dbState = useState(remote?.data || preview || (() => load().s))
   const db=remote?.data||dbState[0], save=remote?(value)=>remote.save(value).then(()=>true).catch(e=>{tell(e.message);return false}):dbState[1]
   const [collapsed, collapse] = useState(false)
@@ -128,6 +130,7 @@ export default function Distributor({ preview, remote }) {
     navigate(url(name), { state: { filter: initial } })
   }
   function show(type, row = {}, edit = false) {
+    if(remote&&type==='leads'&&edit&&!row.id){clear();return navigate(url('Projects'),{state:{new:true}})}
     clear()
     if (!modal) origin.current = popup === 'command' ? searchRef.current : document.activeElement
     setModal({ type, row, edit })
@@ -355,7 +358,7 @@ export default function Distributor({ preview, remote }) {
                   {popup === 'profile' && (
                     <div className="dPop">
                       <button onClick={() => go('Settings')}>Profile & settings</button>
-                      <PreviewMenu />
+                      <SiteActions /><InstallButton/>
                       {!remote&&<Link to={appUrl('/login')}>Exit preview</Link>}
                     </div>
                   )}
@@ -387,7 +390,7 @@ export default function Distributor({ preview, remote }) {
                       {(actions[type] || page === 'Overview') && (
                         <button className="dBtn primaryD" onClick={() => show(type || 'leads', {}, true)}>
                           <Plus size={16} />
-                          {actions[type] || actions.leads}
+                          {!type||type==='leads'?'Add new salon project':actions[type]}
                         </button>
                       )}
                     </div>
@@ -400,7 +403,11 @@ export default function Distributor({ preview, remote }) {
                   </div>
                 )}
                 {page === 'Overview' && <Overview />}
-                {type && <Operations key={location.key} type={type} initial={filter} />}
+                {type==='projects'&&<>
+                  <ProjectBoard key={location.key} trigger={location.state?.new} remote={remote} db={{...db,leads:data.leads}} role="Distributor" openTask={({lead})=>show('leads',lead)}/>
+                  <div className="pjActions">{salesPages.map((x,i)=><button key={x} onClick={()=>go(x)}>{salesTabs[i]}</button>)}</div></>}
+                {type==='payments'&&<DistributorMoney rows={data.payments} leads={data.leads} details/>}
+                {type && type!=='projects'&&(type!=='payments'||data.payments.some(p=>!p.direct)) && <Operations key={location.key} type={type} initial={filter} />}
                 {page === 'Notifications' && (
                   <div className="dCard">
                     <button className="dLink" onClick={() => markRead()}>
@@ -456,7 +463,7 @@ export default function Distributor({ preview, remote }) {
               </div>
             </div>
             <nav inert={mobile || undefined} className="dBottom" aria-label="Distributor shortcuts">
-              {['Overview', 'Teams', 'Partners', 'Earnings', 'Salon leads'].map((title) => {
+              {mainPages.map((title) => {
                 const Icon = pages.find(([name]) => name === title)[1]
                 return (
                   <button

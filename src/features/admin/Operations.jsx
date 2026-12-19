@@ -1,3 +1,6 @@
+import {ProjectBoard,VaultPanel,VaultRequests} from '../ProjectUI'
+import {ProjectPay} from './Finance'
+import {plusWorkdays} from '../projectRules'
 import {ResetAccess} from '../ManageAccess'
 import { CRM, approveDelivery, fullyPaid, markPaid, successful } from '../business'
 import { assignmentStatus } from '../distributor/sales'
@@ -578,6 +581,20 @@ export function Sales() {
   )
 }
 
+function HandoverCodes({record}){
+ const [error,fail]=useState('')
+ async function download({link,role}){
+   try{
+     const qr=(await import('qrcode')).default
+     const a=document.createElement('a')
+     a.download='ApplePai-'+role+'.png'
+     a.href=await qr.toDataURL(link,{width:1024,margin:4})
+     a.click()
+   }catch{fail('Unable to generate the code. Please retry.')}
+ }
+ return <div className="pjActions"><span>Handed over · {record.owner} · {record.date}</span>
+ {record.links.map(r=><button key={r.role} type="button" onClick={()=>download(r)}>Download {r.role} QR</button>)}{error&&<small role="alert">{error}</small>}</div>
+}
 export function Projects() {
   const {remote}=useAdmin()
   const {
@@ -590,17 +607,18 @@ export function Projects() {
     match,
     go,
   } = useAdmin()
-  const developers = opts(people.filter((p) => p.role === 'Developer' && p.status === 'Active'))
+  const self=remote?.me.id||'admin'
+  const developers = [[self,'Myself · no developer fee'],...opts(people.filter((p) => p.role === 'Developer' && p.status === 'Active'))]
   const sales = s.deals.filter((r) => approved(r) && !d.projects.some((p) => p.sale === r.id))
   const [stage, setStage] = useState('')
   const [owner, setOwner] = useState('')
   const selected = focus && d.projects.find((p) => p.sale === focus)
-  function edit(p) {
+  function edit(p, saleId) {
     const options = sales.map((r) => [r.id, by(s.leads, r.lead).name + ' · ' + money(r.price)])
     const fields = [
       ['developer', 'Assigned developer', developers, p?.developer],
-      ['due', 'Delivery deadline', 'date', p?.due || day(21)],
-      ['fee', 'Developer fee (₹)', 'number', p?.fee || CRM.developer, { readOnly: true }],
+      ['due', 'Delivery deadline', 'date', p?.due || plusWorkdays(day())],
+
       [
         'steps',
         'Milestones, one per line',
@@ -612,7 +630,7 @@ export function Projects() {
     ]
     form(
       p ? 'Edit project' : 'Create project',
-      p ? fields : [['sale', 'Approved sale', options, focus || options[0]?.[0]], ...fields],
+      p ? fields : [['sale', 'Approved sale', options, saleId || focus || options[0]?.[0]], ...fields],
       (v) => {
         const titles = v.steps
           .split('\n')
@@ -649,7 +667,7 @@ export function Projects() {
         }
         commit('Project assigned · ' + project.name, () => {
           if (p && p.developer !== v.developer) p.status = 'New assignment'
-          Object.assign(project, { ...v, steps })
+          Object.assign(project, { ...v, steps, assignedAt:p?.assignedAt&&p.developer===v.developer?p.assignedAt:day(),selfDevelopment:v.developer===self,fee:v.developer===self?0:CRM.developer })
           logProject(project, 'Assigned to ' + by(people, v.developer).name)
           if (!p) d.projects.unshift(project)
         })
@@ -671,6 +689,16 @@ export function Projects() {
   }
   return (
     <>
+      {!focus&&<ProjectBoard db={db} remote={remote} role="Admin" extra={({sale},project)=>sale&&<>
+        {sale.status==='Pending'&&<button className="pjBtn" onClick={()=>go('sales',sale.id)}>Review conversion</button>}
+        {sale.status==='Approved'&&<>
+          <ProjectPay sale={sale} project={project}/>
+          {!project?<button className="pjBtn" onClick={()=>edit(null,sale.id)}>Assign development</button>:
+          <button className="pjBtn" onClick={()=>go('projects',project.id)}>{project.handover?'Handed over':project.status} · Open delivery</button>}
+        </>}
+      </>}/>}
+      <h2>Development & handover</h2>
+      <VaultRequests remote={remote}/>
       <div className="acActions">
         {!focus && (
           <>
@@ -734,6 +762,18 @@ export function Projects() {
               }
               status={(late(p) ? 'Overdue · ' : '') + p.status}
             >
+              <VaultPanel remote={remote} id={p.id}/>
+              {p.selfDevelopment&&['New assignment','In progress','Revision requested'].includes(p.status)&&
+              <button onClick={()=>form('Submit my development', [['live','Live URL','url'],['notes','Completion notes','textarea']],v=>commit('Self development submitted',()=>{
+                check(v.live.startsWith('https://'),'Use a secure project URL.')
+                p.steps.forEach(t=>t.done=true)
+                p.deliveries.unshift({...v,date:day()})
+                p.status='Submitted'
+              }))}>Submit my delivery</button>}
+              {p.handover?<HandoverCodes record={p.handover}/>:
+              p.status==='Completed'&&p.customerPaidAt&&remote?.project&&<button onClick={()=>form('Confirm customer handover',[
+                ['owner','Received by'],...['admin','manager','staff','client'].map(k=>[k,k+' app URL','url'])
+              ],v=>remote.project({...v,id:p.id,action:'handover'}),'Confirm on-site setup & delivery')}>Confirm handover</button>}
               {p.sale && !p.customerPaidAt && (
                 fullyPaid(a, by(a.invoices, p.sale)) ?
                   <button onClick={() => commit('Project marked paid · ' + p.name, () =>
@@ -795,10 +835,9 @@ export function Projects() {
                   <a target="_blank" rel="noreferrer" href={v.live}>
                     Live project
                   </a>{' '}
-                  ·{' '}
-                  <a target="_blank" rel="noreferrer" href={v.demo}>
+                  {v.demo&&<a target="_blank" rel="noreferrer" href={v.demo}>
                     Demo
-                  </a>
+                  </a>}
                 </div>
               ))}
             </details>
