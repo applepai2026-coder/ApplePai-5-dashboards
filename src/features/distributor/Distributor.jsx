@@ -162,8 +162,9 @@ export default function Distributor({ preview, remote }) {
       history: [event, ...db.history],
       alerts: [{ text, page: pages.find((p) => p[2] === type)[0] }, ...db.alerts],
     }
+    if(remote)return remote.save(next).then(()=>true).catch(e=>{tell(e.message);return false})
     save(next)
-    if(!remote)tell(text)
+    tell(text)
     if (team && item.team !== team) choose('')
     return true
   }
@@ -191,7 +192,7 @@ export default function Distributor({ preview, remote }) {
   function markRead(target) {
     save({
       ...db,
-      reminderRead: db.reminderRead || !target || target.reminder,
+      reminderRead: db.reminderRead || !target || !!target.reminder,
       alerts: db.alerts.map((a) => (!target || a === target ? { ...a, read: true } : a)),
     })
   }

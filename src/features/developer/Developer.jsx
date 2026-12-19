@@ -85,7 +85,7 @@ function Earnings({ projects }) {
 }
 export default function Developer({ preview, remote }) {
   const [local, change] = useState(remote?.data || preview || (() => load().d)),
-    db=remote?.data||local, setDb=remote?(value)=>remote.save(typeof value==='function'?value(db):value).catch(()=>{}):change,
+    db=remote?.data||local, setDb=remote?(value)=>remote.save(typeof value==='function'?value(db):value).then(()=>true).catch(e=>{tell(e.message);return false}):change,
     [collapsed, toggle] = useState(false),
     [drawer, open] = useState(false),
     [query, search] = useState(''),
@@ -477,16 +477,16 @@ export default function Developer({ preview, remote }) {
                   ) : section === 'settings' ? (
                     <form
                       className="dvBox"
-                      onSubmit={(e) => {
+                      onSubmit={async (e) => {
                         e.preventDefault()
                         const f = Object.fromEntries(new FormData(e.currentTarget))
                         const values = { ...f, available: !!f.available, notify: !!f.notify }
-                        setDb(
+                        const ok=await setDb(
                           currentId === 'dev'
                             ? { ...db, profile: values }
                             : { ...db, profiles: { ...db.profiles, [currentId]: values } },
                         )
-                        tell('Profile updated')
+                        if(ok!==false)tell('Profile updated')
                       }}
                     >
                       <div className="dvLine">

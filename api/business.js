@@ -1,3 +1,4 @@
+import {applyChanges} from '../server/changes.js'
 import {summary,purge} from '../server/preview.js'
 import postgres from 'postgres'
 import {createClient} from '@supabase/supabase-js'
@@ -54,8 +55,9 @@ export default async function business(req,res){
     const body=req.body
     check(body&&typeof body==='object',400)
     pool??=postgres(env.DATABASE_URL,{prepare:false,ssl:'require',max:2,idle_timeout:10})
-    const result=await pool.begin(async sql=>{
-      const [{revision,preferences:prefs}]=await sql`select revision,preferences from applepai_ops.workspace where singleton for update`
+    const reading=body.op==='load'
+    const result=await pool.begin(reading?'isolation level repeatable read read only':'read write',async sql=>{
+      const [{revision,preferences:prefs}]=await sql`select revision,preferences from applepai_ops.workspace where singleton ${reading?sql``:sql`for update`}`
       const rows=await sql`select * from applepai_ops.records order by position`
       let db=assemble(rows,prefs)
       const [binding]=await sql`select member_id from applepai_ops.identities where user_id=${user.id}`
@@ -87,7 +89,7 @@ export default async function business(req,res){
           done=await purge(sql,body.month)
           await log('CRM Preview cleanup '+body.month+(done?' complete':' batch'))
         }
-        return {done,months:await summary(sql),revision:version}
+        return {done,months:await summary(sql)}
       }
       if(['reset','inspect'].includes(body.op)){
         const target=managedMember(db,me,body.target)
@@ -98,7 +100,16 @@ export default async function business(req,res){
           return {temporary,revision:version}
         }
         await log('Viewed dashboard of '+target.id)
-        return {inspection:{me:target,data:scope(db,target,prefs)},revision:version}
+        return {inspection:{me:target,data:scope(db,target,prefs)}}
+      }
+      if(reading&&body.revision===version)return {unchanged:true}
+      if(reading&&body.inspectId){
+        let inspection=null
+        try{
+          const target=managedMember(db,me,body.inspectId)
+          inspection={me:target,data:scope(db,target,prefs)}
+        }catch(e){if(e.status!==403)throw e}
+        return {revision:version,me,data:scope(db,me,prefs),inspection}
       }
       const view=scope(db,me,prefs)
       if(body.op==='upload'||body.op==='download'){
@@ -123,7 +134,11 @@ export default async function business(req,res){
         return {mediaId:id}
       }
       if(body.op==='save'){
-        check(body.revision===version,409)
+        // Older installed clients must never replace a newer snapshot.
+        if(body.changes!==undefined){
+          validate(body.changes)
+          body.data=applyChanges(me.role,view,body.changes)
+        }else check(body.revision===version,409)
         validate(body.data)
         const allowed=mediaIds(view)
         for(const id of mediaIds(body.data))if(!allowed.has(id)){
@@ -143,6 +158,6 @@ export default async function business(req,res){
     send(200,result)
   }catch(e){
     const status=e.status|| (e.code==='23505'?409:500)
-    send(status,{error:({401:'Sign in again.',403:'No active access for this account and dashboard.',409:'Records changed or a duplicate exists. Refresh before retrying.',422:'Check assignment, payment eligibility and required fields.',502:'Supabase could not provision this account.',503:'Server configuration is incomplete.'})[status]||'Could not complete the operation.'})
+    send(status,{error:({401:'Sign in again.',403:'No active access for this account and dashboard.',409:'This record changed or already exists. Review the latest version before retrying.',422:'Check assignment, payment eligibility and required fields.',502:'Supabase could not provision this account.',503:'Server configuration is incomplete.'})[status]||'Could not complete the operation.'})
   }
 }

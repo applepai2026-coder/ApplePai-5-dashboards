@@ -3,11 +3,8 @@ import { mobile } from '../src/features/mobile.js'
 import { randomUUID } from 'node:crypto'
 import { CRM, paid, fullyPaid, reconcile, partnerTransfer, confirmTransfer } from '../src/features/business.js'
 
-export const groups = {
-  a:'users enquiries invoices receipts requests payouts adjustments expenses messages logs'.split(' '),
-  s:'teams partners leads tasks meetings visits deals payments history alerts'.split(' '),
-  d:['projects','notices']
-}
+import {collections as groups} from '../src/features/businessChanges.js'
+export {groups}
 export function check(ok,status=422){
   if(!ok) throw Object.assign(new Error('Operation denied'),{status})
 }

@@ -136,9 +136,10 @@ function details(type, row, name) {
 }
 
 export function RecordDialog({ modal, close }) {
-  const { type, row = {}, edit } = modal
+  const { type, edit } = modal
   const drag = useDragControls()
   const { origin, remote, db, show, name, stats, commit, team } = useDesk()
+  const row = db[type]?.find(item=>item.id===modal.row?.id) || modal.row || {}
   const [lead, setLead] = useState(row.lead || '')
   const [warning, warn] = useState('')
   const [error, fail] = useState('')
@@ -184,7 +185,7 @@ export function RecordDialog({ modal, close }) {
       </label>
     )
   }
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault()
     const fields = Object.fromEntries(new FormData(e.currentTarget))
     for (const key in fields) if (typeof fields[key] === 'string') fields[key] = fields[key].trim()
@@ -234,7 +235,7 @@ export function RecordDialog({ modal, close }) {
     }
     const item = { created: day(), id: crypto.randomUUID(), ...row, ...fields }
     if (type === 'partners' && !row.id) item.status = 'Pending'
-    if (!commit(type, item))
+    if (!(await commit(type, item)))
       return fail('This record could not be saved. Check its assignment and status.')
     close()
   }
