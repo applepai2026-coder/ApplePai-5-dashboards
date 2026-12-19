@@ -3,6 +3,8 @@ import {changesFor} from './businessChanges'
 import {cloneElement,useEffect,useRef,useState} from 'react'
 import {createClient} from '@supabase/supabase-js'
 import AccessScreen from './AccessScreen'
+import AdminVerification from './AdminVerification'
+import {ResetAccess} from './ManageAccess'
 import InspectDashboard from './InspectDashboard'
 import {loginAlias} from './mobile'
 const {VITE_SUPABASE_URL:url,VITE_SUPABASE_PUBLISHABLE_KEY:key}=import.meta.env
@@ -11,6 +13,7 @@ const style={padding:18,borderRadius:18,background:'Canvas',color:'CanvasText',b
 export default function Business({role,children}){
   const [snapshot,set]=useState(null), [session,login]=useState(null), [message,say]=useState(''), [busy,wait]=useState(false)
   const [change,requireChange]=useState(false),[inspection,inspect]=useState(null)
+  const [mfa,verify]=useState(null)
   const active=useRef(null)
   const latest=useRef(null), sequence=useRef(0), dirty=useRef(new Set())
   const [syncNote,note]=useState(''),[deferred,defer]=useState(null)
@@ -37,11 +40,11 @@ export default function Business({role,children}){
   useEffect(()=>{
     if(!client)return
     const {data}=client.auth.onAuthStateChange((event,value)=>{
-      if(event==='TOKEN_REFRESHED')return
+      if(event==='TOKEN_REFRESHED'||event==='MFA_CHALLENGE_VERIFIED')return
       if(event==='SIGNED_IN'&&value?.user.id===active.current)return
       active.current=value?.user.id
       generation.current++;sequence.current++;lock.current=false;wait(false);dirty.current.clear();defer(null);note('')
-      inspect(null);requireChange(false);set(null);login(value);say('')
+      inspect(null);requireChange(false);verify(null);set(null);login(value);say('')
     })
     return ()=>{generation.current++;data.subscription.unsubscribe()}
   },[])
@@ -59,16 +62,20 @@ export default function Business({role,children}){
       const res=await fetch('/api/business',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({...body,role})})
       const result=await res.json()
       if(generation.current!==current||seq!==sequence.current){if(background)return;throw Error('Session changed.')}
-      if(res.ok&&result.changeRequired){set(null);inspect(null);requireChange(true);return result}
+      if(res.ok&&(result.changeRequired||result.mfa)){
+        set(null);inspect(null);defer(null);requireChange(!!result.changeRequired);verify(result.mfa||null)
+        return result
+      }
       if(!res.ok){
-        if(res.status===401||(res.status===403&&body.op==='load')){
-          set(null);inspect(null);defer(null);say(result.error)
+        if([401,410].includes(res.status)||(res.status===403&&body.op==='load')){
+          set(null);inspect(null);defer(null);requireChange(false);verify(null);say(result.error)
         }
         if(res.status===409)note('Newer changes available')
         throw Object.assign(Error(result.error),{status:res.status})
       }
       if(result.data&&body.inspectId)inspect(previous=>previous?.me.id===body.inspectId?result.inspection:previous)
       if(result.data){
+        verify(null);requireChange(false)
         if(background&&editing()){
           defer(result);note('Updates waiting · finish editing')
         }else{
@@ -90,7 +97,8 @@ export default function Business({role,children}){
     }
   }
   const refresh=()=>request({op:'load'}).catch(()=>{})
-  useEffect(()=>{if(session)refresh()},[session,role])
+  const start=()=>request({op:'load',start:true}).catch(()=>{})
+  useEffect(()=>{if(session)start()},[session,role])
   useEffect(()=>{
     latest.current={...latest.current,read:()=>request({op:'load',inspectId:inspection?.me.id,revision:deferred?.revision??snapshot?.revision},true)}
   })
@@ -107,6 +115,8 @@ export default function Business({role,children}){
     const {phone,password,confirm}=Object.fromEntries(new FormData(e.currentTarget))
     if(change){
       if(password!==confirm)return say('Passwords do not match.')
+      if(password.trim().length<12||new TextEncoder().encode(password).length>72||/^Ap!7[A-Za-z0-9_-]{24}$/.test(password))
+        return say('Choose a new password with at least 12 characters and at most 72 bytes. Do not reuse the temporary password.')
       try{
         await request({op:'changePassword',password})
         await client.auth.signOut({scope:'local'})
@@ -123,6 +133,14 @@ export default function Business({role,children}){
     }catch{say('Could not reach Supabase. Try again.')}finally{wait(false)}
   }
   const remote={...snapshot,refresh,previewStorage:request,
+    accountInfo:target=>request({op:'accountInfo',target}),
+    endSessions:async target=>{
+      await request({op:'endSessions',target})
+      if(target===snapshot.me.id){
+        set(null);inspect(null);defer(null)
+        await client.auth.signOut({scope:'local'})
+      }
+    },
     reset:target=>request({op:'reset',target,revision:snapshot.revision}),
     inspect:async target=>{
       try{const result=await request({op:'inspect',target});inspect(result.inspection)}catch{}
@@ -148,13 +166,15 @@ export default function Business({role,children}){
     }
   }
   const controls=session&&<><button disabled={busy} onClick={refresh}>Refresh</button><button onClick={()=>client.auth.signOut({scope:'local'})}>Sign out</button></>
-  if(!snapshot)return <AccessScreen key={String(change)} {...{change,role,submit,busy,message,session,controls}} configured={!!client}/>
+  if(!snapshot)return <AccessScreen key={String(change)} {...{change,role,submit,busy,message,session,controls}} configured={!!client}>
+    {mfa&&<AdminVerification key={mfa} auth={client.auth} mode={mfa} onVerified={start} onExit={()=>client.auth.signOut({scope:'local'})}/>}
+  </AccessScreen>
   if(inspection)return <InspectDashboard inspection={inspection} exit={()=>{inspect(null);refresh()}}/>
   return <>
     {cloneElement(children,{remote})}
     <details style={{...style,position:'fixed',right:10,bottom:'calc(88px + env(safe-area-inset-bottom))',padding:9,zIndex:9999,fontSize:13}}>
       <summary style={{cursor:'pointer'}}>{busy?'Saving…':message&&message!=='Saved'?message:syncNote||message||'Account'}</summary>
-      <div style={style}>{snapshot.me.name}{controls}</div>
+      <div style={style}>{snapshot.me.name}<ResetAccess user={snapshot.me} remote={remote} self/>{controls}</div>
     </details>
   </>
 }

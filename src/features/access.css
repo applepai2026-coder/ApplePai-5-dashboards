@@ -46,3 +46,16 @@
 .apViewing{position:sticky;top:0;z-index:99999;display:flex;justify-content:center;align-items:center;gap:14px;padding:10px;background:#152248;color:white;font-size:14px}
 .apViewing button{padding:8px 14px;background:#ffffff24;border-radius:14px}
 .apInspect{position:relative;transform:translateZ(0);min-height:100dvh}
+
+.apSetup{text-align:center;margin-top:14px;overflow-wrap:anywhere}
+.apSetup img{display:block;margin:auto;max-width:100%;padding:8px;background:white;border-radius:16px}
+.apSetup code,.apDialog code{user-select:all;white-space:normal;overflow-wrap:anywhere}
+.apDialog{max-height:85dvh;overflow:auto;overscroll-behavior:contain;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.apSecurityTitle{display:flex;align-items:center;gap:9px;font-size:19px;letter-spacing:-.025em}
+.apDialog p{margin:10px 0}
+.apDialog small{display:block;opacity:.8}
+.apDialog details{margin-top:18px;cursor:pointer}
+.apDialog details p{border-top:1px solid #8591ad44;padding-top:8px;font-size:14px}
+.apDialog button.apQuiet{background:#8094bd20;color:inherit}
+.apDialog button:disabled{opacity:.6;cursor:wait}
+.apDialog button:focus-visible,.apDialog summary:focus-visible{outline:3px solid #679bff;outline-offset:2px}

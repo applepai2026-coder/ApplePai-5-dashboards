@@ -28,7 +28,8 @@ export async function issuePassword(sql,db,target,password=temporaryPassword()){
   const [binding]=await sql`select user_id from applepai_ops.identities where member_id=${target.id}`
   check(/^Ap!7[A-Za-z0-9_-]{24}$/.test(password))
   const email=loginAlias(phone)
-  const app_metadata={applepai_member:target.id,change_required:true,password_version:randomUUID()}
+  const app_metadata={applepai_member:target.id,change_required:true,password_version:randomUUID(),
+    temporary_until:Date.now()+24*60*60*1000}
   const options={email,password,email_confirm:true,app_metadata}
   const result=binding?await admin.updateUserById(binding.user_id,options):await admin.createUser(options)
   check(!result.error&&result.data.user, result.error?.status===422?409:502)
@@ -36,9 +37,10 @@ export async function issuePassword(sql,db,target,password=temporaryPassword()){
   return password
 }
 export async function changePassword(user,password){
-  check(typeof password==='string'&&password.length>=12&&Buffer.byteLength(password)<=72)
+  check(typeof password==='string'&&password.trim().length>=12&&Buffer.byteLength(password)<=72&&
+    !/^Ap!7[A-Za-z0-9_-]{24}$/.test(password))
   const {error}=await serviceAuth().updateUserById(user.id,{password,app_metadata:{
-    ...user.app_metadata,change_required:false,password_version:randomUUID()
+    ...user.app_metadata,change_required:false,temporary_until:null,password_version:randomUUID()
   }})
   check(!error)
 }

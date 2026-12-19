@@ -20,7 +20,7 @@ export const labels = {
 }
 export const actions = {
   teams: 'Create team',
-  partners: 'Invite partner',
+  partners: 'Submit for approval',
   leads: 'Add salon lead',
   tasks: 'Create assignment',
 }
@@ -306,7 +306,7 @@ export function RecordDialog({ modal, close }) {
                     {row.id ? (
                       row.status === 'Pending' ? <p>Awaiting Admin approval</p> : field('status', 'Membership', ['Active', 'Inactive'])
                     ) : (
-                      <p>Admin approval required. Share the dashboard link separately.</p>
+                      <p>After Admin approval, open Manage access to issue a temporary password. Share it privately with the partner. No email is sent.</p>
                     )}
                   </>
                 )}
@@ -378,7 +378,7 @@ export function RecordDialog({ modal, close }) {
                   )}
                   {type === 'teams' && (
                     <button className="dBtn" onClick={() => show('partners', { team: row.id }, true)}>
-                      Invite partner
+                      Add partner
                     </button>
                   )}
                   {type === 'leads' && canAssign(db, row.id) && (

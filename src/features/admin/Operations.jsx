@@ -32,7 +32,7 @@ export function Users() {
   function edit(user, invite = false) {
     const choices = user && ['dist', 'admin', 'dev'].includes(user.id) ? [user.role] : roles
     form(
-      user ? 'Edit user' : invite ? 'Invite user' : 'Create user',
+      user ? 'Edit user' : invite ? 'Create pending account' : 'Create user',
       [
         ['name', 'Full name', 'text', user?.name],
         ['email', 'Email', 'email', user?.email],
@@ -60,7 +60,7 @@ export function Users() {
           )
         const u = { id: uid(), status: invite ? 'Pending' : 'Active', phone: '', ...user, ...v }
         if (u.role !== 'Partner') delete u.team
-        commit((user ? 'Updated' : invite ? 'Invited' : 'Created') + ' user · ' + u.name, () => {
+        return commit((user ? 'Updated' : invite ? 'Pending approval' : 'Created') + ' user · ' + u.name, () => {
           a.users = a.users.filter((x) => x.id !== u.id)
           s.partners = s.partners.filter((x) => x.id !== u.id)
           if (u.role === 'Partner') s.partners.unshift(u)
@@ -114,16 +114,17 @@ export function Users() {
           Create user
         </button>
         <button className="acBtn" onClick={() => edit(null, true)}>
-          Invite user
+          Add pending user
         </button>
       </div>
+      {remote&&!remote.readOnly&&<p>Approve pending users first. Open Manage access to issue a temporary password and share it privately. No email is sent.</p>}
       <List
         rows={rows}
         render={(u) => (
           <Info
             avatar
             title={u.name}
-            sub={[u.role, u.phone, u.email, by(s.teams, u.team)?.name, u.area].filter(Boolean).join(' · ')}
+            sub={[u.role, u.phone, /@contact\.invalid$/i.test(u.email)?'No contact email':u.email, by(s.teams, u.team)?.name, u.area].filter(Boolean).join(' · ')}
             status={u.status}
           >
             <button onClick={() => edit(u)}>Edit</button>

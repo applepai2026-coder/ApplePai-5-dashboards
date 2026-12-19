@@ -8,6 +8,7 @@ import {assemble,groups,members,scope,merge,check} from '../server/domain.js'
 
 import {managedMember,issuePassword,changePassword} from '../server/access.js'
 import {loginAlias} from '../src/features/mobile.js'
+import {sessionState,recordAccess,accountInfo,accessChanges} from '../server/security.js'
 let pool
 const env=process.env
 const folders={Admin:'expenses',Partner:'visits quotes',Developer:'projects'}
@@ -55,7 +56,7 @@ export default async function business(req,res){
     const body=req.body
     check(body&&typeof body==='object',400)
     pool??=postgres(env.DATABASE_URL,{prepare:false,ssl:'require',max:2,idle_timeout:10})
-    const reading=body.op==='load'
+    const reading=body.op==='load'&&!body.start
     const result=await pool.begin(reading?'isolation level repeatable read read only':'read write',async sql=>{
       const [{revision,preferences:prefs}]=await sql`select revision,preferences from applepai_ops.workspace where singleton ${reading?sql``:sql`for update`}`
       const rows=await sql`select * from applepai_ops.records order by position`
@@ -67,6 +68,9 @@ export default async function business(req,res){
       const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url'))
       check(user.app_metadata.applepai_member===me.id&&user.app_metadata.password_version&&
         claims.app_metadata?.password_version===user.app_metadata.password_version,401)
+      const step=await sessionState(sql,user,claims,me)
+      if(step!=='ready'&&body.op==='load')return step==='password'?{changeRequired:true}:{mfa:step}
+      check(step==='ready'||(step==='password'&&body.op==='changePassword'),403)
       let version=Number(revision)
       async function log(action){
         version++
@@ -74,13 +78,21 @@ export default async function business(req,res){
         await sql`insert into applepai_ops.audit(revision,actor,action) values(${version},${user.id},${action})`
       }
       if(body.op==='changePassword'){
+        check(step==='password',403)
         await changePassword(user,body.password)
+        await recordAccess(sql,me.id,me.id,'Password changed',true)
         await log('Password changed')
         return {changed:true}
       }
-      if(user.app_metadata.change_required){
-        check(body.op==='load',403)
-        return {changeRequired:true}
+      if(body.op==='load'&&body.start){
+        await recordAccess(sql,me.id,me.id,'Signed in',false,claims.session_id)
+      }
+      if(['accountInfo','endSessions'].includes(body.op)){
+        const target=body.target===me.id?me:managedMember(db,me,body.target)
+        if(body.op==='accountInfo')return accountInfo(sql,target,me)
+        await recordAccess(sql,me.id,target.id,'Signed out all devices',true)
+        await log('Ended dashboard sessions for '+target.id)
+        return {ended:true}
       }
       if(['previewUsage','purgePreview'].includes(body.op)){
         check(me.role==='Admin',403)
@@ -96,14 +108,16 @@ export default async function business(req,res){
         if(body.op==='reset'){
           check(body.revision===version,409)
           const temporary=await issuePassword(sql,db,target)
+          await recordAccess(sql,me.id,target.id,'Temporary password issued',true)
           await log('Reset password for '+target.id)
           return {temporary,revision:version}
         }
+        await recordAccess(sql,me.id,target.id,'Opened read-only preview')
         await log('Viewed dashboard of '+target.id)
         return {inspection:{me:target,data:scope(db,target,prefs)}}
       }
       if(reading&&body.revision===version)return {unchanged:true}
-      if(reading&&body.inspectId){
+      if(body.op==='load'&&body.inspectId){
         let inspection=null
         try{
           const target=managedMember(db,me,body.inspectId)
@@ -145,7 +159,10 @@ export default async function business(req,res){
           const owned=await sql`select id from applepai_ops.media where id=${id} and owner_id=${user.id}`
           check(owned.length,403)
         }
+        const previous=db
         try{db=merge(db,me,prefs,body.data)}catch(e){check(false,e.status||422)}
+        for(const [id,action,end] of accessChanges(previous,db,me))
+          await recordAccess(sql,me.id,id,action,end)
       }else check(body.op==='load',400)
       if(body.op==='save'){
         await sync(sql,db,rows)
@@ -158,6 +175,6 @@ export default async function business(req,res){
     send(200,result)
   }catch(e){
     const status=e.status|| (e.code==='23505'?409:500)
-    send(status,{error:({401:'Sign in again.',403:'No active access for this account and dashboard.',409:'This record changed or already exists. Review the latest version before retrying.',422:'Check assignment, payment eligibility and required fields.',502:'Supabase could not provision this account.',503:'Server configuration is incomplete.'})[status]||'Could not complete the operation.'})
+    send(status,{error:({401:'Sign in again.',403:'No active access for this account and dashboard.',409:'This record changed or already exists. Review the latest version before retrying.',410:'Temporary password expired. Request a replacement from your account manager.',422:'Check the mobile number, assignment, payment eligibility and required fields.',502:'Supabase could not provision this account.',503:'Server configuration is incomplete.'})[status]||'Could not complete the operation.'})
   }
 }

@@ -135,7 +135,7 @@ export default function Distributor({ preview, remote }) {
   function commit(type, item) {
     const previous = db[type].find((r) => r.id === item.id)
     const updated = previous ? db[type].map((r) => (r.id === item.id ? item : r)) : [item, ...db[type]]
-    const action = previous ? 'Updated' : type === 'partners' ? 'Invited' : 'Created'
+    const action = previous ? 'Updated' : type === 'partners' ? 'Submitted for approval' : 'Created'
     const text = [
       action + ' ' + labels[type].toLowerCase(),
       item.name || name(item.lead),
