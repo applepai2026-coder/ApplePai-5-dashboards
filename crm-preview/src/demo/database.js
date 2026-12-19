@@ -1,6 +1,7 @@
+import {gallery,online,cloudTransaction,loadCloud} from './cloud.js'
 import { day, seed } from './seed.js'
 
-const name = 'applepai-salon-preview-v1'
+const name = gallery?'applepai-gallery-v2':'applepai-salon-preview-v2'
 const bus =
   typeof window !== 'undefined' && 'BroadcastChannel' in window ? new BroadcastChannel(name) : null
 const listeners = new Set()
@@ -11,7 +12,7 @@ export function subscribe(fn) {
 function deliver(event) {
   for (const fn of listeners) fn(event)
 }
-if (bus) bus.onmessage = (e) => deliver(e.data)
+if (bus) bus.onmessage = (e) => { if(online && e.data.tables)location.reload();else deliver(e.data) }
 if (typeof window !== 'undefined' && !bus)
   window.addEventListener('storage', (e) => {
     if (e.key === name && e.newValue) deliver(JSON.parse(e.newValue))
@@ -39,6 +40,7 @@ function open() {
 // tables. Mutations run synchronously against a fresh snapshot under the IDB
 // write lock and resolve only after the transaction commits.
 export async function transaction(keys, write, run, generation) {
+  if(online)return cloudTransaction(keys,write,run,generation)
   const db = await open()
   return new Promise((resolve, reject) => {
     const tx = db.transaction('tables', write ? 'readwrite' : 'readonly')
@@ -85,6 +87,7 @@ function initialize(store) {
   return epoch
 }
 export function ready() {
+  if(online)return loadCloud()
   return transaction(['seedDate', 'edited'], true, (data, store) => {
     if (typeof data.generation !== 'string') return initialize(store)
     // Keep untouched samples current without replacing a visitor's edits.
@@ -96,7 +99,7 @@ export function ready() {
   })
 }
 export async function reset() {
-  const epoch = await transaction([], true, (_, store) => initialize(store))
+  const epoch = online ? await loadCloud(true) : await transaction([], true, (_, store) => initialize(store))
   publish({ reset: epoch })
   return epoch
 }

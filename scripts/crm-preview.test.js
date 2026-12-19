@@ -18,7 +18,7 @@ test('CRM Preview routes are independent of the business dashboards', async t =>
   const base = '/crm-preview/app/'
   const crm = await read(base)
   assert.notEqual(crm, shell)
-  assert.match(crm, /connect-src 'none'/)
+  assert.match(crm, /connect-src 'self'/)
   assert.match(crm, /ApplePai Salon CRM Preview/)
   assert.match(crm, /id="salon-preview"/)
   const { rewrites } = JSON.parse(await readFile('vercel.json', 'utf8'))

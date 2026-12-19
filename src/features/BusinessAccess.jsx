@@ -67,7 +67,7 @@ export default function Business({role,children}){
       if(error)say(error.status===429?'Too many attempts. Please wait before trying again.':'Check your mobile number and password.')
     }catch{say('Could not reach Supabase. Try again.')}finally{wait(false)}
   }
-  const remote={...snapshot,refresh,
+  const remote={...snapshot,refresh,previewStorage:request,
     reset:target=>request({op:'reset',target,revision:snapshot.revision}),
     inspect:async target=>{
       try{const result=await request({op:'inspect',target});inspect(result.inspection)}catch{}

@@ -1,3 +1,4 @@
+import SiteImage from './SiteImage'
 import { motion } from 'motion/react'
 import { useState, useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
@@ -216,7 +217,7 @@ function Hero() {
           </div>
         </div>
         <div className="photo">
-          <img
+          <SiteImage
             src={hero?.url || '/salon.webp'}
             fetchPriority="high"
             alt="A stylist arranging a client's hair in a sunlit salon"

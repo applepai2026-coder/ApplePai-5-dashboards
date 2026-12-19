@@ -1,3 +1,4 @@
+import PreviewStorage from './PreviewStorage'
 import PreviewMenu from '../../components/PreviewMenu'
 import { useState, useRef, useEffect, lazy, Suspense } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -426,6 +427,7 @@ export default function Admin({remote}) {
                 )}
                 {error && <p role="alert">{error}</p>}
                 <Page key={page + (focus || '')} />
+                {page === 'settings' && remote?.previewStorage && <PreviewStorage request={remote.previewStorage} />}
                 {page === 'settings' && <details className="acCard"><summary>Preview options</summary><PreviewMenu /></details>}
                 <p className="acFoot">ApplePai Admin</p>
               </main>

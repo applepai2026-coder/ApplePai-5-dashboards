@@ -1,3 +1,4 @@
+import {uploadCloud} from '../demo/cloud.js'
 import { apiBaseUrl } from '@/config/runtime';
 import { resolveCrmSession } from '@/services/crmSession';
 import { supabase } from '@/lib/supabase';
@@ -60,12 +61,12 @@ async function upload(
   if (!['image/jpeg','image/png','image/webp',...(scope === 'private-document' ? ['application/pdf'] : [])].includes(file.type)) throw new Error('Please select a JPEG, PNG, WebP or PDF document.');
   if (scope === 'private-document' || file.type==='application/pdf') throw new Error('Private documents are disabled in this demo.')
   const prepared = await prepareImage(file, imageKindForFolder(target ? target.tableName+'/'+target.assetRole : folder, prefix))
-  if (prepared.size > 4*1024*1024) throw new Error('Choose a smaller photo.')
+  if (prepared.size > 3000000) throw new Error('Choose a smaller photo.')
   const secureUrl = await new Promise<string>((resolve,reject)=>{
     const reader = new FileReader()
     reader.onload=()=>resolve(String(reader.result))
     reader.onerror=()=>reject(reader.error)
     reader.readAsDataURL(prepared)
   })
-  return {secureUrl,publicId:null,assetId:null}
+  return uploadCloud(secureUrl)
 }

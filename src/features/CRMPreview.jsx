@@ -25,7 +25,7 @@ export default function CRMPreview() {
       dialog.current?.close()
       setMessage('Demo restored across all four dashboards.')
     } catch {
-      setMessage('Could not reset the demo. Check browser storage and try again.')
+      setMessage('Could not reset the demo. Check your connection and try again.')
     } finally {
       setBusy(false)
     }
@@ -106,7 +106,7 @@ export default function CRMPreview() {
         </div>
       </div>
       <div role="status" className="crmNotice">
-        {message || 'Local demo · Changes stay in this browser. Use fictional details only.'}
+        {message || 'Cloud demo · Resets monthly. Use fictional data and sample photos only.'}
       </div>
       <dialog
         className="crmReset"

@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { ArrowRight, CheckCircle } from 'lucide-react'
 import { Button, Field } from '../components/ui'
-import { simulateRequest } from '../services/mock'
+
 
 // Preserve unfinished sample details during in-app navigation only.
 let draft = {}
@@ -63,21 +63,16 @@ export function Enquiry({ embedded = false }) {
     return <Field {...register(name)} type={type} label={label} error={errors[name]} {...extra} />
   }
   async function submit(values) {
-    await simulateRequest()
-    const id = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0')
-    const reference = 'AP-' + id.toUpperCase()
     try {
-      const inbox = JSON.parse(sessionStorage.getItem('applepai-public-inbox') || '[]')
-      sessionStorage.setItem(
-        'applepai-public-inbox',
-        JSON.stringify([{ ...values, id: reference, status: 'New' }, ...inbox]),
-      )
+      const response=await fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'enquiry',values})})
+      const {id}=await response.json()
+      if(!response.ok||!id)throw Error()
+      setStorageError(false)
+      setReference(id)
     } catch {
       setStorageError(true)
       return
     }
-    setStorageError(false)
-    setReference(reference)
     reset({ topic, branches: 1, time: 'Any time', consent: false })
     draft = {}
   }
@@ -86,12 +81,11 @@ export function Enquiry({ embedded = false }) {
       <section className="wrap inner confirmation" role="status">
         <CheckCircle size={44} />
         <Heading>
-          Enquiry <em>previewed.</em>
+          Enquiry <em>received.</em>
         </Heading>
-        <h3>Sample reference · {reference}</h3>
+        <h3>Reference · {reference}</h3>
         <p>
-          This sample is available in the admin inbox in this browser tab. No details were sent and no
-          appointment has been booked.
+          Our team has received your enquiry. No appointment has been booked.
         </p>
         <div className="buttons">
           <Button onClick={() => setReference('')}>New enquiry</Button>
@@ -111,8 +105,7 @@ export function Enquiry({ embedded = false }) {
           Standard Time.
         </p>
         <p className="notice">
-          Frontend preview · Use fictional details. This preview keeps samples in this tab for the admin
-          inbox. No messages are sent.
+          Your details will be shared with the ApplePai team to respond to your enquiry.
         </p>
       </div>
       <form className="panel enquiryForm" noValidate onSubmit={handleSubmit(submit)}>
@@ -160,11 +153,11 @@ export function Enquiry({ embedded = false }) {
         </div>
         {storageError && (
           <p className="wide" role="alert">
-            This tab cannot store your sample. Free some browser storage and try again.
+            Could not confirm your enquiry. Your details are still here. Please try again later.
           </p>
         )}
         <Button aria-busy={isSubmitting} className="wide" disabled={isSubmitting}>
-          {isSubmitting ? 'Preparing preview…' : 'Submit enquiry'}
+          {isSubmitting ? 'Sending…' : 'Submit enquiry'}
           <ArrowRight size={17} />
         </Button>
       </form>

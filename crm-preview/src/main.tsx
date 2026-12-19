@@ -44,7 +44,7 @@ start().catch((error) => {
   console.error('CRM Preview initialization failed', error)
   const root = document.getElementById('root')!
   root.setAttribute('role', 'alert')
-  root.textContent = 'The demo could not open. Allow browser storage for this site and retry. '
+  root.textContent = 'The demo could not open. Check your connection and allow browser storage for this site and retry. '
   const button = document.createElement('button')
   button.textContent = 'Retry'
   button.onclick = () => window.location.reload()

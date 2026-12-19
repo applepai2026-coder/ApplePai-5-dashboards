@@ -1,3 +1,4 @@
+import {summary,purge} from '../server/preview.js'
 import postgres from 'postgres'
 import {createClient} from '@supabase/supabase-js'
 import {v2 as cloudinary} from 'cloudinary'
@@ -78,6 +79,15 @@ export default async function business(req,res){
       if(user.app_metadata.change_required){
         check(body.op==='load',403)
         return {changeRequired:true}
+      }
+      if(['previewUsage','purgePreview'].includes(body.op)){
+        check(me.role==='Admin',403)
+        let done=true
+        if(body.op==='purgePreview'){
+          done=await purge(sql,body.month)
+          await log('CRM Preview cleanup '+body.month+(done?' complete':' batch'))
+        }
+        return {done,months:await summary(sql),revision:version}
       }
       if(['reset','inspect'].includes(body.op)){
         const target=managedMember(db,me,body.target)

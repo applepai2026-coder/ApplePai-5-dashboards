@@ -1,7 +1,9 @@
+import {gallery} from './cloud.js'
 // Keep legacy caches isolated from the five host apps and from earlier demos.
 let epoch
 export function scopeStorage(generation) {
   epoch = generation
+  if(gallery)return
   for (const storage of [window.localStorage, window.sessionStorage]) {
     for (let i = storage.length - 1; i >= 0; i--) {
       const k = storage.key(i)

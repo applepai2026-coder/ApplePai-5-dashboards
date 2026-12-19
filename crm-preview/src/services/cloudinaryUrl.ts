@@ -1,5 +1,5 @@
 /** Image references persisted by the salon must belong to its Cloudinary account. */
-const salonCloudName = (import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || '').trim();
+const salonCloudName = 'edrhskoy'
 
 export function isSalonCloudinaryUrl(value: string): boolean {
   if (/^data:image\/(jpeg|png|webp);base64,/.test(value) || /^\/(studio\.webp|salon\.webp|crm-preview\/product-\d+\.svg)$/.test(value)) return true;

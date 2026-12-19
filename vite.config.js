@@ -19,13 +19,13 @@ export default defineConfig({
     {name:'business-api',configureServer(server){
       const env=loadEnv(server.config.mode,server.config.root,'')
       for(const key of ['VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY','DATABASE_URL','CLOUDINARY_URL','SUPABASE_SECRET_KEY','SUPABASE_SERVICE_ROLE_KEY','APPLEPAI_ADMIN_EMAIL']) if(env[key])process.env[key]=env[key]
-      server.middlewares.use('/api/business',async(req,res)=>{
+      for(const route of ['business','public'])server.middlewares.use('/api/'+route,async(req,res)=>{
         try{
           let body=''
           req.setEncoding('utf8')
           for await(const chunk of req){body+=chunk;if(body.length>4400000)throw Error()}
           req.body=JSON.parse(body)
-          const handler=await server.ssrLoadModule('/api/business.js')
+          const handler=await server.ssrLoadModule('/api/'+route+'.js')
           await handler.default(req,res)
         }catch{res.statusCode=400;res.end('{}')}
       })
