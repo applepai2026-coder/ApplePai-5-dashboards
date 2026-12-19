@@ -1,5 +1,6 @@
 import {watchBusiness} from './liveBusiness'
 import {changesFor} from './businessChanges'
+import {sendBusiness} from './businessTransport'
 import {cloneElement,useEffect,useRef,useState} from 'react'
 import {createClient} from '@supabase/supabase-js'
 import AccessScreen from './AccessScreen'
@@ -17,6 +18,24 @@ export default function Business({role,children}){
   const active=useRef(null)
   const latest=useRef(null), sequence=useRef(0), dirty=useRef(new Set())
   const [syncNote,note]=useState(''),[deferred,defer]=useState(null)
+  const [offline,disconnected]=useState(()=>!navigator.onLine)
+  const uploads=useRef(new WeakMap())
+  const retryDialog=useRef(null),decision=useRef(null)
+  useEffect(()=>{
+    const update=()=>disconnected(!navigator.onLine)
+    window.addEventListener('online',update)
+    window.addEventListener('offline',update)
+    return ()=>{
+      window.removeEventListener('online',update)
+      window.removeEventListener('offline',update)
+      decision.current?.(false)
+    }
+  },[])
+  function finishRetry(again){
+    decision.current?.(again)
+    decision.current=null
+    retryDialog.current?.close()
+  }
   const editing=()=>{
     for(const form of dirty.current)if(!form.isConnected)dirty.current.delete(form)
     return dirty.current.size>0||!!document.querySelector('dialog[open],[role="dialog"] form')
@@ -43,6 +62,7 @@ export default function Business({role,children}){
       if(event==='TOKEN_REFRESHED'||event==='MFA_CHALLENGE_VERIFIED')return
       if(event==='SIGNED_IN'&&value?.user.id===active.current)return
       active.current=value?.user.id
+      finishRetry(false);uploads.current=new WeakMap()
       generation.current++;sequence.current++;lock.current=false;wait(false);dirty.current.clear();defer(null);note('')
       inspect(null);requireChange(false);verify(null);set(null);login(value);say('')
     })
@@ -59,8 +79,20 @@ export default function Business({role,children}){
     try{
       const {data}=await client.auth.getSession()
       if(!data.session||data.session.user.id!==session.user.id)throw Error('Please sign in again.')
-      const res=await fetch('/api/business',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({...body,role})})
-      const result=await res.json()
+      const valid=()=>generation.current===current&&seq===sequence.current
+      const expires=Date.now()+600000
+      let response
+      while(!response){
+        try{
+          response=await sendBusiness({...body,role},data.session.access_token,valid)
+        }catch(e){
+          if(!valid()||!e.uncertain||!body.requestId||!retryDialog.current||Date.now()>expires)throw e
+          retryDialog.current.showModal()
+          const again=await new Promise(resolve=>{decision.current=resolve})
+          if(!again||Date.now()>expires)throw e
+        }
+      }
+      const {res,result}=response
       if(generation.current!==current||seq!==sequence.current){if(background)return;throw Error('Session changed.')}
       if(res.ok&&(result.changeRequired||result.mfa)){
         set(null);inspect(null);defer(null);requireChange(!!result.changeRequired);verify(result.mfa||null)
@@ -81,7 +113,7 @@ export default function Business({role,children}){
         }else{
           set(result);defer(null);note('');dirty.current.clear()
         }
-      }else if(result.unchanged&&!deferred)note('')
+      }else if(result.unchanged)note(deferred?'Updates waiting · finish editing':'')
       // Audit acknowledgements are never a new base for a stale data snapshot.
       return result
     }catch(e){
@@ -96,7 +128,10 @@ export default function Business({role,children}){
       }
     }
   }
-  const refresh=()=>request({op:'load'}).catch(()=>{})
+  const refresh=()=>{
+    if(snapshot&&editing()&&!window.confirm('Refresh and replace the current dashboard data? Finish editing first to keep unsaved changes.'))return
+    return request({op:'load'}).catch(()=>{})
+  }
   const start=()=>request({op:'load',start:true}).catch(()=>{})
   useEffect(()=>{if(session)start()},[session,role])
   useEffect(()=>{
@@ -148,18 +183,27 @@ export default function Business({role,children}){
     save:async(data)=>{
       const changes=changesFor(role,snapshot.data,data)
       if(!changes.length){dirty.current.clear();return}
-      await request({op:'save',revision:snapshot.revision,changes})
+      await request({op:'save',revision:snapshot.revision,changes,requestId:crypto.randomUUID()})
       say('Saved')
     },
     upload:async(file,folder)=>{
       if(file.size>3000000)throw Error('Choose a file up to 3 MB.')
+      const owner=generation.current
+      let ticket=uploads.current.get(file)
+      if(!ticket||ticket.folder!==folder){
+        ticket={folder,requestId:crypto.randomUUID()}
+        uploads.current.set(file,ticket)
+      }
+      if(ticket.id)return ticket.id
       const encoded=await new Promise((resolve,reject)=>{
         const reader=new FileReader()
         reader.onload=()=>resolve(reader.result)
         reader.onerror=()=>reject(Error('Could not read file.'))
         reader.readAsDataURL(file)
       })
-      return (await request({op:'upload',file:encoded,folder})).mediaId
+      if(owner!==generation.current)throw Error('Session changed.')
+      ticket.id=(await request({op:'upload',file:encoded,folder,requestId:ticket.requestId})).mediaId
+      return ticket.id
     },
     download:async mediaId=>{
       try{const result=await request({op:'download',mediaId});window.location.assign(result.url)}catch{}
@@ -172,8 +216,14 @@ export default function Business({role,children}){
   if(inspection)return <InspectDashboard inspection={inspection} exit={()=>{inspect(null);refresh()}}/>
   return <>
     {cloneElement(children,{remote})}
+    <dialog ref={retryDialog} className="apDialog" aria-label="Connection interrupted" onCancel={e=>{e.preventDefault();finishRetry(false)}}>
+      <strong>Waiting for confirmation</strong>
+      <p>The connection dropped before we could confirm this change. Retry the same request safely, or check the latest records before submitting again.</p>
+      <button type="button" onClick={()=>finishRetry(true)} disabled={offline}>{offline?'Waiting for connection…':'Retry'}</button>
+      <button type="button" className="apQuiet" onClick={()=>finishRetry(false)}>Keep editing</button>
+    </dialog>
     <details style={{...style,position:'fixed',right:10,bottom:'calc(88px + env(safe-area-inset-bottom))',padding:9,zIndex:9999,fontSize:13}}>
-      <summary style={{cursor:'pointer'}}>{busy?'Saving…':message&&message!=='Saved'?message:syncNote||message||'Account'}</summary>
+      <summary aria-live="polite" style={{cursor:'pointer',maxWidth:'min(76vw,310px)',overflowWrap:'anywhere'}}>{offline?'Offline · Changes need a connection':busy?'Syncing…':message&&message!=='Saved'?message:syncNote||message||'Account'}</summary>
       <div style={style}>{snapshot.me.name}<ResetAccess user={snapshot.me} remote={remote} self/>{controls}</div>
     </details>
   </>

@@ -72,7 +72,7 @@ function Assets({ p, update, files, remote }) {
   useEffect(() => () => reader.current?.abort(), [])
   const [dragging, drag] = useState(false)
   function upload(file) {
-    if (!file || reader.current?.readyState === 1) return
+    if (!file || reader.current?.readyState === 1 || (percent!==null&&percent<100)) return
     set(null)
     warn('')
     if (
@@ -84,7 +84,7 @@ function Assets({ p, update, files, remote }) {
     const r = new FileReader()
     reader.current = r
     set(0)
-    r.onprogress = (ev) => set(Math.round((100 * ev.loaded) / file.size))
+    r.onprogress = (ev) => set(Math.round(((remote?30:95) * ev.loaded) / file.size))
     r.onerror = () => {
       warn('Could not read the file. Try again.')
       set(null)
@@ -92,8 +92,15 @@ function Assets({ p, update, files, remote }) {
     r.onload = async () => {
       const asset = { id: crypto.randomUUID(), name: file.name, type: file.type }
       if(remote){try{asset.mediaId=await remote.upload(file,'projects')}catch(e){warn(e.message);set(null);return}}
+      set(95)
       files.current.set(asset.id, URL.createObjectURL(file))
-      update({ assets: [asset, ...p.assets] }, 'Asset added · ' + file.name)
+      if(await update({ assets: [asset, ...p.assets] }, 'Asset added · ' + file.name)===false){
+        URL.revokeObjectURL(files.current.get(asset.id))
+        files.current.delete(asset.id)
+        warn('Could not link the file to this project. Check the latest assets and retry.')
+        set(null)
+        return
+      }
       set(100)
     }
     r.readAsArrayBuffer(file)
@@ -125,7 +132,7 @@ function Assets({ p, update, files, remote }) {
           >
             <Upload />
             Drop a screenshot or delivery file here{' '}
-            <small>PNG, JPG, WebP, PDF or text · Up to 10 MB</small>
+            <small>PNG, JPG, WebP, PDF or text · Up to {remote?3:10} MB</small>
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,application/pdf,text/plain"
@@ -137,8 +144,7 @@ function Assets({ p, update, files, remote }) {
             />
           </label>
           <p>
-            Preview files stay in memory until you leave the developer dashboard. Only filenames are
-            saved in this tab.
+            {remote?'Files are available to authorized project members.':'Preview files stay in memory until you leave the developer dashboard. Only filenames are saved in this tab.'}
           </p>
         </>
       )}
@@ -426,11 +432,12 @@ function Milestones({ p, update }) {
       </h3>
       {edit && (
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
-            const text = e.currentTarget.elements.issue.value
-            update({ blockers: [{ text }, ...p.blockers] }, 'Blocker reported · ' + text)
-            e.currentTarget.reset()
+            const form=e.currentTarget
+            const text = form.elements.issue.value
+            const ok=await update({ blockers: [{ text }, ...p.blockers] }, 'Blocker reported · ' + text)
+            if(ok!==false&&form.elements.issue.value===text)form.reset()
           }}
         >
           <label>
@@ -487,11 +494,10 @@ function Submission({ p, update, drafts }) {
           <form
             className="dvDelivery"
             onChange={remember}
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault()
               const f = Object.fromEntries(new FormData(e.currentTarget))
-              drafts.current.delete(p.id)
-              update(
+              const ok=await update(
                 {
                   status: 'Submitted',
                   feedback: '',
@@ -499,6 +505,7 @@ function Submission({ p, update, drafts }) {
                 },
                 previous ? 'Resubmitted for review' : 'Submitted for review',
               )
+              if(ok!==false)drafts.current.delete(p.id)
             }}
           >
             {['Requirements verified', 'Testing complete', 'Handover documented'].map((s) => (

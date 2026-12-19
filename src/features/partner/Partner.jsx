@@ -219,7 +219,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
         ...db.alerts,
       ],
     })
-    if(remote)return result.then(()=>{show(null);return true}).catch(()=>false)
+    if(remote)return result.then(()=>{show(null);return true}).catch(error=>{tell(error.message);return false})
     show(null)
     if(!remote)tell(
       message.startsWith('Visit reported') ? 'Visit reported · Task completed' : message.split(' · ')[0],
@@ -306,14 +306,15 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
         tell('This salon already has a quotation under review or an approved sale.')
         return
       }
-      setStage('Pending')
       const deal = { ...common, ...f, price: CRM.price, status: 'Pending', id: row.id }
-      save(
+      const ok=await save(
         { deals: [deal, ...db.deals] },
         'Conversion submitted · Pending approval',
         'Conversions',
         deal,
       )
+      if(ok!==false)setStage('Pending')
+      return ok
     } else if (title === 'Meeting outcome') {
       const held = { ...row, ...f, status: f.outcome === 'No show' ? 'No show' : 'Held' }
       save(
@@ -335,14 +336,17 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
       const m = row.id
         ? { ...row, ...f, previous: row.date + ' ' + row.time }
         : { ...common, ...f, id: uid(), type: 'Demo', status: 'Confirmed' }
-      select('')
-      setMeetingView('Scheduled')
-      save(
+      const ok=await save(
         { meetings: row.id ? replace(db.meetings, m) : [m, ...db.meetings] },
         (row.id ? 'Meeting rescheduled' : 'Demo scheduled') + ' · ' + m.date + ' ' + m.time,
         'Meetings',
         m,
       )
+      if(ok!==false){
+        select('')
+        setMeetingView('Scheduled')
+      }
+      return ok
     }
   }
   function contact(l) {

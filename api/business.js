@@ -4,11 +4,13 @@ import postgres from 'postgres'
 import {createClient} from '@supabase/supabase-js'
 import {v2 as cloudinary} from 'cloudinary'
 import {randomUUID} from 'node:crypto'
-import {assemble,groups,members,scope,merge,check} from '../server/domain.js'
+import {assemble,scope,merge,check} from '../server/domain.js'
 
 import {managedMember,issuePassword,changePassword} from '../server/access.js'
 import {loginAlias} from '../src/features/mobile.js'
 import {sessionState,recordAccess,accountInfo,accessChanges} from '../server/security.js'
+import {readRecords,sync} from '../server/records.js'
+import {writeKey,receipt,acknowledge} from '../server/receipts.js'
 let pool
 const env=process.env
 const folders={Admin:'expenses',Partner:'visits quotes',Developer:'projects'}
@@ -26,22 +28,6 @@ function mediaIds(value,set=new Set()){
   }
   return set
 }
-async function sync(sql,db,previous){
-  for(const [group,keys] of Object.entries(groups)){
-    for(const kind of keys){
-      const rows=db[group][kind]
-      const existing=previous.filter(r=>r.kind===kind)
-      for(const old of existing)if(!rows.some(r=>r.id===old.id))
-        await sql`delete from applepai_ops.records where kind=${kind} and id=${old.id}`
-      for(const [position,row] of rows.entries()){
-        const old=existing.find(r=>r.id===row.id)
-        if(old?.position===position&&JSON.stringify(old.body)===JSON.stringify(row))continue
-        await sql`insert into applepai_ops.records(kind,id,body,position) values(${kind},${row.id},${sql.json(row)},${position})
-          on conflict(kind,id) do update set body=excluded.body,position=excluded.position`
-      }
-    }
-  }
-}
 export default async function business(req,res){
   res.setHeader('Cache-Control','private, no-store')
   const send=(status,value)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(value))}
@@ -57,12 +43,17 @@ export default async function business(req,res){
     check(body&&typeof body==='object',400)
     pool??=postgres(env.DATABASE_URL,{prepare:false,ssl:'require',max:2,idle_timeout:10})
     const reading=body.op==='load'&&!body.start
-    const result=await pool.begin(reading?'isolation level repeatable read read only':'read write',async sql=>{
-      const [{revision,preferences:prefs}]=await sql`select revision,preferences from applepai_ops.workspace where singleton ${reading?sql``:sql`for update`}`
-      const rows=await sql`select * from applepai_ops.records order by position`
-      let db=assemble(rows,prefs)
-      const [binding]=await sql`select member_id from applepai_ops.identities where user_id=${user.id}`
-      const me=members(db).find(m=>m.id===binding?.member_id)
+    const shared=['load','download','previewUsage','accountInfo'].includes(body.op)
+    const mode=shared?'isolation level repeatable read '+(body.op==='load'&&body.start?'read write':'read only'):'read write'
+    const result=await pool.begin(mode,async sql=>{
+      // Writes with cross-record invariants serialize. File uploads only
+      // serialize retries of the same upload, never unrelated payments.
+      const exclusive=!shared&&body.op!=='upload'
+      const [{revision}]=await sql`select revision from applepai_ops.workspace where singleton ${exclusive?sql`for update`:sql``}`
+      const [identity]=await sql`select r.kind,r.body from applepai_ops.identities i
+        join applepai_ops.records r on r.id=i.member_id and r.kind in ('users','partners')
+        where i.user_id=${user.id}`
+      const me=identity?.kind==='partners'?{...identity.body,role:'Partner'}:identity?.body
       check(me?.status==='Active'&&me.role===body.role&&user.email===loginAlias(me.phone),403)
       // getUser above verifies the token. Compare its issuance version with current Auth metadata.
       const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url'))
@@ -72,6 +63,22 @@ export default async function business(req,res){
       if(step!=='ready'&&body.op==='load')return step==='password'?{changeRequired:true}:{mfa:step}
       check(step==='ready'||(step==='password'&&body.op==='changePassword'),403)
       let version=Number(revision)
+      if(reading&&body.revision===version)return {unchanged:true}
+      const key=writeKey(user.id,body)
+      if(key&&body.op==='upload')
+        await sql`select pg_advisory_xact_lock(hashtextextended(${user.id+key.id},0))`
+      const replay=await receipt(sql,key)
+      if(replay&&body.op==='upload')return {mediaId:replay.media_id}
+      const needsView=['load','save','inspect','download'].includes(body.op)
+      const prefs=needsView?(await sql`select preferences from applepai_ops.workspace where singleton`)[0].preferences:{}
+      const full=body.op==='save'&&!replay
+      const directory=['accountInfo','endSessions','reset','inspect'].includes(body.op)||(body.op==='load'&&!!body.inspectId)
+      const rows=full?await sql`select * from applepai_ops.records order by position,id`
+        :directory?await sql`select * from applepai_ops.records where kind in ('users','partners','teams') order by position,id`
+        :needsView?await readRecords(sql,me):[]
+      let db=assemble(rows,prefs)
+      const currentView=async actor=>scope(assemble(await readRecords(sql,actor),prefs),actor,prefs)
+      if(replay)return {revision:version,me,data:scope(db,me,prefs),replayed:true}
       async function log(action){
         version++
         await sql`update applepai_ops.workspace set revision=${version} where singleton`
@@ -114,18 +121,17 @@ export default async function business(req,res){
         }
         await recordAccess(sql,me.id,target.id,'Opened read-only preview')
         await log('Viewed dashboard of '+target.id)
-        return {inspection:{me:target,data:scope(db,target,prefs)}}
+        return {inspection:{me:target,data:await currentView(target)}}
       }
-      if(reading&&body.revision===version)return {unchanged:true}
       if(body.op==='load'&&body.inspectId){
         let inspection=null
         try{
           const target=managedMember(db,me,body.inspectId)
-          inspection={me:target,data:scope(db,target,prefs)}
+          inspection={me:target,data:await currentView(target)}
         }catch(e){if(e.status!==403)throw e}
-        return {revision:version,me,data:scope(db,me,prefs),inspection}
+        return {revision:version,me,data:await currentView(me),inspection}
       }
-      const view=scope(db,me,prefs)
+      const view=needsView?scope(db,me,prefs):null
       if(body.op==='upload'||body.op==='download'){
         check(env.CLOUDINARY_URL,503)
         const url=new URL(env.CLOUDINARY_URL)
@@ -143,8 +149,11 @@ export default async function business(req,res){
         const {file,folder}=body
         check(typeof file==='string'&&file.length<4100000&&/^data:(image\/(png|jpeg|webp)|application\/pdf|text\/plain);base64,[A-Za-z0-9+/=]+$/.test(file))
         const id=randomUUID(), raw=file.startsWith('data:text/')
-        const asset=await cloudinary.uploader.upload(file,{type:'authenticated',resource_type:raw?'raw':'image',asset_folder:'applepai/business/'+folder,public_id:id+(raw?'.txt':''),overwrite:false})
+        let asset
+        try{asset=await cloudinary.uploader.upload(file,{type:'authenticated',resource_type:raw?'raw':'image',asset_folder:'applepai/business/'+folder,public_id:(key?.digest||id)+(raw?'.txt':''),overwrite:false,timeout:20000})}
+        catch{check(false,504)}
         await sql`insert into applepai_ops.media(id,owner_id,folder,url) values(${id},${user.id},${folder},${asset.secure_url})`
+        await acknowledge(sql,key,version,id)
         return {mediaId:id}
       }
       if(body.op==='save'){
@@ -166,6 +175,7 @@ export default async function business(req,res){
       }else check(body.op==='load',400)
       if(body.op==='save'){
         await sync(sql,db,rows)
+        await acknowledge(sql,key,version+1)
         version++
         await sql`update applepai_ops.workspace set preferences=${sql.json(prefs)},revision=${version} where singleton`
         await sql`insert into applepai_ops.audit(revision,actor,action) values(${version},${user.id},${me.role+' '+body.op})`
@@ -175,6 +185,6 @@ export default async function business(req,res){
     send(200,result)
   }catch(e){
     const status=e.status|| (e.code==='23505'?409:500)
-    send(status,{error:({401:'Sign in again.',403:'No active access for this account and dashboard.',409:'This record changed or already exists. Review the latest version before retrying.',410:'Temporary password expired. Request a replacement from your account manager.',422:'Check the mobile number, assignment, payment eligibility and required fields.',502:'Supabase could not provision this account.',503:'Server configuration is incomplete.'})[status]||'Could not complete the operation.'})
+    send(status,{error:({401:'Sign in again.',403:'No active access for this account and dashboard.',409:'This record changed or already exists. Review the latest version before retrying.',410:'Temporary password expired. Request a replacement from your account manager.',422:'Check the mobile number, assignment, payment eligibility and required fields.',502:'Supabase could not provision this account.',503:'Server configuration is incomplete.',504:'Upload interrupted. Please retry.'})[status]||'Could not complete the operation.'})
   }
 }

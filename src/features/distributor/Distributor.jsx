@@ -60,7 +60,7 @@ export default function Distributor({ preview, remote }) {
   const inSales = salesPages.includes(page)
   const current = inSales ? 'Salon leads' : page
   const dbState = useState(remote?.data || preview || (() => load().s))
-  const db=remote?.data||dbState[0], save=remote?(value)=>remote.save(value).catch(()=>{}):dbState[1]
+  const db=remote?.data||dbState[0], save=remote?(value)=>remote.save(value).then(()=>true).catch(e=>{tell(e.message);return false}):dbState[1]
   const [collapsed, collapse] = useState(false)
   const [mobile, menu] = useState(false)
   const [popup, pop] = useState('')
@@ -425,11 +425,10 @@ export default function Distributor({ preview, remote }) {
                 {page === 'Settings' && (
                   <form
                     className="dCard preferences"
-                    onSubmit={(e) => {
+                    onSubmit={async (e) => {
                       e.preventDefault()
                       const fields = Object.fromEntries(new FormData(e.currentTarget))
-                      save({ ...db, profile: { ...fields, reminders: !!fields.reminders } })
-                      if(!remote)tell('Profile saved')
+                      if(await save({ ...db, profile: { ...fields, reminders: !!fields.reminders } })!==false)tell('Profile saved')
                     }}
                   >
                     <div className="dFlex">

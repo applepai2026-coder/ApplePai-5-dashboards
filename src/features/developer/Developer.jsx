@@ -169,16 +169,17 @@ export default function Developer({ preview, remote }) {
   }, [toast])
   function commit(p, patch, text) {
     const event = { date: day(), time: Date.now(), text }
-    setDb((prev) => ({
+    const result=setDb((prev) => ({
       ...prev,
       projects: prev.projects.map((v) =>
         v.id === p.id ? { ...v, ...patch, events: [event, ...v.events] } : v,
       ),
     }))
     if(!remote)tell(text)
+    return result
   }
-  function accept(p) {
-    commit(p, { status: 'In progress' }, 'Assignment acknowledged')
+  async function accept(p) {
+    if(await commit(p, { status: 'In progress' }, 'Assignment acknowledged')===false)return
     go(path(p))
   }
   function visit(slug, f = 'All') {

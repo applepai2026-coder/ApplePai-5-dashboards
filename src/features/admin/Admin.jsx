@@ -1,3 +1,4 @@
+import {checkpoint} from './formSave'
 import PreviewStorage from './PreviewStorage'
 import PreviewMenu from '../../components/PreviewMenu'
 import { useState, useRef, useEffect, lazy, Suspense } from 'react'
@@ -212,6 +213,7 @@ export default function Admin({remote}) {
     return () => clearInterval(timer)
   }, [saved, config])
   function go(slug, id) {
+    if(submitting){destination=[slug,id];return}
     searchBox.current?.blur()
     navigate('/admin/' + slug + (id ? '/' + encodeURIComponent(id) : ''))
     search('')
@@ -219,15 +221,30 @@ export default function Admin({remote}) {
   }
   let reviewNote = ''
   let submitting = false
+  let pendingSave, destination
   function form(title, fields, action, button) {
     const review = a.settings.approval === 'Manual review with note' && title.startsWith('Approve')
     set({
       title,
       fields: review ? [...fields, ['review', 'Review note', 'textarea']] : fields,
-      action: (values, data) => {
+      action: async (values, data) => {
         submitting = true
+        pendingSave=null
+        destination=null
         reviewNote = values.review || ''
-        return action(values, data)
+        const restore=checkpoint(db)
+        try{
+          await action(values, data)
+          // Some form actions initiate a commit without returning its promise.
+          await pendingSave
+        }catch(error){
+          restore()
+          throw error
+        }finally{
+          submitting=false
+          reviewNote=''
+        }
+        if(destination)go(...destination)
       },
       button,
     })
@@ -246,7 +263,11 @@ export default function Admin({remote}) {
       deliver(db, !!remote)
       audit(db, reviewNote ? text + ' · ' + reviewNote : text, access)
       if(remote)db.a.logs[0].actor=remote.me.name
-      if(remote)return remote.save(db).then(()=>tell(text)).catch(e=>{fail(e.message);if(submitting)throw e})
+      if(remote){
+        const saving=remote.save(db).then(()=>{fail('');tell(text)}).catch(e=>{fail(e.message);if(submitting)throw e})
+        if(submitting)pendingSave=saving
+        return saving
+      }
       persist(db)
       save(structuredClone(db))
       tell(text)

@@ -26,8 +26,11 @@ export function scope(db,me,prefs){
   const partner=me.role==='Partner'
   check(partner||me.role==='Distributor',403)
   const teams=s.teams.filter(t=>partner?t.id===me.team:t.distributor===me.id)
-  const assigned=r=>partner?r.partner===me.id:!!by(teams,r.team)
-  const leads=s.leads.filter(l=>partner?[...s.tasks,...s.meetings,...s.deals].some(t=>assigned(t)&&t.lead===l.id&&t.status!=='Cancelled'):assigned(l))
+  const teamIds=new Set(teams.map(t=>t.id))
+  const assigned=r=>partner?r.partner===me.id:teamIds.has(r.team)
+  const leadIds=partner&&new Set([...s.tasks,...s.meetings,...s.deals]
+    .filter(t=>assigned(t)&&t.status!=='Cancelled').map(t=>t.lead))
+  const leads=s.leads.filter(l=>partner?leadIds.has(l.id):assigned(l))
   const result={profile:{organization:me.name,area:'',...me,...own.profile},teams,leads,partners:s.partners.filter(p=>partner?p.id===me.id:assigned(p)),demoPartner:me.id,reminderRead:own.reminderRead||false}
   for(const key of ['tasks','meetings','visits','deals','payments','history']) result[key]=s[key].filter(assigned)
   if(partner){
@@ -171,20 +174,24 @@ export function merge(db,me,prefs,input){
     for(const key of keys){
       const rows=admin?input[group][key]:input[key]
       const visible=admin?db[group][key]:view[key]
+      const known=new Map(visible.map(row=>[row.id,row]))
       const ids=new Set()
       const changes=[]
       for(const row of rows){
         if(!row.id&&['alerts','notices','logs'].includes(key))row.id=randomUUID()
         check(typeof row.id==='string'&&row.id.length>0&&!Object.hasOwn(Object.prototype,row.id)&&!ids.has(row.id))
         ids.add(row.id)
-        const old=by(visible,row.id)
+        const old=known.get(row.id)
         if(same(old,row))continue
         check(old||!by(db[group][key],row.id),403)
         if(!admin)authorize(key,old,row,me,view,input)
         changes.push(row)
       }
       if(admin)next[group][key]=rows
-      else next[group][key]=[...changes,...db[group][key].filter(r=>!by(changes,r.id))]
+      else {
+        const updated=new Set(changes.map(r=>r.id))
+        next[group][key]=[...changes,...db[group][key].filter(r=>!updated.has(r.id))]
+      }
     }
   }
   for(const project of next.d.projects)check(Array.isArray(project.credentials)&&!project.credentials.length)
