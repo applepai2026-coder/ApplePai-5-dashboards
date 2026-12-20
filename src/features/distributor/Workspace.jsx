@@ -1,3 +1,4 @@
+import {TeamDetail,MemberEditor} from './Portfolio.jsx'
 import {ResetAccess} from '../ManageAccess'
 import { active, assignmentStatus, canAssign, saleStatus } from './sales'
 export { active } from './sales'
@@ -20,7 +21,7 @@ export const labels = {
 }
 export const actions = {
   teams: 'Create team',
-  partners: 'Submit for approval',
+  partners: 'Add new partner',
   leads: 'Add salon lead',
   tasks: 'Create assignment',
 }
@@ -199,6 +200,8 @@ export function RecordDialog({ modal, close }) {
     const other = db[type].filter((item) => item.id !== row.id)
     if (type === 'teams' && other.some((t) => t.name.toLowerCase() === fields.name.toLowerCase()))
       return fail('This team name is in use.')
+    if(type==='partners'&&!row.id&&!db.teams.length)return fail('Create a team before adding a partner.')
+    if(type==='partners'&&!fields.email)fields.email=row.email||crypto.randomUUID()+'@contact.invalid'
     if (type === 'partners' && other.some((p) => p.email.toLowerCase() === fields.email.toLowerCase()))
       return fail('This email already belongs to a partner.')
     if (
@@ -234,9 +237,10 @@ export function RecordDialog({ modal, close }) {
       fields.team = selected.team
     }
     const item = { created: day(), id: crypto.randomUUID(), ...row, ...fields }
-    if (type === 'partners' && !row.id) item.status = 'Pending'
+    if (type === 'partners' && !row.id) item.status = 'Active'
     if (!(await commit(type, item)))
       return fail('This record could not be saved. Check its assignment and status.')
+    if(type==='partners'&&!row.id&&remote)return show('partners',item)
     close()
   }
   const related = db.tasks.filter((t) => t.lead === row.id || t.partner === row.id || t.team === row.id)
@@ -290,23 +294,24 @@ export function RecordDialog({ modal, close }) {
               <X size={19} />
             </Dialog.Close>
             <Dialog.Title>{title}</Dialog.Title>
-            {edit ? (
+            {!edit&&['teams','partners'].includes(type)?<TeamDetail row={row} type={type}/>:edit ? (
               <form onSubmit={submit}>
                 {type === 'teams' && (
                   <>
                     {field('name', 'Team name')}
                     {field('area', 'Territory')}
+                    {row.id&&<><h3>Manage members</h3><MemberEditor team={row}/></>}
                   </>
                 )}
                 {type === 'partners' && (
                   <>
                     {field('name', 'Full name')}
-                    {field('email', 'Work email', 'email')}
+                    {!row.id&&field('email', 'Work email (optional)', 'email',{optional:true})}
                     {field('phone', 'Mobile username', 'tel', { pattern:'[6-9][0-9]{9}',readOnly:!!row.phone })}
                     {row.id ? (
                       row.status === 'Pending' ? <p>Awaiting Admin approval</p> : field('status', 'Membership', ['Active', 'Inactive'])
                     ) : (
-                      <p>After Admin approval, open Manage access to issue a temporary password. Share it privately with the partner. No email is sent.</p>
+                      <p>The mobile number is the username. After saving, generate a one-time password and share it privately.</p>
                     )}
                   </>
                 )}

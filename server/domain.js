@@ -41,6 +41,15 @@ export function scope(db,me,prefs){
     result.profile={organization:owner?.name||'ApplePai',email:owner?.email||''}
   }
   result.finance=personalFinance(db,me)
+  if(!partner){
+    const items=new Set(result.payments.flatMap(p=>[p.id+'Partner',p.id+'Distributor']))
+    result.finance.proofTotals={}
+    for(const transfer of db.a.payouts){
+      if(!items.has(transfer.item)||(!transfer.mediaId&&transfer.amount>0))continue
+      const totals=result.finance.proofTotals
+      totals[transfer.item]=(totals[transfer.item]||0)+paise(transfer.amount)
+    }
+  }
   // Direct payments have separate bank references. The other recipient only needs the totals.
   result.payments=result.payments.map(row=>{
     if(!row.direct)return row
@@ -97,7 +106,14 @@ function authorize(key,old,r,me,view,next){
   if(key==='partners'){
     if(partner){check(old&&r.id===me.id);only(old,r,['name','reminders','area','goal']);return}
     check(by(view.teams,r.team))
-    if(!old){check(r.status==='Pending'&&r.email&&!r.notices);r.role='Partner'}
+    if(!old){
+      check(['Active','Pending'].includes(r.status)&&r.email&&!r.notices)
+      if(r.status==='Active'){
+        check(me.role==='Distributor'&&mobile(r.phone)&&typeof r.name==='string'&&r.name.trim())
+        only({},r,['name','email','phone','team','id','created','status','role'])
+      }
+      r.role='Partner'
+    }
     else {
       only(old,r,['name','area','team','status','target','territory'])
       check(old.status===r.status||(old.status==='Active'&&r.status==='Inactive'))
@@ -109,12 +125,16 @@ function authorize(key,old,r,me,view,next){
     if(partner){check(old);only(old,r,['branches','status'])}
     else {
       check(by(view.teams,r.team))
+      const editable=['name','owner','phone','area','address','city','locations','map','branches','source','status','notes']
+      only(old||{},r,old?editable:['id','created','team',...editable])
+      if(old&&old.status!==r.status)check(!view.tasks.some(t=>t.lead===r.id&&t.status!=='Cancelled'),403)
       check(old?.adminSeller===r.adminSeller&&old?.seller===r.seller&&(!old||old.team===r.team))
     }
     return
   }
   check(by(view.leads,r.lead)?.team===r.team&&by(view.partners,r.partner)?.team===r.team)
   if(partner)check(r.partner===me.id)
+  if(['tasks','meetings','visits','deals'].includes(key))check(!by(view.leads,r.lead)?.rejectedAt,409)
   if(key==='tasks'){
     if(!partner&&r.status!=='Cancelled')check(by(view.partners,r.partner)?.status==='Active')
     if(partner){

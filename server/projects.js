@@ -13,16 +13,17 @@ export function projectAction(db,me,body,prefs){
   const {a,s}=db,admin=me.role==='Admin',dist=me.role==='Distributor'
   const today=businessDate(),{action,id}=body
   const partner=me.role==='Partner'
-  check(admin||dist||(partner&&['start','meeting','stage','quote'].includes(action)),403)
+  check(admin||dist||(partner&&['start','meeting','stage','quote','reject'].includes(action)),403)
   const view=scope(db,me,prefs)
   const visible=admin?s:view
   let lead=by(visible.leads,id)
   if(action==='create'){
     const phone=mobile(body.phone)
     check(phone&&!s.leads.some(l=>mobile(l.phone)===phone),409)
-    lead={id:randomUUID(),name:field(body.name),owner:field(body.owner),area:field(body.area),phone,
+    lead={city:body.city?field(body.city):'',map:body.map?field(body.map,500):'',id:randomUUID(),name:field(body.name),owner:field(body.owner),area:field(body.area),phone,
       branches:Number(body.branches),source:'Field visit',status:'New',created:today}
     check(Number.isInteger(lead.branches)&&lead.branches>0&&lead.branches<=9999)
+    if(lead.map)check(/^https:\/\/(?:maps\.app\.goo\.gl|(?:www\.|maps\.)?google\.com|goo\.gl)\//i.test(lead.map))
     s.leads.unshift(lead)
   }else if(action==='convert'){
     check(admin,403)
@@ -36,13 +37,39 @@ export function projectAction(db,me,body,prefs){
     r.status='Converted'
   }
   check(lead,403)
-  check(!s.deals.some(r=>r.lead===lead.id&&r.status!=='Rejected'),409)
+  check(!lead.rejectedAt,409)
   const active=s.tasks.find(t=>t.lead===lead.id&&!['Completed','Cancelled'].includes(t.status))
   const meeting=s.meetings.find(r=>r.lead===lead.id&&['Proposed','Confirmed','Scheduled'].includes(r.status))
   const visit=s.visits.find(r=>r.lead===lead.id)
+  const deal=s.deals.find(r=>r.lead===lead.id&&r.status!=='Rejected')
+  if(action==='reject'){
+    const rep=active?.partner||deal?.partner||lead.seller
+    check(partner?rep===me.id&&lead.team===me.team:dist&&!active&&lead.seller===me.id&&(!deal||deal.marketing==='distributor'),403)
+    check(!deal||(!deal.paidAt&&!deal.captured&&!a.receipts.some(r=>r.invoice===deal.id)&&!db.d.projects.some(r=>r.sale===deal.id)),409)
+    check(lead.saleStarted||visit||meeting||active?.status==='In progress'||deal,409)
+    lead.rejectedAt=today
+    lead.rejection=field(body.reason,600)
+    if(active)active.status='Completed'
+    if(meeting)meeting.status='Cancelled'
+    if(deal){
+      if(deal.status==='Approved'){
+        const allocation=s.payments.find(r=>r.sale===deal.id)
+        check(allocation&&!allocation.paid&&!allocation.partnerFunded&&!a.payouts.some(t=>t.item===allocation.id+'Partner'||t.item===allocation.id+'Distributor'),409)
+        deal.voidedAt=today
+        a.invoices=a.invoices.filter(i=>i.id!==deal.id)
+        s.payments=s.payments.filter(i=>i.sale!==deal.id)
+      }
+      deal.status='Rejected'
+      deal.reason=lead.rejection
+    }
+    return
+  }
+  check(!deal,409)
   if(['create','assign','convert'].includes(action)){
     check(!active&&!s.visits.some(r=>r.lead===lead.id)&&!s.meetings.some(r=>r.lead===lead.id&&r.status!=='Cancelled'),409)
+    lead.assignedAt=today
     delete lead.saleStarted
+    lead.awaitingAssignment=admin&&body.seller!=='self'||dist&&body.seller==='unassigned'
     if(admin&&body.seller==='self'){
       lead.team=null
       lead.adminSeller=me.id
@@ -52,7 +79,7 @@ export function projectAction(db,me,body,prefs){
     let team=by(visible.teams,body.team)
     const owner=admin?body.seller:me.id
     check(a.users.some(u=>u.id===owner&&u.role==='Distributor'&&u.status==='Active'),403)
-    if(admin||!team&&body.seller==='self'){
+    if(admin||!team&&['self','unassigned'].includes(body.seller)){
       team=s.teams.find(t=>t.distributor===owner)
       if(!team){team={id:randomUUID(),distributor:owner,name:'Direct sales',area:lead.area||'Local',created:today};s.teams.unshift(team)}
     }
@@ -60,7 +87,7 @@ export function projectAction(db,me,body,prefs){
     lead.team=team.id
     delete lead.adminSeller
     lead.seller=owner
-    if(dist&&body.seller!=='self'){
+    if(dist&&!['self','unassigned'].includes(body.seller)){
       const rep=by(s.partners,body.seller)
       check(rep&&rep.status==='Active'&&rep.team===team.id,403)
       lead.seller=rep.id
@@ -80,12 +107,15 @@ export function projectAction(db,me,body,prefs){
     if(!active)check(visit?.partner===me.id,403)
   }else check(!active&&lead.seller===me.id,403)
   if(action==='start'){
+    check(!dist||!lead.awaitingAssignment,409)
     check(partner?['Accepted','Assigned'].includes(active?.status):!meeting&&!visit&&!lead.saleStarted,409)
     if(active)active.status='In progress'
+    lead.awaitingAssignment=false
     lead.saleStarted=today
     return
   }
   if(partner&&active)check(active.status==='In progress',409)
+  if(dist&&lead.awaitingAssignment)check(false,409)
   if(action==='meeting'){
     const date=field(body.date,10),time=field(body.time,5)
     check(date>=today&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&/^\d\d:\d\d$/.test(time))

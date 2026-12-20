@@ -4,7 +4,7 @@ import { successful } from '../business'
 import { appUrl } from '../../pwa'
 import { Segmented } from '../../components/Controls'
 import {InstallButton} from '../../components/Install'
-import {SiteActions,DistributorMoney,ProjectBoard} from '../ProjectUI'
+import {SiteActions} from '../ProjectUI'
 import { useRef, useState, useEffect } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -27,7 +27,7 @@ import {
 } from 'lucide-react'
 import { day, key, overdue } from './data'
 import { Workspace, actions, labels, RecordDialog, active } from './Workspace'
-import Overview from './Overview'
+import {Portfolio,Earnings,Directory} from './Portfolio.jsx'
 import Operations from './Operations'
 import '@fontsource-variable/inter'
 import { MotionConfig, motion, LayoutGroup } from 'motion/react'
@@ -35,6 +35,7 @@ import { ThemeSwitch } from '../../components/ui'
 import '../../components/adl.css'
 import './desk.css'
 import './polish.css'
+import './portfolio.css'
 
 const pages = [
   ['Overview', LayoutDashboard],
@@ -139,7 +140,7 @@ export default function Distributor({ preview, remote }) {
   function commit(type, item) {
     const previous = db[type].find((r) => r.id === item.id)
     const updated = previous ? db[type].map((r) => (r.id === item.id ? item : r)) : [item, ...db[type]]
-    const action = previous ? 'Updated' : type === 'partners' ? 'Submitted for approval' : 'Created'
+    const action = previous ? 'Updated' : 'Created'
     const text = [
       action + ' ' + labels[type].toLowerCase(),
       item.name || name(item.lead),
@@ -187,6 +188,7 @@ export default function Distributor({ preview, remote }) {
   useEffect(() => {
     if (!preview) document.title = page + ' · ApplePai Distributor'
     clear()
+    if(!inSales)choose('')
     setModal(null)
   }, [location.key])
   const alerts = [...db.alerts]
@@ -359,7 +361,7 @@ export default function Distributor({ preview, remote }) {
                   {popup === 'profile' && (
                     <div className="dPop">
                       <button onClick={() => go('Settings')}>Profile & settings</button>
-                      <SiteActions /><InstallButton/>
+                      <div className="dsSite"><strong>ApplePai official website</strong><p>Try the Salon CRM demo or share the website with your partners.</p><SiteActions /></div><InstallButton/>
                       {!remote&&<Link to={appUrl('/login')}>Exit preview</Link>}
                     </div>
                   )}
@@ -369,14 +371,14 @@ export default function Distributor({ preview, remote }) {
                 <button className="dismiss" aria-label="Dismiss" onClick={clear} />
               )}
               <div className="dContent">
-                <div className="dFlex titleBar">
+                {page!=='Overview'&&<div className="dFlex titleBar">
                   <div>
                     <small className="contextLine">Distributor / {profile.area}</small>
                     <h1>{current}</h1>
                   </div>
-                  {page !== 'Settings' && page !== 'Notifications' && (
+                  {(inSales||type==='teams'||type==='partners') && (
                     <div className="dActions">
-                      <select
+                      {inSales&&<select
                         aria-label="Team selector"
                         value={team}
                         onChange={(e) => choose(e.target.value)}
@@ -387,7 +389,7 @@ export default function Distributor({ preview, remote }) {
                             {t.name}
                           </option>
                         ))}
-                      </select>
+                      </select>}
                       {(actions[type] || page === 'Overview') && (
                         <button className="dBtn primaryD" onClick={() => show(type || 'leads', {}, true)}>
                           <Plus size={16} />
@@ -396,19 +398,20 @@ export default function Distributor({ preview, remote }) {
                       )}
                     </div>
                   )}
-                </div>
+                </div>}
                 {inSales && (
                   <div className="salesTabs">
                     <Segmented values={salesTabs} value={salesTabs[salesPages.indexOf(page)]}
                       change={tab => go(salesPages[salesTabs.indexOf(tab)])} label="Salon activity" />
                   </div>
                 )}
-                {page === 'Overview' && <Overview />}
-                {type==='projects'&&<>
-                  <ProjectBoard key={location.key} trigger={location.state?.new} remote={remote} db={{...db,leads:data.leads}} role="Distributor" openTask={({lead})=>show('leads',lead)}/>
-                  <div className="pjActions">{salesPages.map((x,i)=><button key={x} onClick={()=>go(x)}>{salesTabs[i]}</button>)}</div></>}
-                {type==='payments'&&<><DistributorMoney rows={data.payments} leads={data.leads} details/><PersonalFinance remote={remote}/></>}
-                {type && type!=='projects'&&(type!=='payments'||data.payments.some(p=>!p.direct)) && <Operations key={location.key} type={type} initial={filter} />}
+                {(page==='Overview'||type==='projects')&&<Portfolio key={location.key} overview={page==='Overview'} create={location.state?.new}/>}
+                {type==='projects'&&<div className="pjActions">{salesPages.map((x,i)=><button key={x} onClick={()=>go(x)}>{salesTabs[i]}</button>)}</div>}
+                {type==='payments'&&<Earnings/>}
+                {['teams','partners'].includes(type)&&<Directory key={type} type={type}/>}
+                {inSales&&<Operations key={location.key} type={type} initial={filter}/>}
+                {page==='Settings'&&db.payments.some(p=>!p.direct)&&<details className="dCard"><summary>Previous distributor transfers</summary><Operations type="payments" initial=""/></details>}
+                {page==='Settings'&&remote&&<details className="dCard"><summary>Expense claims and transfer history</summary><PersonalFinance remote={remote}/></details>}
                 {page === 'Notifications' && (
                   <div className="dCard">
                     <button className="dLink" onClick={() => markRead()}>

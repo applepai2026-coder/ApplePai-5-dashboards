@@ -18,7 +18,7 @@ import {readRecords,sync} from '../server/records.js'
 import {writeKey,receipt,acknowledge} from '../server/receipts.js'
 let pool
 const env=process.env
-const folders={Admin:'expenses',Partner:'visits quotes expenses',Developer:'projects expenses',Distributor:'expenses'}
+const folders={Admin:'expenses payouts',Partner:'visits quotes expenses',Developer:'projects expenses',Distributor:'expenses'}
 function validate(value){
   if(typeof value==='string')check(value.length<=16000&&!/data:[^,]{0,128},|blob:https?:|[A-Za-z0-9+/]{512}/i.test(value))
   if(value&&typeof value==='object')for(const [key,item] of Object.entries(value)){
@@ -99,7 +99,7 @@ export default async function business(req,res){
         return {requests:await sql`select project from applepai_ops.project_vault where requested`}
       }
       if(body.op==='changePassword'){
-        check(step==='password',403)
+        check(step==='password'||(step==='ready'&&me.role==='Partner'),403)
         await changePassword(user,body.password)
         await recordAccess(sql,me.id,me.id,'Password changed',true)
         await log('Password changed')
@@ -163,6 +163,7 @@ export default async function business(req,res){
         check(folders[me.role]?.split(' ').includes(body.folder),403)
         const {file,folder}=body
         check(typeof file==='string'&&file.length<4100000&&/^data:(image\/(png|jpeg|webp)|application\/pdf|text\/plain);base64,[A-Za-z0-9+/=]+$/.test(file))
+        if(folder==='payouts')check(/^data:image\/(png|jpeg|webp);/.test(file))
         const id=randomUUID(), raw=file.startsWith('data:text/')
         let asset
         try{asset=await cloudinary.uploader.upload(file,{type:'authenticated',resource_type:raw?'raw':'image',asset_folder:'applepai/business/'+folder,public_id:(key?.digest||id)+(raw?'.txt':''),overwrite:false,timeout:20000})}
@@ -183,8 +184,16 @@ export default async function business(req,res){
         check(body.revision===version,409)
         const next=structuredClone(db)
         if(body.action==='handover')handover(next,me,body)
-        else projectAction(next,me,body,prefs)
-        db=merge(db,{id:me.id,role:'Admin'},prefs,next)
+        else {
+          if(body.action==='reject'){
+            const sale=db.s.deals.find(r=>r.lead===body.id&&r.status==='Approved')
+            if(sale)check(!(await sql`select 1 from applepai_ops.checkout where sale=${sale.id} and order_id is not null`).length,409)
+          }
+          projectAction(next,me,body,prefs)
+        }
+        // Only the validated rejection command may void an untouched invoice.
+        const before=body.action==='reject'?{...db,a:{...db.a,invoices:next.a.invoices},s:{...db.s,payments:next.s.payments}}:db
+        db=merge(before,{id:me.id,role:'Admin'},prefs,next)
       }else if(body.op==='save'){
         // Older installed clients must never replace a newer snapshot.
         if(body.changes!==undefined){
@@ -196,6 +205,21 @@ export default async function business(req,res){
         for(const id of mediaIds(body.data))if(!allowed.has(id)){
           const owned=await sql`select id from applepai_ops.media where id=${id} and owner_id=${user.id}`
           check(owned.length,403)
+        }
+        if(me.role==='Admin'){
+          const old=new Set(db.a.payouts.map(p=>p.id))
+          const proofs=new Set(db.a.payouts.map(p=>p.mediaId).filter(Boolean))
+          const attached=new Map()
+          for(const row of body.data.a.payouts){
+            if(old.has(row.id)||row.amount<0||db.d.projects.some(p=>p.id===row.item))continue
+            check(typeof row.mediaId==='string'&&!proofs.has(row.mediaId))
+            const [proof]=await sql`select id from applepai_ops.media where id=${row.mediaId} and owner_id=${user.id} and folder='payouts'`
+            check(proof,403)
+            const shared=attached.get(row.mediaId)
+            if(shared)check(db.s.payments.some(p=>!p.direct&&shared.reference===row.reference&&
+              [p.id+'Distributor',p.id+'Partner'].includes(row.item)&&[p.id+'Distributor',p.id+'Partner'].includes(shared.item)))
+            attached.set(row.mediaId,row)
+          }
         }
         const previous=db
         try{db=merge(db,me,prefs,body.data)}catch(e){check(false,e.status||422)}

@@ -153,8 +153,8 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
  const partner=role==='Partner'
  const mine=!!remote?.project&&(partner?(!task||task.partner===remote.me.id):remote.me.id===l.seller&&!task)
  const started=task?task.status==='In progress':!!l.saleStarted
- const active=mine&&!sale
- const step=row.stage===1&&started?'Selling started':row.stage===5?'Not interested':sale?.status==='Pending'?'Awaiting approval':options[current]
+ const active=mine&&!sale&&!l.rejectedAt
+ const step=l.rejectedAt?'Rejected':row.stage===1&&started?'Selling started':row.stage===5?'Not interested':sale?.status==='Pending'?'Awaiting approval':options[current]
  const progress=[0,started?2:1,3,4,5,5,6,7][row.stage]
  const pending=dist?r?.amount-r?.paid:r?.partnerAmount-r?.partnerPaid
  return <article key={l.id} className="pjCard"><div className="pjIdentity">
@@ -170,7 +170,7 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
  {row.stage===7&&<strong>Customer payment confirmed</strong>}
  {!admin&&<b className="pjAmount">{!r||r.lockReason?'Awaiting payment · '+money(dist&&!rep?10000:dist?3000:7000):pending>0?'Pending · '+money(pending):'Paid · '+money(dist?r.paid:r.partnerPaid)}</b>}
  <div className="pjActions">
- {remote?.project&&!sale&&(admin||dist)&&!task&&!row.meeting&&!row.visit&&!started&&<button className={!mine?'pjPrimary':''} onClick={()=>open(row.enquiry?'convert':'assign',row)}>{row.enquiry?'Accept and assign':dist?'Assign to myself or partner':'Assign marketing'}</button>}
+ {remote?.project&&!sale&&!l.rejectedAt&&(admin||dist)&&!task&&!row.meeting&&!row.visit&&!started&&<button className={!mine?'pjPrimary':''} onClick={()=>open(row.enquiry?'convert':'assign',row)}>{row.enquiry?'Accept and assign':dist?'Assign to myself or partner':'Assign marketing'}</button>}
  {active&&row.stage===1&&!started&&<button disabled={busy} className="pjPrimary" onClick={()=>move(row,'start')}>Start sale</button>}
  {active&&row.stage===1&&started&&<button className="pjPrimary" onClick={()=>open('meeting',row)}>Schedule meeting</button>}
  {active&&row.meeting&&<>
@@ -181,6 +181,7 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
  {active&&!row.meeting&&[3,5].includes(row.stage)&&<button disabled={busy} className="pjPrimary" onClick={()=>move(row,'stage','Interested')}>Interested</button>}
  {active&&!row.meeting&&row.stage===4&&<button className="pjPrimary" onClick={()=>open('quote',row)}>Ready for payment</button>}
  {active&&!row.meeting&&[3,4].includes(row.stage)&&<button disabled={busy} onClick={()=>move(row,'stage','Not interested')}>Not interested</button>}
+ {partner&&mine&&!l.rejectedAt&&!sale?.paidAt&&!sale?.captured&&(started||row.stage>1)&&<button onClick={()=>open('reject',row)}>Reject project</button>}
  {openTask&&<button onClick={()=>openTask(row)}>Open project <ChevronRight/></button>}</div>
  {sale?.status==='Approved'&&<SharePayment remote={remote} sale={sale} number={number}/>}
  {extra?.(row,project)}</article>})}</div>
@@ -191,7 +192,8 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
  {(mode==='meeting'||dist&&assign&&seller&&seller!=='self')&&<label>{assign?'Partner deadline':'Meeting date'}<input type="date" name="date" required defaultValue={dialog.row?.meeting?.date>=businessDate()?dialog.row.meeting.date:businessDate()} min={businessDate()}/></label>}
  {mode==='meeting'&&<label>Time<input type="time" name="time" defaultValue={dialog.row?.meeting?.time} required/></label>}
  {mode==='stage'&&<><input type="hidden" name="status" value="Visited"/><label>Visit notes<textarea name="notes" required/></label></>}
+ {mode==='reject'&&<label>Reason for rejecting this project<textarea name="reason" maxLength={600} required/></label>}
  {mode==='quote'&&<><label>Agreed scope<textarea name="scope" defaultValue="Salon CRM · Admin, Manager, Staff and public website" required/></label><label><input type="checkbox" required/> Owner agreed to ₹60,000</label></>}
- {error&&<p role="alert">{error}</p>}<button disabled={busy}>{busy?'Saving…':mode==='quote'?'Request Admin approval':mode==='meeting'?'Save meeting':mode==='stage'?'Mark visited':'Save project'}</button><button type="button" disabled={busy} onClick={()=>box.current.close()}>Cancel</button></form>}
+ {error&&<p role="alert">{error}</p>}<button disabled={busy}>{busy?'Saving…':mode==='reject'?'Confirm rejection':mode==='quote'?'Request Admin approval':mode==='meeting'?'Save meeting':mode==='stage'?'Mark visited':'Save project'}</button><button type="button" disabled={busy} onClick={()=>box.current.close()}>Cancel</button></form>}
  </dialog></section>
 }

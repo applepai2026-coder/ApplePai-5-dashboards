@@ -236,7 +236,9 @@ export default function Business({role,children}){
     </dialog>
     <dialog ref={account} className="apDialog pjAccount" aria-label="Account and security">
       <strong>{snapshot.me.name}</strong>
-      <ResetAccess user={snapshot.me} remote={remote} self/>{controls}
+      <ResetAccess user={snapshot.me} remote={remote} self/>
+      {role==='Partner'&&<button onClick={()=>{account.current.close();set(null);requireChange(true)}}>Change password</button>}
+      {controls}
       <button className="apQuiet" onClick={()=>account.current.close()}>Close</button>
     </dialog>
     {(offline||syncNote||message||busy)&&<div className="pjSync" role="status">

@@ -18,7 +18,7 @@ export function pipeline(s){
   const payments=indexed(s.payments)
   return s.leads.map(lead=>{
     const id=lead.id,sale=deals.get(id),task=tasks.get(id),meeting=meetings.get(id),visit=visits.get(id)
-    const stage=sale&&successful(sale)?7:sale?.status==='Approved'?6:
+    const stage=lead.rejectedAt?5:sale&&successful(sale)?7:sale?.status==='Approved'?6:
       lead.status==='Not interested'?5:sale||['Interested','Negotiation'].includes(lead.status)?4:
       meeting?2:visit||['Contacted','Visited'].includes(lead.status)?3:lead.team||lead.adminSeller||task?1:0
     return {lead,sale,stage,task,meeting,visit,payment:payments.get(id)}

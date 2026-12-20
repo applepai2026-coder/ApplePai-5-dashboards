@@ -33,7 +33,7 @@ export function ResetAccess({remote,user,self=false}){
   }
   const first=info?.status==='Awaiting first password'
   return <>
-    <button type="button" onClick={open}>{self?'Security & sessions':'Manage access'}</button>
+    <button type="button" onClick={open}>{self?'Security & sessions':remote.me.role==='Distributor'?'Generate or reset password':'Manage access'}</button>
     <dialog className="apDialog" ref={dialog} onClose={()=>{set('');show(null)}} onCancel={e=>{if(busy)e.preventDefault()}} aria-label="Account security">
       <div className="apSecurityTitle"><ShieldCheck size={21}/><strong>{user.name}</strong></div>
       <p>{user.phone||'Mobile number required'} · {user.role||'Partner'}</p>

@@ -14,18 +14,19 @@ const checkTransfer=(a,v)=>{
   check(v.confirm==='PAID','Record the transfer only after payment.')
   check(!referenceUsed(a,v.reference),'This transfer reference is already recorded.')
 }
-function manualTransfer({form,db,commit},line,request){
+function manualTransfer({form,db,commit,remote},line,request){
  const max=request?.amount??line.available
  const name=[...db.a.users,...db.s.partners].find(u=>u.id===line.user)?.name
  form('Record transfer · '+(name||line.role)+' · '+money(max),[
    ['amount','Amount (₹)','number',max,{min:0.01,max,step:0.01,readOnly:!!request}],
-   method,entryDate(),ref,confirm
- ],v=>{
+   method,entryDate(),ref,...(remote&&line.role!=='Developer'?[['proof','Transfer screenshot','file',undefined,{accept:'image/png,image/jpeg,image/webp'}]]:[]),confirm
+ ],async(v,data)=>{
    checkTransfer(db.a,v)
    check(validMoney(v.amount)&&v.amount>0&&v.amount<=max,'Check the available balance.')
    check(!request||pending(request)&&request.amount===v.amount,'Review the payout request.')
+   const proof=v.proof?{mediaId:await remote.upload(data.get('proof'),'payouts')}:{}
    return commit('Transfer recorded · '+line.name+' · '+v.reference,()=>{
-     recordTransfer(db,line,v.amount,v.reference,{method:v.method,date:v.date,...(request?{request:request.id}:{})})
+     recordTransfer(db,line,v.amount,v.reference,{...proof,method:v.method,date:v.date,...(request?{request:request.id}:{})})
      if(request)request.status='Approved'
    })
  },'Record completed transfer')
@@ -318,7 +319,7 @@ export function Rules() {
   )
 }
 export function Commissions() {
-  const {
+  const {remote,
     db,
     db: { a, d, s },
     people,
@@ -391,11 +392,17 @@ export function Commissions() {
               status={money(l.available) + ' available'}
             >
               {combinedAmount(l) > 0 && (
-                <button onClick={() => form('Record both shares paid to distributor · ' + money(combinedAmount(l)), [ref],
-                  v => commit('Distributor transfer · ' + l.name, () => settleDistributor(db, l.source, v.reference, day()))
+                <button onClick={() => form('Record both shares paid to distributor · ' + money(combinedAmount(l)), [ref,...(remote?[['proof','Transfer screenshot','file',undefined,{accept:'image/png,image/jpeg,image/webp'}]]:[])],
+                  async (v,data) => {
+                    const proof=remote&&await remote.upload(data.get('proof'),'payouts')
+                    return commit('Distributor transfer · ' + l.name, () => {
+                      settleDistributor(db, l.source, v.reference, day())
+                      if(proof)for(const transfer of db.a.payouts.filter(t=>t.reference===v.reference.trim()))transfer.mediaId=proof
+                    })
+                  }
                 )}>Record distributor transfer · {money(combinedAmount(l))}</button>
               )}
-              {l.available>0&&<><button className="acPrimary" onClick={()=>manualTransfer({db,form,commit},l)}>Record transfer</button><button onClick={()=>request(l)}>Request payout</button></>}
+              {l.available>0&&<><button className="acPrimary" onClick={()=>manualTransfer({db,form,commit,remote},l)}>Record transfer</button><button onClick={()=>request(l)}>Request payout</button></>}
               {l.received > (l.direct?0:l.confirmed || 0) && (
                 <button
                   onClick={() =>
@@ -420,7 +427,7 @@ export function Commissions() {
                 <>
                   <button
                     onClick={() =>
-                      manualTransfer({db,form,commit},by(rows,r.item),r)
+                      manualTransfer({db,form,commit,remote},by(rows,r.item),r)
                     }
                   >
                     Approve payout
@@ -443,7 +450,7 @@ export function Commissions() {
               title={r.name + ' · ' + money(r.amount)}
               sub={[by(people,r.payee||by(rows,r.item)?.user)?.name,r.date,r.method,r.reference,r.reason].filter(Boolean).join(' · ')}
               status={r.item ? (r.amount < 0 ? 'Recovery' : 'Payment') : 'Adjustment'}
-            />
+            >{remote&&r.mediaId&&<button onClick={()=>remote.download(r.mediaId)}>View transfer proof</button>}</Info>
           )}
         />
       )}
@@ -681,13 +688,13 @@ export function Finance() {
 }
 
 export function ProjectPay({sale,project}){
- const {db,form,commit}=useAdmin()
+ const {db,form,commit,remote}=useAdmin()
  const invoice=by(db.a.invoices,sale.id)
  const lines=ledger(db).filter(l=>l.source===project?.id||l.source===db.s.payments.find(r=>r.sale===sale.id)?.id)
  return <div className="pjPay">
  {!invoice?.paidAt&&(fullyPaid(db.a,invoice)?<button className="pjBtn" onClick={()=>commit('Project marked paid · '+sale.id,()=>markPaid(db,invoice,day()))}>Mark project paid</button>:<RecordLinkForInvoice id={sale.id}/>)}
  {lines.map(l=><div className="pjLine" key={l.id}><span>{l.role} · {money(l.amount)}{l.received>0&&<small> · Paid {money(l.received)}</small>}</span>
- {l.available>0?<button className="pjBtn" onClick={()=>manualTransfer({form,commit,db},l)}>Record transfer · {money(l.available)}</button>:<small>{l.received>=l.amount?'Paid':l.lockReason||'Pending approval'}</small>}</div>)}
+ {l.available>0?<button className="pjBtn" onClick={()=>manualTransfer({form,commit,db,remote},l)}>Record transfer · {money(l.available)}</button>:<small>{l.received>=l.amount?'Paid':l.lockReason||'Pending approval'}</small>}</div>)}
  </div>
 }
 function RecordLinkForInvoice({id}){

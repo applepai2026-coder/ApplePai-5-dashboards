@@ -11,7 +11,7 @@ export function saleStatus(deal) {
 }
 
 export function canAssign(db, id) {
-  return !db.tasks.some(t => t.lead === id && active(t)) &&
+  return !db.leads?.some(l=>l.id===id&&l.rejectedAt)&&!db.tasks.some(t => t.lead === id && active(t)) &&
     !db.deals.some(d => d.lead === id && d.status !== 'Rejected')
 }
 
