@@ -141,7 +141,15 @@ test('PostgreSQL checkout, gateway reconciliation, replay and write-once credent
    const sale={id:'sale',lead:'salon',status:'Approved'}
    for(const [kind,r] of [['deals',sale],['invoices',{id:'sale',amount:60000}],['leads',{id:'salon',name:'Salon'}],['projects',{id:'work',developer:'dev'}]])
      await sql`insert into applepai_ops.records(kind,id,position,body) values(${kind},${r.id},0,${sql.json(r)})`
+   delete process.env.APPLEPAI_CHECKOUT_ENABLED
    const {link}=await shareLink(sql,{s:{deals:[sale]}},admin,'sale')
+   const manual=await checkout(sql,{link,op:'status'})
+   assert.equal(manual.status,'manual')
+   assert.equal(manual.balance,60000)
+   await assert.rejects(checkout(sql,{link,op:'order'}),{status:503})
+   await assert.rejects(shareLink(sql,{deals:[]},partner,'sale'),{status:403})
+   assert.equal(calls,0)
+   Object.assign(process.env,settings)
    assert.equal((await checkout(sql,{link,op:'status'})).status,'ready')
    for(let i=0;i<2;i++)assert.equal((await checkout(sql,{link,op:'order'})).order,'order_1')
    assert.equal(calls,1)
@@ -166,4 +174,42 @@ test('PostgreSQL checkout, gateway reconciliation, replay and write-once credent
    for(const k of Object.keys(settings))if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k]
    await pg.close()
  }
+})
+
+test('Assigned partner drives a sale from start to verified payment without changing the split',()=>{
+ let db=command(fixture(),admin,{...salon,seller:dist.id})
+ const id=db.s.leads[0].id
+ const act=(user,action,data={})=>{db=command(db,user,{id,action,...data})}
+ const stage=n=>{for(const user of [admin,dist,partner])
+   assert.equal(pipeline(user===admin?db.s:scope(db,user,{}))[0].stage,n)}
+ act(dist,'assign',{team:'team',seller:partner.id,date:businessDate()})
+ stage(1)
+ assert.throws(()=>act({...partner,id:'other'},'start'))
+ assert.throws(()=>act(partner,'assign',{seller:'self'}))
+ assert.throws(()=>act(dist,'start'))
+ assert.throws(()=>act(partner,'quote',{scope:'Early'}))
+ act(partner,'start')
+ assert.equal(db.s.tasks[0].status,'In progress')
+ assert.throws(()=>act(partner,'start'))
+ for(const time of ['14:00','15:30'])act(partner,'meeting',{date:businessDate(),time})
+ stage(2)
+ assert.equal(db.s.meetings.length,1)
+ act(partner,'stage',{status:'Visited',notes:'Met owner'})
+ stage(3)
+ assert.equal(db.s.tasks[0].status,'Completed')
+ assert.equal(db.s.meetings[0].status,'Held')
+ act(partner,'stage',{status:'Not interested'})
+ stage(5)
+ act(partner,'stage',{status:'Interested'})
+ assert.equal(db.s.visits.length,1)
+ act(partner,'quote',{scope:'CRM'})
+ stage(4)
+ assert.throws(()=>act(partner,'quote',{scope:'Duplicate'}))
+ approveSale(db,db.s.deals[0])
+ stage(6)
+ const invoice=db.a.invoices[0]
+ db.a.receipts.push({id:'payment',invoice:invoice.id,status:'Verified',amount:60000,reference:'test'})
+ markPaid(db,invoice,businessDate())
+ stage(7)
+ assert.deepEqual(distributorAmounts(db.s.payments),[10000,7000,0,3000])
 })

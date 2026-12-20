@@ -180,3 +180,8 @@ body .pjBoard .pjTabs button:focus-visible{outline-offset:-3px;outline-color:cur
 @media(min-width:1100px){
  .adminApp .acBody .fpStats .acStats:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+.pjJourney{display:flex;grid-column:1/-1;gap:4px;margin:2px 0}
+.pjJourney i{flex:1;height:4px;border-radius:10px;background:var(--pj-edge)}
+.pjJourney i[data-done=true]{background:var(--pj-mid)}
+.pjBoard .pjCard .pjActions .pjPrimary{min-height:44px;height:auto;white-space:normal;line-height:1.3}

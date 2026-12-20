@@ -71,7 +71,7 @@ export default async function business(req,res){
       if(reading&&body.revision===version)return {unchanged:true}
       const expense=body.op==='expense'
       const workflow=body.op==='project'||expense
-      if(workflow){validate(body);check(expense?me.role!=='Admin':['Admin','Distributor'].includes(me.role),403)}
+      if(workflow){validate(body);check(expense?me.role!=='Admin':['Admin','Distributor','Partner'].includes(me.role),403)}
       const key=writeKey(user.id,body)
       if(key&&body.op==='upload')
         await sql`select pg_advisory_xact_lock(hashtextextended(${user.id+key.id},0))`

@@ -59,7 +59,7 @@ export function ProjectCard({ p, accept, shortcut }) {
           </button>
         ) : (
           <Link className="dvBtn" to={path(p, shortcut)}>
-            {shortcut || 'Open workspace'} <ChevronRight />
+            {shortcut || (p.status==='In progress'?'Continue development':p.status==='Revision requested'?'Review feedback':p.status==='Submitted'?'View submission':'Open workspace')} <ChevronRight />
           </Link>
         )}
       </div>

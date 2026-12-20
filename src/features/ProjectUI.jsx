@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef,useLayoutEffect,useMemo} from 'react'
-import {Search,Plus,Wallet,CalendarDays,Store,Link2Off,ExternalLink,MessageCircle,Phone,Share2,ChevronRight,LockKeyhole} from 'lucide-react'
+import {Search,Plus,Wallet,CalendarDays,Store,ExternalLink,MessageCircle,Phone,Share2,ChevronRight,LockKeyhole} from 'lucide-react'
 import {motion,LayoutGroup,useReducedMotion} from 'motion/react'
 import {useId} from 'react'
 import {exportRows} from './financeRules'
@@ -91,11 +91,11 @@ export function SharePayment({remote,sale,number}){
  const [link,set]=useState(''),[error,fail]=useState(''),[busy,wait]=useState(false)
  if(!remote?.link||sale.paidAt)return null
  if(sale.captured)return <strong>Payment received · Admin confirmation pending</strong>
- if(!remote.checkoutEnabled)return <small className="pjDisabled"><Link2Off size={15} aria-hidden="true"/>Payment link unavailable · Checkout disabled</small>
+
  return <div className="pjActions">{link?<><a href={link} target="_blank" rel="noreferrer">Open payment page</a>
- <a href={'https://wa.me/'+number+'?text='+encodeURIComponent('ApplePai Salon CRM · ₹60,000. Review and pay securely: '+link)} target="_blank" rel="noreferrer">Send via WhatsApp</a>
+ <a href={'https://wa.me/'+number+'?text='+encodeURIComponent('ApplePai Salon CRM · ₹60,000. View payment details and status: '+link)} target="_blank" rel="noreferrer">Send via WhatsApp</a>
  <button onClick={async()=>{try{await navigator.clipboard.writeText(link);fail('Link copied')}catch{fail(link)}}}>Copy link</button></>:
- <button disabled={busy} onClick={async()=>{wait(true);try{const r=await remote.link(sale.id);if(r.disabled)fail('Online payments are not enabled yet.');else set(appUrl('/pay')+'#'+r.link)}catch(e){fail(e.message)}finally{wait(false)}}}>Payment link · ₹60,000</button>}
+ <button className="pjPrimary" disabled={busy} onClick={async()=>{wait(true);try{const r=await remote.link(sale.id);if(r.disabled)fail('Online payments are not enabled yet.');else set(appUrl('/pay')+'#'+r.link)}catch(e){fail(e.message)}finally{wait(false)}}}>Payment link · ₹60,000</button>}
  {error&&<small role="status">{error}</small>}</div>
 }
 export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
@@ -107,8 +107,19 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
  const offset=admin?0:1
  const [seller,chooseSeller]=useState(''),[tab,pick]=useState(null),[dialog,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState(''),[query,search]=useState('')
  const box=useRef(null)
- const current=tab??(all.length?Math.max(0,all.reduce((n,r)=>Math.min(n,r.stage-offset),options.length-1)):0)
+ const [focus,follow]=useState(null)
+ const selected=all.find(x=>x.lead.id===focus)
+ const current=selected?selected.stage-offset:tab??(all.length?Math.max(0,all.reduce((n,r)=>Math.min(n,r.stage-offset),options.length-1)):0)
  const rows=all.filter(x=>x.stage===current+offset&&[x.lead.name,x.lead.owner,x.lead.phone].join(' ').toLowerCase().includes(query.toLowerCase()))
+ if(selected&&rows.includes(selected))rows.unshift(...rows.splice(rows.indexOf(selected),1))
+ async function move(row,action,status){
+   if(busy)return
+   fail('');wait(true)
+   try{
+     await remote.project({id:row.lead.id,action,status})
+     follow(row.lead.id)
+   }catch(e){fail(e.message)}finally{wait(false)}
+ }
  function open(action,row){chooseSeller('');fail('');show({action,row});box.current.showModal()}
  useEffect(()=>{if(trigger&&remote?.project)open('create')},[trigger])
  const mode=dialog?.action
@@ -122,6 +133,7 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
    wait(true)
    try{
     await remote.project({...data,action:mode,id:dialog.row?.lead.id})
+    follow(assign?null:dialog.row.lead.id)
     pick((assign?1:mode==='meeting'?2:mode==='quote'?4:stages.indexOf(data.status==='Not interested'?'Not-interested':data.status))-offset)
     search('');box.current.close()
    }catch(e){fail(e.message)}finally{wait(false)}
@@ -129,7 +141,8 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
  return <section className="pjBoard" data-role={role}>
  <div className="pjActions pjTools"><label><Search aria-hidden="true" size={17}/><input type="search" autoComplete="off" name="findProject" aria-label="Find project" placeholder="Salon, owner or phone…" value={query} onChange={e=>search(e.target.value)}/></label>
  {(dist||admin)&&remote?.project&&<button className="pjPrimary" aria-label="Add new salon project" onClick={()=>open('create')}><Plus aria-hidden="true"/>New project</button>}</div>
- <Tabs value={current} onChange={pick} options={options.map((x,i)=>x+' · '+all.filter(r=>r.stage===i+offset).length)}/>
+ <Tabs value={current} onChange={i=>{follow(null);pick(i);fail('')}} options={options.map((x,i)=>x+' · '+all.filter(r=>r.stage===i+offset).length)}/>
+ {error&&!dialog&&<p role="alert">{error}</p>}
  {!rows.length&&<div className="pjEmpty"><Store aria-hidden="true"/><strong>{query?'No matching salons':'No projects in this stage'}</strong><small>{query?'Try a different name or mobile number.':'Choose another stage to view projects.'}</small></div>}
  <div className="pjGrid">{rows.map(row=>{
  const {lead:l,sale,payment:r,task}=row
@@ -137,22 +150,37 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
  const rep=s.partners.find(u=>u.id===(sale?.partner||task?.partner||l.seller))
  const distributor=admin&&db.a.users.find(u=>u.id===s.teams.find(t=>t.id===l.team)?.distributor)
  const project=admin&&db.d.projects.find(x=>sale&&x.sale===sale.id)
- const mine=!!remote?.me&&remote.me.id===l.seller
+ const partner=role==='Partner'
+ const mine=!!remote?.project&&(partner?(!task||task.partner===remote.me.id):remote.me.id===l.seller&&!task)
+ const started=task?task.status==='In progress':!!l.saleStarted
+ const active=mine&&!sale
+ const step=row.stage===1&&started?'Selling started':row.stage===5?'Not interested':sale?.status==='Pending'?'Awaiting approval':options[current]
+ const progress=[0,started?2:1,3,4,5,5,6,7][row.stage]
  const pending=dist?r?.amount-r?.paid:r?.partnerAmount-r?.partnerPaid
  return <article key={l.id} className="pjCard"><div className="pjIdentity">
  <span className="pjMark"><Store aria-hidden="true" size={21}/></span>
  <div><h3>{l.name}</h3><small>{row.enquiry?'Website enquiry':l.area||l.source}</small></div>
- <span className="pjStage" data-stage={row.stage}>{options[current]}</span></div>
+ <span className="pjStage" data-stage={row.stage}>{step}</span></div>
+ <div className="pjJourney" aria-label={step} role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={7}>{Array.from({length:7},(_,i)=><i key={i} data-done={i<progress}/>)}</div>
  <div className="pjLine pjOwner"><span><b>{l.owner}</b><small>{l.phone}</small></span>{number&&<div className="pjActions"><a aria-label={'Call '+l.owner} href={'tel:+'+number}><Phone/></a><a aria-label={'WhatsApp '+l.owner} href={'https://wa.me/'+number} target="_blank" rel="noreferrer"><MessageCircle/></a></div>}</div>
  {admin?<dl className="pjPeople">{[['Admin',remote?.me?.name||'ApplePai'],['Distributor',distributor?.name],['Partner',rep?.name],['Developer',project&&!project.selfDevelopment&&db.a.users.find(u=>u.id===project.developer)?.name]].filter(x=>x[1]).map(([label,name])=><div key={label}><dt>{label}</dt><dd>{name}</dd></div>)}</dl>:dist&&<p>{rep?'You and '+rep.name:'Self-assigned'}</p>}
  {row.meeting&&<p>Meeting · {row.meeting.date} {row.meeting.time}</p>}
- {sale?.status==='Pending'&&<p>Conversion awaiting Admin approval</p>}
+ {sale?.status==='Pending'&&<p>Admin approval will unlock the payment link.</p>}
+ {row.stage===6&&!remote?.checkoutEnabled&&<small>Share payment details · Manual transfer only. Admin confirms payment.</small>}
+ {row.stage===7&&<strong>Customer payment confirmed</strong>}
  {!admin&&<b className="pjAmount">{!r||r.lockReason?'Awaiting payment · '+money(dist&&!rep?10000:dist?3000:7000):pending>0?'Pending · '+money(pending):'Paid · '+money(dist?r.paid:r.partnerPaid)}</b>}
  <div className="pjActions">
- {remote?.project&&!sale&&(admin||dist)&&!task&&!row.meeting&&!row.visit&&<button onClick={()=>open(row.enquiry?'convert':'assign',row)}>{row.enquiry?'Accept and assign':'Assign marketing'}</button>}
- {remote?.project&&mine&&!sale&&!task&&(admin||dist)&&<>
- <button onClick={()=>open('meeting',row)}>Schedule meeting</button><button onClick={()=>open('stage',row)}>Record visit</button>
- {l.status==='Interested'&&<button onClick={()=>open('quote',row)}>Request conversion</button>}</>}
+ {remote?.project&&!sale&&(admin||dist)&&!task&&!row.meeting&&!row.visit&&!started&&<button className={!mine?'pjPrimary':''} onClick={()=>open(row.enquiry?'convert':'assign',row)}>{row.enquiry?'Accept and assign':dist?'Assign to myself or partner':'Assign marketing'}</button>}
+ {active&&row.stage===1&&!started&&<button disabled={busy} className="pjPrimary" onClick={()=>move(row,'start')}>Start sale</button>}
+ {active&&row.stage===1&&started&&<button className="pjPrimary" onClick={()=>open('meeting',row)}>Schedule meeting</button>}
+ {active&&row.meeting&&<>
+ {task&&!started?<button className="pjPrimary" disabled={busy} onClick={()=>move(row,'start')}>Start sale</button>:
+ <><button className="pjPrimary" onClick={()=>open('stage',row)}>Mark visited</button>
+ <button onClick={()=>open('meeting',row)}>Reschedule</button></>}
+ </>}
+ {active&&!row.meeting&&[3,5].includes(row.stage)&&<button disabled={busy} className="pjPrimary" onClick={()=>move(row,'stage','Interested')}>Interested</button>}
+ {active&&!row.meeting&&row.stage===4&&<button className="pjPrimary" onClick={()=>open('quote',row)}>Ready for payment</button>}
+ {active&&!row.meeting&&[3,4].includes(row.stage)&&<button disabled={busy} onClick={()=>move(row,'stage','Not interested')}>Not interested</button>}
  {openTask&&<button onClick={()=>openTask(row)}>Open project <ChevronRight/></button>}</div>
  {sale?.status==='Approved'&&<SharePayment remote={remote} sale={sale} number={number}/>}
  {extra?.(row,project)}</article>})}</div>
@@ -160,10 +188,10 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
  {dialog&&<form className="pjForm" onSubmit={submit}><strong>{mode==='create'?'New salon project':dialog.row.lead.name}</strong>
  {mode==='create'&&<>{[['name','Salon'],['owner','Owner'],['phone','Mobile number'],['area','Location'],['branches','Branches']].map(([name,label])=><label key={name}>{label}<input name={name} required type={name==='branches'?'number':name==='phone'?'tel':'text'} defaultValue={name==='branches'?1:''} min="1" maxLength={120}/></label>)}</>}
  {assign&&<label>Marketing owner<select name="seller" required value={seller} onChange={e=>chooseSeller(e.target.value)}><option disabled value="">Choose an owner</option><option value="self">Myself</option>{people.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
- {(mode==='meeting'||dist&&assign&&seller&&seller!=='self')&&<label>{assign?'Partner deadline':'Meeting date'}<input type="date" name="date" required defaultValue={day()} min={day()}/></label>}
- {mode==='meeting'&&<label>Time<input type="time" name="time" required/></label>}
- {mode==='stage'&&<><label>Outcome<select name="status"><option>Visited</option><option>Interested</option><option>Not interested</option></select></label><label>Visit notes<textarea name="notes" required/></label></>}
+ {(mode==='meeting'||dist&&assign&&seller&&seller!=='self')&&<label>{assign?'Partner deadline':'Meeting date'}<input type="date" name="date" required defaultValue={dialog.row?.meeting?.date>=businessDate()?dialog.row.meeting.date:businessDate()} min={businessDate()}/></label>}
+ {mode==='meeting'&&<label>Time<input type="time" name="time" defaultValue={dialog.row?.meeting?.time} required/></label>}
+ {mode==='stage'&&<><input type="hidden" name="status" value="Visited"/><label>Visit notes<textarea name="notes" required/></label></>}
  {mode==='quote'&&<><label>Agreed scope<textarea name="scope" defaultValue="Salon CRM · Admin, Manager, Staff and public website" required/></label><label><input type="checkbox" required/> Owner agreed to ₹60,000</label></>}
- {error&&<p role="alert">{error}</p>}<button disabled={busy}>{busy?'Saving…':'Save project'}</button><button type="button" disabled={busy} onClick={()=>box.current.close()}>Cancel</button></form>}
+ {error&&<p role="alert">{error}</p>}<button disabled={busy}>{busy?'Saving…':mode==='quote'?'Request Admin approval':mode==='meeting'?'Save meeting':mode==='stage'?'Mark visited':'Save project'}</button><button type="button" disabled={busy} onClick={()=>box.current.close()}>Cancel</button></form>}
  </dialog></section>
 }

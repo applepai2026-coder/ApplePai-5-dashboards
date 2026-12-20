@@ -12,7 +12,8 @@ function field(v,max=140){
 export function projectAction(db,me,body,prefs){
   const {a,s}=db,admin=me.role==='Admin',dist=me.role==='Distributor'
   const today=businessDate(),{action,id}=body
-  check(admin||dist,403)
+  const partner=me.role==='Partner'
+  check(admin||dist||(partner&&['start','meeting','stage','quote'].includes(action)),403)
   const view=scope(db,me,prefs)
   const visible=admin?s:view
   let lead=by(visible.leads,id)
@@ -37,8 +38,11 @@ export function projectAction(db,me,body,prefs){
   check(lead,403)
   check(!s.deals.some(r=>r.lead===lead.id&&r.status!=='Rejected'),409)
   const active=s.tasks.find(t=>t.lead===lead.id&&!['Completed','Cancelled'].includes(t.status))
+  const meeting=s.meetings.find(r=>r.lead===lead.id&&['Proposed','Confirmed','Scheduled'].includes(r.status))
+  const visit=s.visits.find(r=>r.lead===lead.id)
   if(['create','assign','convert'].includes(action)){
     check(!active&&!s.visits.some(r=>r.lead===lead.id)&&!s.meetings.some(r=>r.lead===lead.id&&r.status!=='Cancelled'),409)
+    delete lead.saleStarted
     if(admin&&body.seller==='self'){
       lead.team=null
       lead.adminSeller=me.id
@@ -64,15 +68,28 @@ export function projectAction(db,me,body,prefs){
       check(/^\d{4}-\d{2}-\d{2}$/.test(date)&&date>=today)
       s.tasks.unshift({id:randomUUID(),lead:lead.id,team:team.id,partner:rep.id,priority:'Normal',
         status:'Assigned',created:today,date,notes:'Visit '+lead.name+' and present ApplePai Salon CRM.'})
+      s.alerts.unshift({id:randomUUID(),recipient:rep.id,page:'Projects',text:lead.name+' · Assigned to you'})
     }
     s.alerts.unshift({id:randomUUID(),recipient:owner,page:'Projects',text:lead.name+' · Project assigned'})
     return
   }
-  check(!active&&lead.seller===me.id,403)
+  if(partner){
+    const assignment=active||s.tasks.find(t=>t.lead===lead.id&&t.status==='Completed')
+    check(assignment?.partner===me.id&&assignment.team===me.team&&lead.team===me.team,403)
+    check(!meeting||meeting.partner===me.id,403)
+    if(!active)check(visit?.partner===me.id,403)
+  }else check(!active&&lead.seller===me.id,403)
+  if(action==='start'){
+    check(partner?['Accepted','Assigned'].includes(active?.status):!meeting&&!visit&&!lead.saleStarted,409)
+    if(active)active.status='In progress'
+    lead.saleStarted=today
+    return
+  }
+  if(partner&&active)check(active.status==='In progress',409)
   if(action==='meeting'){
     const date=field(body.date,10),time=field(body.time,5)
     check(date>=today&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&/^\d\d:\d\d$/.test(time))
-    const meeting=s.meetings.find(r=>r.lead===lead.id&&r.status==='Confirmed')
+    check(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date)
     const info={date,time,status:'Confirmed',type:'Demo',location:lead.area,mode:'Offline'}
     if(meeting)Object.assign(meeting,info)
     else s.meetings.unshift({id:randomUUID(),lead:lead.id,created:today,team:lead.team,partner:me.id,...info})
@@ -80,14 +97,21 @@ export function projectAction(db,me,body,prefs){
   }
   if(action==='stage'){
     check(['Visited','Interested','Not interested'].includes(body.status))
+    if(body.status!=='Visited'&&visit&&!meeting&&!active){
+      lead.status=body.status
+      visit.interest=body.status
+      return
+    }
+    if(partner)check(meeting&&body.status==='Visited',409)
     lead.status=body.status
-    for(const m of s.meetings)if(m.lead===lead.id&&m.status==='Confirmed')Object.assign(m,{status:'Held',outcome:lead.status})
-    s.visits.unshift({id:randomUUID(),created:today,actual:new Date().toISOString(),lead:lead.id,team:lead.team,partner:me.id,
+    if(meeting)Object.assign(meeting,{status:'Held',outcome:lead.status})
+    if(active)active.status='Completed'
+    s.visits.unshift({id:randomUUID(),...(active?{task:active.id}:{}),created:today,actual:new Date().toISOString(),lead:lead.id,team:lead.team,partner:me.id,
       interest:lead.status,notes:field(body.notes,1500),outcome:'Met owner',branches:lead.branches})
     return
   }
-  check(action==='quote'&&lead.status==='Interested')
-  s.deals.unshift({id:randomUUID(),price:CRM.price,lead:lead.id,team:lead.team,partner:me.id,marketing:admin?'admin':'distributor',
+  check(action==='quote'&&['Interested','Negotiation'].includes(lead.status)&&!active)
+  s.deals.unshift({id:randomUUID(),price:CRM.price,lead:lead.id,team:lead.team,partner:me.id,marketing:admin?'admin':dist?'distributor':'partner',
     status:'Pending',scope:field(body.scope,1500),created:today,confirmed:true})
 }
 

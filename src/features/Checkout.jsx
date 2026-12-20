@@ -48,7 +48,7 @@ export default function Checkout(){
   refresh();window.addEventListener('hashchange',refresh)
   return ()=>{sequence.current++;window.removeEventListener('hashchange',refresh)}
  },[])
- const paid=data?.status==='paid',pending=data?.status==='pending'
+ const paid=data?.status==='paid'||data?.status==='confirmed',pending=data?.status==='pending',manual=data?.status==='manual'
  return <main className="pjCheckout"><article>
  <strong>ApplePai · Salon CRM</strong>
  <h1>{paid?'Payment received':data?.salon||'Secure payment'}</h1>
@@ -57,10 +57,12 @@ export default function Checkout(){
  <div className="pjMoney"><div>{paid?'Paid in full':'One-time purchase'}<strong>₹60,000</strong></div></div>
  <div>What’s included<ul><li>Admin, Manager, Staff and public website apps</li><li>On-site setup and delivery within three working days of payment</li><li>Four dashboard QR codes</li><li>One month of free bug fixes and technical support</li></ul></div>
  <p>Payments are non-refundable except where required by law.</p>
- {paid&&<><p>Reference · {data.reference}</p><button onClick={()=>download(data)}>Download receipt</button></>}
+ {paid&&data.reference&&<><p>Reference · {data.reference}</p><button onClick={()=>download(data)}>Download receipt</button></>}
+ {data.status==='confirmed'&&<p>ApplePai has confirmed payment in full. No further payment is due.</p>}
+ {manual&&<><h2>Balance due · ₹{data.balance.toLocaleString('en-IN')}</h2><p>Online checkout is off. Contact your ApplePai representative for verified bank transfer instructions. If you’ve already paid, share your transfer reference and wait for confirmation.</p></>}
  {pending&&<p>Awaiting confirmation. Please check the status before making another payment.</p>}
  {data.status==='failed'&&<p>Payment failed. Check your account before trying again.</p>}</>}
  {error&&<p role="alert">{error}</p>}
- {busy?<p role="status">Checking payment securely…</p>:!paid&&(error||pending?<button onClick={()=>run()}>Check status</button>:<button onClick={()=>run('order')}>Pay ₹60,000</button>)}
+ {busy?<p role="status">Checking payment securely…</p>:!paid&&(error||pending||manual?<button onClick={()=>run()}>Check status</button>:<button onClick={()=>run('order')}>Pay ₹60,000</button>)}
  </article></main>
 }

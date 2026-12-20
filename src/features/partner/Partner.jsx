@@ -592,7 +592,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
             ) : section === 'projects' ? (
               <>
                 <h1>Projects</h1>
-                <ProjectBoard role="Partner" db={{...db,leads,tasks,meetings,payments,deals,visits:mine(db.visits)}} extra={({task})=>task&&states.slice(0,3).includes(task.status)&&<button className="pjBtn pjPrimary" onClick={()=>advance(task)}>{['Accept task','Start task','Report visit'][states.indexOf(task.status)]}</button>} remote={remote} openTask={({task,lead})=>open('Salon details',task||tasks.find(t=>t.lead===lead.id)||{lead:lead.id})}/>
+                <ProjectBoard role="Partner" db={{...db,leads,tasks,meetings,payments,deals,visits:mine(db.visits)}} extra={({task})=>!remote?.project&&task&&states.slice(0,3).includes(task.status)&&<button className="pjBtn pjPrimary" onClick={()=>advance(task)}>{['Accept task','Start task','Report visit'][states.indexOf(task.status)]}</button>} remote={remote} openTask={({task,lead})=>open('Salon details',task||tasks.find(t=>t.lead===lead.id)||{lead:lead.id})}/>
                 <details open={filter!=='Open'}><summary>Assignment history and filters</summary>
                 <small>Tap a salon or swipe a card for details and actions.</small>
                 <div className="pFilters">

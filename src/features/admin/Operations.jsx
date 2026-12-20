@@ -690,7 +690,12 @@ export function Projects() {
   return (
     <>
       {!focus&&<ProjectBoard db={db} remote={remote} role="Admin" extra={({sale},project)=>sale&&<>
-        {sale.status==='Pending'&&<button className="pjBtn" onClick={()=>go('sales',sale.id)}>Review conversion</button>}
+        {sale.status==='Pending'&&<div className="pjActions">
+          <button className="pjPrimary" onClick={()=>form('Approve conversion · '+by(s.leads,sale.lead).name,
+            [['price','Agreed CRM price (₹)','number',CRM.price,{readOnly:true}]],
+            ()=>commit('Approved conversion · '+sale.id,()=>approveSale(db,sale)))}>Approve for payment</button>
+          <button onClick={()=>go('sales',sale.id)}>Review conversion</button>
+        </div>}
         {sale.status==='Approved'&&<>
           <ProjectPay sale={sale} project={project}/>
           {!project?<button className="pjBtn" onClick={()=>edit(null,sale.id)}>Assign development</button>:

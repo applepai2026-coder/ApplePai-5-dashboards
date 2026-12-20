@@ -26,12 +26,11 @@ async function gateway(path,body){
 export async function shareLink(sql,view,me,id){
  const data=me.role==='Admin'?view.s:view
  check(['Admin','Distributor','Partner'].includes(me.role)&&data.deals.some(x=>x.id===id&&x.status==='Approved'&&!x.paidAt),403)
- if(!enabled())return {disabled:true}
  await sql`insert into applepai_ops.checkout(sale) values(${id}) on conflict do nothing`
  const [row]=await sql`select link from applepai_ops.checkout where sale=${id} and payment_id is null`
  check(row,409)
  const current=await detail(sql,id)
- check(!current.has_receipt&&!current.invoice.paidAt,409)
+ check(!current.invoice.paidAt,409)
  return {link:row.link}
 }
 async function detail(sql,id){
@@ -44,7 +43,7 @@ async function detail(sql,id){
 }
 export async function checkout(sql,body){
  const hook=body.op==='hook'
- check(enabled(),503)
+ check(enabled()||body.op==='status',503)
  check(hook||typeof body.link==='string'&&/^[a-f0-9-]{36}$/.test(body.link),404)
  // Serialize creation with manual receipts, without holding the business lock during status polling.
  if(body.op==='order'){
@@ -57,6 +56,14 @@ export async function checkout(sql,body){
  const {lead,invoice,has_receipt}=await detail(sql,row.sale)
  const info={salon:lead.name,owner:lead.owner,phone:lead.phone,amount:CRM.price,invoice:row.sale}
  if(row.payment_id)return {...info,status:'paid',reference:row.payment_id,date:row.paid_at}
+ if(body.op==='status'&&(invoice.paidAt||has_receipt||!enabled())){
+   const [totals]=await sql`select coalesce(sum((body->>'amount')::numeric) filter(where body->>'status'='Verified'),0) as received,
+      count(*) filter(where body->>'status'='Pending') as pending
+      from applepai_ops.records where kind='receipts' and body->>'invoice'=${row.sale}`
+   const balance=CRM.price-Number(totals.received)
+   return {...info,phone:'•••• '+String(lead.phone).slice(-4),balance,
+     status:invoice.paidAt&&balance===0?'confirmed':Number(totals.pending)||balance===0||row.order_id?'pending':'manual'}
+ }
  check(!invoice.paidAt&&!has_receipt,409)
  if(body.op==='order'&&!row.order_id){
    const result=await gateway('orders',{amount,currency:'INR',receipt:row.link,partial_payment:false})
