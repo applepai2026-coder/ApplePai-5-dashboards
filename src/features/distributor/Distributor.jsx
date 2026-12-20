@@ -429,6 +429,7 @@ export default function Distributor({ preview, remote }) {
                     ))}
                   </div>
                 )}
+                {page==='Settings'&&remote?.account}
                 {page === 'Settings' && (
                   <form
                     className="dCard preferences"

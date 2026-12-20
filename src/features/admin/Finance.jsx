@@ -645,7 +645,7 @@ export function ProjectPay({sale,project}){
  {l.available>0?<button className="pjBtn" onClick={()=>form('Record '+l.role+' transfer · '+money(l.available),[ref,['confirm','Type PAID after completing the bank or UPI transfer']],v=>{
  check(v.confirm==='PAID','Complete the transfer in your bank first.')
  return commit('Recorded payment · '+l.name,()=>recordTransfer(db,l,l.available,v.reference))
- },'Record completed transfer')}>Pay · {money(l.available)} · Record transfer</button>:<small>{l.received>=l.amount?'Paid':l.lockReason||'Pending approval'}</small>}</div>)}
+ },'Record completed transfer')}>Record transfer · {money(l.available)}</button>:<small>{l.received>=l.amount?'Paid':l.lockReason||'Pending approval'}</small>}</div>)}
  </div>
 }
 function RecordLinkForInvoice({id}){

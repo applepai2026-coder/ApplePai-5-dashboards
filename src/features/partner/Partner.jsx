@@ -746,6 +746,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
             ) : (
               <>
                 <h1>{me.name}</h1>
+                {remote?.account}
                 <div className="pLine profileMode">
                   Appearance <ThemeSwitch />
                 </div>

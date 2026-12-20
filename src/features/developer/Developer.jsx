@@ -360,6 +360,7 @@ export default function Developer({ preview, remote }) {
               </button>
             </div>
             <div className="dvContent" key={section + (id || '')}>
+              {section==='settings'&&remote?.account}
               <div className="dvTrail">
                 <Link to={root}>Workspace</Link> /{' '}
                 {project ? (
@@ -397,11 +398,9 @@ export default function Developer({ preview, remote }) {
                     </button>
                   </div>
                   <Period value={range} change={period}/>
-                  <div className="pjSlides" id="developer-slides" onScroll={e=>slideTo(Math.round(e.currentTarget.scrollLeft/e.currentTarget.clientWidth))}>
-                    <div><OverviewStats projects={selectedProjects} monthly={earnings.earned} deadlines={deadlines.filter(d=>d.due.startsWith(range))} visit={visit}/></div>
-                    <div><MoneyCard labels={['Total earning','Pending amount','Paid amount']} values={[earnings.earned,earnings.pending,earnings.received]}/><small>Grouped by delivery approval date</small></div>
-                  </div>
-                  <Tabs value={slide} options={['Assignments','Earnings']} onChange={i=>{const el=document.getElementById('developer-slides');el.scrollTo({left:el.clientWidth*i,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})}}/>
+                  <OverviewStats projects={selectedProjects} monthly={earnings.earned} deadlines={deadlines.filter(d=>d.due.startsWith(range))} visit={visit}
+                    slide={slide} slideTo={slideTo}
+                    earningsCard={<MoneyCard labels={['Total earnings','Pending amount','Paid amount']} values={[earnings.earned,earnings.pending,earnings.received]}/>}/>
                   <div className="dvGrid dvFocus">
                     <section>
                       <div className="dvLine">

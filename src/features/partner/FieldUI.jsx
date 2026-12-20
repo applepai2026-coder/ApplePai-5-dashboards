@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { animate, motion, useDragControls, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, Check, X, Trophy, Wallet, ArrowRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Check, X, Trophy, Wallet, ArrowRight, Play, Pause } from 'lucide-react'
 import { day, dateText, money } from '../distributor/data'
 
 export function Sheet({ title, children, close }) {
@@ -120,7 +120,7 @@ export function Brief({ tasks, go, wins, balance, stats, count, period }) {
   const [paused,pause]=useState(false)
   useEffect(()=>{
     if(reduced||paused)return
-    const id=setInterval(()=>{if(!document.hidden&&!track.current?.matches(':focus-within,:active'))jump((page+1)%3)},2800)
+    const id=setInterval(()=>{if(!document.hidden&&!track.current?.matches(':has(:focus-visible),:active'))jump((page+1)%3)},2800)
     return ()=>clearInterval(id)
   },[page,paused,reduced])
   const due = tasks.filter((t) => t.date.startsWith(period) && t.status !== 'Cancelled')
@@ -177,7 +177,8 @@ export function Brief({ tasks, go, wins, balance, stats, count, period }) {
           <button key={label} aria-label={label} aria-pressed={page === i} onClick={() => jump(i)} />
         ))}
       </div>
-      {!reduced&&<button type="button" className="pjPause" onClick={()=>pause(!paused)}>{paused?"Resume":"Pause"} slides</button>}<div className="briefStats">
+      {!reduced&&<button type="button" className="pjPause" aria-label={paused?"Resume slides":"Pause slides"} onClick={()=>pause(!paused)}>{paused?<Play/>:<Pause/>}</button>}
+      <div className="briefStats">
         {stats.map((f) => (
           <button key={f} onClick={() => go('Projects', f)}>
             <strong>{count(f)}</strong>
@@ -363,7 +364,7 @@ export function Balance({ period, rows, earned, received, pending }) {
       <div aria-live="polite">
         {data[spot]
           ? data[spot].label + ' · ' + money(data[spot].amount)
-          : 'Select a ' + (yearly ? 'month' : 'week') + ' to inspect earnings'}
+          : daily?'Daily commission · '+money(earned):'Select a ' + (yearly ? 'month' : 'week') + ' to inspect earnings'}
       </div>
     </div>
   )

@@ -433,6 +433,7 @@ export default function Admin({remote}) {
               </div>
               <main className="acBody" data-page={page} key={page}>
                 {area !== 'overview' && <h1>{title}</h1>}
+                {page==='settings'&&remote?.account}
                 {sections.length > 1 && (
                   <div className="acSections">
                     <Tabs options={sections.map(([, [name]]) => name)} value={route.name}

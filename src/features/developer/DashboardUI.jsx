@@ -36,7 +36,7 @@ const segments = [
   ['Completed', 'Completed', '#ffffff'],
   ['Cancelled', 'Cancelled', '#aa98dc'],
 ]
-export function OverviewStats({ projects, monthly, deadlines, visit }) {
+export function OverviewStats({ projects, monthly, deadlines, visit, slide, slideTo, earningsCard }) {
   const [hover, focus] = useState(null)
   let offset = 0
   const parts = segments.map(([label, status, color]) => {
@@ -61,6 +61,8 @@ export function OverviewStats({ projects, monthly, deadlines, visit }) {
   ]
   return (
     <section className="dvSummary">
+      <div className="pjDeck">
+      <div className="pjSlides" id="developer-slides" onScroll={e=>slideTo(Math.round(e.currentTarget.scrollLeft/e.currentTarget.clientWidth))}>
       <div className="dvHero">
         <div className="dvLine">
           <h2>Project overview</h2>
@@ -116,6 +118,13 @@ export function OverviewStats({ projects, monthly, deadlines, visit }) {
             ))}
           </div>
         </div>
+      </div>
+      <div className="pjFees">{earningsCard}<small>By delivery approval date</small></div>
+      </div>
+      <div className="pjSwitcher">{['Projects','Earnings'].map((label,i)=><button key={label} aria-pressed={slide===i} onClick={e=>{
+        const el=e.currentTarget.parentElement.previousElementSibling
+        el.scrollTo({left:el.clientWidth*i,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})
+      }}>{label}</button>)}</div>
       </div>
       <div className="dvMetrics">
         {metrics.map(([label, Icon, value, hint, action], i) => (

@@ -1,3 +1,4 @@
+import {ShieldCheck,X} from 'lucide-react'
 import {watchBusiness} from './liveBusiness'
 import {changesFor} from './businessChanges'
 import {sendBusiness} from './businessTransport'
@@ -10,12 +11,17 @@ import InspectDashboard from './InspectDashboard'
 import {loginAlias} from './mobile'
 const {VITE_SUPABASE_URL:url,VITE_SUPABASE_PUBLISHABLE_KEY:key}=import.meta.env
 const client=url&&key?createClient(url,key):null
-const style={padding:18,borderRadius:18,background:'Canvas',color:'CanvasText',boxShadow:'0 4px 24px #1232',display:'grid',gap:12}
 export default function Business({role,children}){
   const [snapshot,set]=useState(null), [session,login]=useState(null), [message,say]=useState(''), [busy,wait]=useState(false)
   const [change,requireChange]=useState(false),[inspection,inspect]=useState(null)
   const [mfa,verify]=useState(null)
   const active=useRef(null)
+  const account=useRef(null)
+  useEffect(()=>{
+    if(message!=='Saved')return
+    const timeout=setTimeout(()=>say(''),2300)
+    return ()=>clearTimeout(timeout)
+  },[message])
   const latest=useRef(null), sequence=useRef(0), dirty=useRef(new Set())
   const [syncNote,note]=useState(''),[deferred,defer]=useState(null)
   const [offline,disconnected]=useState(()=>!navigator.onLine)
@@ -168,6 +174,7 @@ export default function Business({role,children}){
     }catch{say('Could not reach Supabase. Try again.')}finally{wait(false)}
   }
   const remote={...snapshot,refresh,previewStorage:request,
+    account:<button className="pjBtn" type="button" onClick={()=>account.current.showModal()}><ShieldCheck aria-hidden="true"/>Account & security</button>,
     project:args=>request({...args,op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     link:id=>request({op:'link',id}),
     vault:(id,action,value)=>request({op:'vault',id,action,value}),
@@ -226,9 +233,14 @@ export default function Business({role,children}){
       <button type="button" onClick={()=>finishRetry(true)} disabled={offline}>{offline?'Waiting for connection…':'Retry'}</button>
       <button type="button" className="apQuiet" onClick={()=>finishRetry(false)}>Keep editing</button>
     </dialog>
-    <details style={{...style,position:'fixed',right:10,bottom:'calc(88px + env(safe-area-inset-bottom))',padding:9,zIndex:9999,fontSize:13}}>
-      <summary aria-live="polite" style={{cursor:'pointer',maxWidth:'min(76vw,310px)',overflowWrap:'anywhere'}}>{offline?'Offline · Changes need a connection':busy?'Syncing…':message&&message!=='Saved'?message:syncNote||message||'Account'}</summary>
-      <div style={style}>{snapshot.me.name}<ResetAccess user={snapshot.me} remote={remote} self/>{controls}</div>
-    </details>
+    <dialog ref={account} className="apDialog pjAccount" aria-label="Account and security">
+      <strong>{snapshot.me.name}</strong>
+      <ResetAccess user={snapshot.me} remote={remote} self/>{controls}
+      <button className="apQuiet" onClick={()=>account.current.close()}>Close</button>
+    </dialog>
+    {(offline||syncNote||message||busy)&&<div className="pjSync" role="status">
+      {offline?'Offline · Changes need a connection':busy?'Syncing…':message||syncNote}
+      {!offline&&!busy&&<button aria-label="Dismiss status" onClick={()=>{say('');note('')}}><X size={16}/></button>}
+    </div>}
   </>
 }
