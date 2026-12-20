@@ -1,4 +1,5 @@
 import {claimExpense} from '../server/finance.js'
+import {businessAsset} from '../server/businessAsset.js'
 import {projectAction,handover} from '../server/projects.js'
 import {shareLink,enabled} from '../server/checkout.js'
 import {vault} from '../server/vault.js'
@@ -154,8 +155,9 @@ export default async function business(req,res){
           check(mediaIds(view).has(body.mediaId),403)
           const [row]=await sql`select url from applepai_ops.media where id=${body.mediaId}`
           check(row,404)
-          const [,type,id,format]=row.url.match(/\/(image|raw)\/authenticated\/v\d+\/([\w-]+)\.(\w+)$/)||[]
-          check(id,404)
+          const asset=businessAsset(row.url,url.hostname)
+          check(asset,404)
+          const {type,id,format}=asset
           return {url:cloudinary.utils.private_download_url(type==='raw'?id+'.'+format:id,type==='raw'?'':format,{resource_type:type,type:'authenticated',attachment:true,expires_at:Math.floor(Date.now()/1000)+60})}
         }
         check(folders[me.role]?.split(' ').includes(body.folder),403)
