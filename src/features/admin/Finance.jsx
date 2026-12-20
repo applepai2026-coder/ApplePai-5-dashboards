@@ -2,9 +2,34 @@ import { CRM, markPaid, fullyPaid, settleDistributor } from '../business'
 import { useId, useState } from 'react'
 import { day, money } from '../distributor/data'
 import { month } from '../developer/model'
-import { financial, ledger, logProject, by, uid, paid, pending } from './model'
+import { expenseSummary,expenseState,approvalDue,exportRows,methods,categories,referenceUsed,validMoney } from '../financeRules'
+import { MoneyCard,Period } from '../ProjectUI'
+import { financial, projectAccounts, ledger, recordTransfer, by, uid, paid, pending } from './model'
 import { Stats, Info, List, Tabs, Attachment, useAdmin, amount, check, note } from './ui'
-const ref = ['reference', 'Payment reference']
+const ref = ['reference', 'Payment reference','text',undefined,{maxLength:120}]
+const method=['method','Payment method',methods]
+const entryDate=()=>['date','Transfer date','date',day(),{max:day()}]
+const confirm=['confirm','Type PAID after completing the transfer externally']
+const checkTransfer=(a,v)=>{
+  check(v.confirm==='PAID','Record the transfer only after payment.')
+  check(!referenceUsed(a,v.reference),'This transfer reference is already recorded.')
+}
+function manualTransfer({form,db,commit},line,request){
+ const max=request?.amount??line.available
+ const name=[...db.a.users,...db.s.partners].find(u=>u.id===line.user)?.name
+ form('Record transfer · '+(name||line.role)+' · '+money(max),[
+   ['amount','Amount (₹)','number',max,{min:0.01,max,step:0.01,readOnly:!!request}],
+   method,entryDate(),ref,confirm
+ ],v=>{
+   checkTransfer(db.a,v)
+   check(validMoney(v.amount)&&v.amount>0&&v.amount<=max,'Check the available balance.')
+   check(!request||pending(request)&&request.amount===v.amount,'Review the payout request.')
+   return commit('Transfer recorded · '+line.name+' · '+v.reference,()=>{
+     recordTransfer(db,line,v.amount,v.reference,{method:v.method,date:v.date,...(request?{request:request.id}:{})})
+     if(request)request.status='Approved'
+   })
+ },'Record completed transfer')
+}
 const headings = {
   booked: 'Booked sales',
   settled: 'Sales marked paid',
@@ -17,7 +42,9 @@ const headings = {
   profit: 'Operating profit',
   pending: 'Pending payouts',
   recovery: 'Paid amounts requiring review',
-  cash: 'Net cash flow',
+  cash: 'Net cash flow', payouts:'Net transfers', reimbursements:'Reimbursements paid',
+  dueExpenses:'Reimbursements pending',paidExpenses:'Company-paid expenses',
+  projectCosts:'Project expenses',overhead:'Company overhead',
 }
 export function Invoices() {
   const {
@@ -28,24 +55,37 @@ export function Invoices() {
     form,
     focus,
   } = useAdmin()
-  const [history, set] = useState(false)
-  const title = (i) => by(s.leads, i.lead)?.name
+  const [history,set]=useState(!!by(a.receipts,focus))
+  const [date,setDate]=useState(day().slice(0,7))
+  const [all,setAll]=useState(true)
+  const [state,setState]=useState('All')
+  const outstanding=i=>Math.round((i.amount-paid(a,i.id))*100)/100
+  const visible=i=>(all||i.date.startsWith(date))
+  const invoices=a.invoices.filter(i=>visible(i)&&(match(i,title(i))||i.id===by(a.receipts,focus)?.invoice)&&
+    (state==='All'||(state==='Paid'?i.paidAt:state==='Outstanding'?outstanding(i)>0:!i.paidAt&&!outstanding(i))))
+  const receipts=a.receipts.filter(r=>visible(r)&&(state==='All'||r.status===state)&&(match(r,title(by(a.invoices,r.invoice)))||r.invoice===focus))
+  function exportInvoices(){
+    if(history)exportRows('Receipts',[['Date','Invoice','Salon','Method','Reference','Amount INR','Status','Reason'],...receipts.map(r=>[r.date,r.invoice,title(by(a.invoices,r.invoice)),r.method||r.provider,r.reference,r.amount,r.status,r.reason])])
+    else exportRows('Invoices',[['Date','Invoice','Salon','Amount INR','Verified INR','Balance INR','Marked paid'],...invoices.map(i=>[i.date,i.id,title(i),i.amount,paid(a,i.id),outstanding(i),i.paidAt])])
+  }
+  function title(i){return by(s.leads,i?.lead)?.name||'Salon'}
   function record(i, refund) {
     const balance = paid(a, i.id)
-    const max = refund ? balance : Math.round((i.amount - balance) * 100) / 100
+    const reserved=a.receipts.filter(r=>r.invoice===i.id&&pending(r)&&(refund?r.amount<0:r.amount>0)).reduce((n,r)=>n+Math.abs(r.amount),0)
+    const max=Math.round(((refund?balance:i.amount-balance)-reserved)*100)/100
+    if(max<=0)return form('Verify or reject the pending entries first',[],()=>{},'Close')
     form(
       refund ? 'Record refund' : 'Record payment',
-      [['amount', 'Amount (₹)', 'number', undefined, { min: 0.01, step: 0.01, max }], ref, ...(refund ? [note] : [])],
+      [['amount', 'Amount (₹)', 'number', undefined, { min: 0.01, step: 0.01, max }], method,entryDate(),ref, ...(refund ? [note] : [])],
       (v) => {
         check(
-          !a.receipts.some((r) => r.reference === v.reference && r.status !== 'Rejected'),
+          !referenceUsed(a,v.reference),
           'Reference already recorded.',
         )
         commit((refund ? 'Refund' : 'Payment') + ' recorded · ' + title(i), () =>
           a.receipts.unshift({
             ...v,
             id: uid(),
-            date: day(),
             invoice: i.id,
             amount: refund ? -v.amount : v.amount,
             status: 'Pending',
@@ -68,7 +108,7 @@ export function Invoices() {
       <Info
         key={r.id}
         title={money(r.amount) + ' · ' + r.reference}
-        sub={title(i) + ' · ' + r.date + ' ' + (r.reason || '')}
+        sub={[title(i),r.date,r.method||r.provider,r.reason].filter(Boolean).join(' · ')}
         status={r.status}
       >
         {pending(r) && (
@@ -89,16 +129,24 @@ export function Invoices() {
       <Tabs
         options={['Invoices', 'Payment history']}
         value={history ? 'Payment history' : 'Invoices'}
-        set={(t) => set(t === 'Payment history')}
+        set={t=>{set(t==='Payment history');setState('All')}}
       />
+      <div className="acActions">
+        <select aria-label="Filter financial records" value={state} onChange={e=>setState(e.target.value)}>
+          {(history?['All','Pending','Verified','Rejected']:['All','Outstanding','Awaiting confirmation','Paid']).map(x=><option key={x} value={x}>{x==='All'?'All statuses':x}</option>)}
+        </select>
+        <button onClick={()=>setAll(!all)}>{all?'Filter by date':'All dates'}</button>
+        {!all&&<Period value={date} change={setDate}/>}
+        <button onClick={exportInvoices}>Export CSV</button>
+      </div>
       {history ? (
         <List
-          rows={a.receipts.filter(r => match(r, title(by(a.invoices, r.invoice))) || r.invoice === focus)}
+          rows={receipts}
           render={line}
         />
       ) : (
         <List
-          rows={a.invoices.filter(i => match(i, title(i)) || i.id === by(a.receipts, focus)?.invoice)
+          rows={invoices
             .sort((a, b) => Number(!!a.paidAt) - Number(!!b.paidAt))}
           render={(i) => {
             const received = paid(a, i.id),
@@ -157,20 +205,31 @@ export function Invoices() {
 }
 export function Expenses() {
   const {
-    db: { a, d },
+    db: { a, d, s:sales },
     form,
     commit,
     match,
     files, remote,
   } = useAdmin()
+  const [period,setPeriod]=useState(day().slice(0,7))
+  const [status,setStatus]=useState('All')
+  const [category,setCategory]=useState('All')
+  const [allTime,setAll]=useState(true)
+  const [project,pickProject]=useState('')
+  const records=a.expenses.filter(e=>(allTime||e.date.startsWith(period))&&(category==='All'||e.category===category)&&
+    (!project||(e.project||'overhead')===project)&&(status==='All'||expenseState(e)===status)&&match(e))
+  const totals=expenseSummary(records)
+  const projectName=e=>e.projectName||by(d.projects,e.project)?.name||by(sales.leads,e.project)?.name||'Company overhead'
+  const claimant=e=>by([...a.users,...sales.partners],e.claimant)?.name||'Company'
   function add() {
     form(
       'Add expense',
       [
-        amount(),
-        ['category', 'Expense category'],
-        ['project', 'Project', [['overhead', 'Company overhead'], ...opts(d.projects)]],
-        ['vendor', 'Vendor'],
+        ['amount','Amount (₹)','number',undefined,{min:0.01,step:0.01}],
+        ['category', 'Expense category',categories],
+        ['project', 'Project', [['overhead', 'Company overhead'], ...opts(d.projects), ...opts(sales.leads.filter(l=>!d.projects.some(p=>p.lead===l.id)))]],
+        ['vendor', 'Vendor','text',undefined,{maxLength:140}],
+        ['notes','Notes (optional)','textarea',undefined,{required:false,maxLength:600}],
         ['date', 'Paid on', 'date', day(), { max: day() }],
         [
           'proof',
@@ -192,20 +251,34 @@ export function Expenses() {
   }
   return (
     <>
+      <MoneyCard labels={['Approved costs','Pending approval','To reimburse','Reimbursed']} values={[totals.approved,totals.submitted,totals.due,totals.reimbursed]}/>
+      <div className="acActions">
+      <button onClick={()=>setAll(!allTime)}>{allTime?'Filter by date':'All dates'}</button>
+      <select aria-label="Expense status" value={status} onChange={e=>setStatus(e.target.value)}>{['All','Pending','Approved','Awaiting reimbursement','Reimbursed','Rejected'].map(t=><option value={t} key={t}>{t==='All'?'All statuses':t}</option>)}</select>
+      <select aria-label="Expense category" value={category} onChange={e=>setCategory(e.target.value)}><option value="All">All categories</option>{[...new Set(a.expenses.map(e=>e.category))].map(t=><option key={t}>{t}</option>)}</select>
+      <select aria-label="Expense project" value={project} onChange={e=>pickProject(e.target.value)}><option value="">All projects</option>{[...new Map(a.expenses.map(e=>[e.project||'overhead',projectName(e)]))].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
+      <button onClick={()=>exportRows('Expenses',[['Date','Category','Vendor','Project','Paid by','INR','Status','Reimbursement reference'],...records.map(e=>[e.date,e.category,e.vendor,projectName(e),claimant(e),e.amount,expenseState(e),e.reimbursement?.reference])])}>Export CSV</button>
       <button className="acPrimary" onClick={add}>
         Add expense
       </button>
-      <p>Attach an image or PDF up to 1.5 MB.</p>
+      </div>
+      {!allTime&&<Period value={period} change={setPeriod}/>}
+      <p>By expense date · Attach an image or PDF up to 1.5 MB.</p>
       <List
-        rows={a.expenses.filter(match)}
+        rows={records}
         render={(e) => (
           <Info
             title={e.category + ' · ' + money(e.amount)}
-            sub={[e.date, e.vendor, by(d.projects, e.project)?.name || 'Overhead', e.proof, e.reason]
+            sub={[e.date,e.vendor,projectName(e),claimant(e),e.notes,e.proof,e.reason,e.reimbursement?.date,e.reimbursement?.reference]
               .filter(Boolean)
               .join(' · ')}
-            status={e.status}
+            status={expenseState(e)}
           >
+            {approvalDue(e)&&<button onClick={()=>form('Reimburse '+claimant(e)+' · '+money(e.amount),[method,entryDate(),ref,confirm],v=>{
+              checkTransfer(a,v)
+              check(v.date>=e.date,'Transfer date must follow the expense date.')
+              return commit('Reimbursement recorded · '+v.reference,()=>{e.reimbursement={method:v.method,date:v.date,reference:v.reference}})
+            },'Record completed reimbursement')}>Record reimbursement · {money(e.amount)}</button>}
             {remote&&e.mediaId?<button onClick={()=>remote.download(e.mediaId)}>Download proof</button>:<Attachment id={e.id} />}
             {pending(e) && (
               <>
@@ -278,19 +351,31 @@ export function Commissions() {
       ),
     )
   }
-  function apply(l,n,reference){return recordTransfer(db,l,n,reference)}
+  const [role,chooseRole]=useState('All')
+  const [state,chooseState]=useState('All')
+  const items=rows.filter(l=>(role==='All'||role===l.role)&&match(l,by(people,l.user)?.name)&&
+    (state==='All'||(state==='Recovery'?l.received>l.eligible:state==='Locked'?l.lockReason:state==='Pending'?l.eligible>l.received:l.eligible&&l.received===l.eligible)))
+  const summary=financial(db)
+  const [historyDate,setHistoryDate]=useState(day().slice(0,7)),[allDates,showAll]=useState(true)
+  const history=[...a.payouts,...a.adjustments].filter(r=>(allDates||r.date.startsWith(historyDate))&&match(r,by(people,r.payee)?.name)&&(role==='All'||by(rows,r.item)?.role===role)).sort((x,y)=>y.date.localeCompare(x.date))
   return (
     <>
+      <MoneyCard labels={['Pending payouts','Net paid','Recovery due']} values={[summary.pending,summary.payouts,summary.recovery]}/>
       <div className="acActions">
         <select aria-label="Payout view" value={tab} onChange={e => set(e.target.value)}>
           <option>Ledger</option>
           <option>Payout requests</option>
           <option>History</option>
         </select>
+        {tab!=='Payout requests'&&<select aria-label="Recipient role" value={role} onChange={e=>chooseRole(e.target.value)}>{['All','Distributor','Partner','Developer'].map(t=><option value={t} key={t}>{t==='All'?'All roles':t}</option>)}</select>}
+        {tab==='Ledger'&&<select aria-label="Commission status" value={state} onChange={e=>chooseState(e.target.value)}>{['All','Pending','Paid','Locked','Recovery'].map(t=><option value={t} key={t}>{t==='All'?'All statuses':t}</option>)}</select>}
+        {tab==='History'&&<><button onClick={()=>showAll(!allDates)}>{allDates?'Filter by date':'All dates'}</button>{!allDates&&<Period value={historyDate} change={setHistoryDate}/>}</>}
+        {tab==='History'&&<button onClick={()=>exportRows('Transfers',[['Date','Recipient','Item','Method','INR','Reference','Reason'],...history.map(r=>[r.date,by(people,r.payee||by(rows,r.item)?.user)?.name,r.name,r.method,r.amount,r.reference,r.reason])])}>Export CSV</button>}
       </div>
+      <p>Complete transfers externally, then record the amount and reference here. Pending requests reserve funds.</p>
       {tab === 'Ledger' ? (
         <List
-          rows={rows.filter(l => match(l, by(people, l.user)?.name))
+          rows={items
             .sort((a, b) => Number(b.available > 0) - Number(a.available > 0) || b.date.localeCompare(a.date))}
           render={(l) => (
             <Info
@@ -299,7 +384,7 @@ export function Commissions() {
                 by(people, l.user)?.name,
                 'Eligible ' + money(l.eligible),
                 (l.role === 'Partner'&&!l.direct ? 'Sent to distributor ' : 'Paid ') + money(l.received),
-                l.role === 'Partner' && 'Partner received ' + money(l.confirmed),
+                l.role === 'Partner' && !l.direct && 'Partner received ' + money(l.confirmed),
                 l.lockReason,
                 l.received > l.eligible && 'Review prior payment ' + money(l.received - l.eligible),
               ].filter(Boolean).join(' · ')}
@@ -310,12 +395,12 @@ export function Commissions() {
                   v => commit('Distributor transfer · ' + l.name, () => settleDistributor(db, l.source, v.reference, day()))
                 )}>Record distributor transfer · {money(combinedAmount(l))}</button>
               )}
-              {l.available > 0 && <button onClick={() => request(l)}>Request payout</button>}
+              {l.available>0&&<><button className="acPrimary" onClick={()=>manualTransfer({db,form,commit},l)}>Record transfer</button><button onClick={()=>request(l)}>Request payout</button></>}
               {l.received > (l.direct?0:l.confirmed || 0) && (
                 <button
                   onClick={() =>
-                    form('Record recovery', [amount(l.received - (l.direct?0:l.confirmed || 0)), ref], (v) =>
-                      commit('Recovery · ' + l.name, () => apply(l, -v.amount, v.reference)),
+                    form('Record recovery', [['amount','Recovered (₹)','number',undefined,{min:0.01,max:l.received,step:0.01}],method,entryDate(),ref,note,['confirm','Type RECOVERED after receiving the money']], (v) =>
+                      commit('Recovery · ' + l.name, ()=>{check(v.confirm==='RECOVERED','Confirm the recovery first.');recordTransfer(db,l,-v.amount,v.reference,{date:v.date,reason:v.reason,method:v.method})}),
                     )
                   }
                 >
@@ -330,24 +415,18 @@ export function Commissions() {
         <List
           rows={a.requests.filter(match).sort((a,b) => Number(pending(b)) - Number(pending(a)))}
           render={(r) => (
-            <Info title={r.name} sub={money(r.amount) + ' · ' + r.date} status={r.status}>
+            <Info title={r.name} sub={[money(r.amount), r.date, r.reason].filter(Boolean).join(' · ')} status={r.status}>
               {pending(r) && (
                 <>
                   <button
                     onClick={() =>
-                      form('Approve payout', [ref], (v) =>
-                        commit('Payout approved · ' + r.name, () => {
-                          check(pending(r), 'This payout has already been reviewed.')
-                          apply(by(rows, r.item), r.amount, v.reference)
-                          r.status = 'Approved'
-                        }),
-                      )
+                      manualTransfer({db,form,commit},by(rows,r.item),r)
                     }
                   >
                     Approve payout
                   </button>
                   <button
-                    onClick={() => commit('Payout rejected · ' + r.name, () => (r.status = 'Rejected'))}
+                    onClick={()=>form('Reject payout',[note],v=>commit('Payout rejected · '+r.name,()=>Object.assign(r,{status:'Rejected',reason:v.reason})))}
                   >
                     Reject
                   </button>
@@ -358,11 +437,11 @@ export function Commissions() {
         />
       ) : (
         <List
-          rows={[...a.payouts, ...a.adjustments].sort((x, y) => y.date.localeCompare(x.date))}
+          rows={history}
           render={(r) => (
             <Info
               title={r.name + ' · ' + money(r.amount)}
-              sub={r.date + ' · ' + r.reference}
+              sub={[by(people,r.payee||by(rows,r.item)?.user)?.name,r.date,r.method,r.reference,r.reason].filter(Boolean).join(' · ')}
               status={r.item ? (r.amount < 0 ? 'Recovery' : 'Payment') : 'Adjustment'}
             />
           )}
@@ -519,11 +598,14 @@ export function Finance() {
   const groups = {
     Summary: ['settled', 'outstanding', 'pending', 'profit'],
     'Profit and loss': ['settled', 'commissions', 'developers', 'gross', 'expenses', 'profit'],
-    'Cash flow': ['receipts', 'expenses', 'cash'],
+    'Cash flow': ['receipts','payouts','paidExpenses','reimbursements','cash'],
     'Sales performance': ['booked', 'settled', 'receipts', 'outstanding'],
-    Commissions: ['commissions', 'developers', 'pending', 'recovery'],
-    Expenses: ['expenses'],
+    Commissions: ['commissions','developers','payouts','pending','recovery'],
+    Expenses: ['projectCosts','overhead','expenses','dueExpenses','reimbursements'],
   }
+  const accounts=projectAccounts(db,prefix)
+  const fields=['received','balance','marketing','development','cost','due','profit']
+  const labels=['Received','Balance','Marketing','Development','Project costs','Payouts due','Profit']
   const keys = groups[report]
   const series = Array.from({ length: period === 'Yearly' ? 12 : 6 }, (_, i) => {
     const dt = new Date((period === 'All time' ? month() : date) + '-01')
@@ -558,10 +640,19 @@ export function Finance() {
           Export CSV
         </button>
       </div>
-      <Stats items={keys.map((k) => [headings[k], money(values[k]), prefix || 'All time'])} />
+      <div className="fpStats"><Stats items={keys.map((k) => [headings[k], money(values[k]), prefix || 'All time'])} /></div>
       <p>
         Booked sales include approved quotes. Paid sales require full verified payment and Admin confirmation.
       </p>
+      <details className="acCard">
+        <summary>Project profitability · {accounts.length} {accounts.length===1?'invoice':'invoices'}</summary>
+        <p>By invoice date, including all activity to date. Profit uses confirmed sales less earned fees and approved project costs. Overhead is separate.</p>
+        <button onClick={()=>exportRows('Project-accounts',[['Salon','Invoice',...labels],...accounts.map(r=>[r.name,r.id,...fields.map(f=>r[f])])])}>Export project accounts</button>
+        <div className="acScroll acComparison" tabIndex={0} role="region" aria-label="Project balances">
+          <table><thead><tr><th>Salon</th>{labels.map(l=><th key={l}>{l}</th>)}</tr></thead>
+          <tbody>{accounts.map(r=><tr key={r.id}><td>{r.name}</td>{fields.map((f,i)=><td key={f} data-label={labels[i]}>{money(r[f])}</td>)}</tr>)}</tbody></table>
+        </div>
+      </details>
       <div className="acCard acScroll acComparison" tabIndex={0} role="region" aria-label="Monthly comparison">
         <h3>Monthly comparison</h3>
         <table>
@@ -589,63 +680,14 @@ export function Finance() {
   )
 }
 
-export function recordTransfer(db,l,n,reference){
-    const {a,s,d}=db
-    reference=reference.trim()
-    check(reference&&n!==0,'Enter a valid bank reference.')
-    if(n>0&&(l.role!=='Partner'||l.direct)){
-      const text=money(n)+' paid · '+l.name+' · '+reference
-      if(l.role==='Developer')d.notices.unshift({id:uid(),date:day(),developer:l.user,text})
-      else s.alerts.unshift({id:uid(),recipient:l.user,text,page:'Earnings'})
-    }
-
-    check(
-      l && l.received + n >= 0 && (n < 0 || l.received + n <= l.eligible),
-      'The outstanding amount changed. Review the allocation.',
-    )
-    check(!a.payouts.some((x) => x.reference === reference), 'Payment reference already used.')
-    const received = l.received + n
-    if (l.role === 'Developer') {
-      const p = by(d.projects, l.id)
-      p.partial = received
-      p.payment = received === l.amount ? 'Received' : 'Eligible'
-      p.transactions.unshift({
-        date: day(),
-        status: n < 0 ? 'Recovery' : received === l.amount ? 'Received' : 'Partial payment',
-        amount: n,
-        reference,
-      })
-      logProject(p, reference + ' · ' + money(n))
-    } else {
-      const p = by(s.payments, l.source)
-      if (l.role === 'Partner') {
-        check(p.direct||received >= p.partnerPaid + (p.transfer?.amount || 0), 'Reconcile transferred funds before recovery.')
-        if(p.direct){p.partnerPaid=received;p.partnerPaidAt=day();p.partnerReference=reference}
-        p.partnerFunded = received
-        p.fundingReference = reference
-        p.fundedAt = day()
-      } else {
-        p.paid = received
-        p.partnerReference ??= p.reference
-        p.partnerPaidAt ??= p.paidAt
-        p.reference = reference
-        p.paidAt = day()
-      }
-    }
-    a.payouts.unshift({ item: l.id, id: uid(), name: l.name, date: day(), amount: n, reference })
-  }
-
 export function ProjectPay({sale,project}){
  const {db,form,commit}=useAdmin()
  const invoice=by(db.a.invoices,sale.id)
  const lines=ledger(db).filter(l=>l.source===project?.id||l.source===db.s.payments.find(r=>r.sale===sale.id)?.id)
  return <div className="pjPay">
  {!invoice?.paidAt&&(fullyPaid(db.a,invoice)?<button className="pjBtn" onClick={()=>commit('Project marked paid · '+sale.id,()=>markPaid(db,invoice,day()))}>Mark project paid</button>:<RecordLinkForInvoice id={sale.id}/>)}
- {lines.map(l=><div className="pjLine" key={l.id}><span>{l.role} · {money(l.amount)}</span>
- {l.available>0?<button className="pjBtn" onClick={()=>form('Record '+l.role+' transfer · '+money(l.available),[ref,['confirm','Type PAID after completing the bank or UPI transfer']],v=>{
- check(v.confirm==='PAID','Complete the transfer in your bank first.')
- return commit('Recorded payment · '+l.name,()=>recordTransfer(db,l,l.available,v.reference))
- },'Record completed transfer')}>Record transfer · {money(l.available)}</button>:<small>{l.received>=l.amount?'Paid':l.lockReason||'Pending approval'}</small>}</div>)}
+ {lines.map(l=><div className="pjLine" key={l.id}><span>{l.role} · {money(l.amount)}{l.received>0&&<small> · Paid {money(l.received)}</small>}</span>
+ {l.available>0?<button className="pjBtn" onClick={()=>manualTransfer({form,commit,db},l)}>Record transfer · {money(l.available)}</button>:<small>{l.received>=l.amount?'Paid':l.lockReason||'Pending approval'}</small>}</div>)}
  </div>
 }
 function RecordLinkForInvoice({id}){

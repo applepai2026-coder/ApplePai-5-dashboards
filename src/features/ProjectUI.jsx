@@ -2,6 +2,7 @@ import {useState,useEffect,useRef,useLayoutEffect,useMemo} from 'react'
 import {Search,Plus,Wallet,CalendarDays,Store,Link2Off,ExternalLink,MessageCircle,Phone,Share2,ChevronRight,LockKeyhole} from 'lucide-react'
 import {motion,LayoutGroup,useReducedMotion} from 'motion/react'
 import {useId} from 'react'
+import {exportRows} from './financeRules'
 import {appUrl} from '../pwa'
 import {mobile} from './mobile'
 import {money,day} from './distributor/data'
@@ -48,16 +49,13 @@ export function DistributorMoney({rows,leads,details}){
  const labels=['Your total earning','Partners pending','Partners paid','Your net profit']
  const list=items.filter(p=>distributorAmounts([p])[tab]>0)
  return <>{details&&<Period value={period} change={set}/>}<MoneyCard labels={labels} values={distributorAmounts(items)}/>
- {details&&<><Tabs value={tab} onChange={pick} options={labels}/><small>Grouped by the date the sale became eligible.</small>
+ {details&&<><Tabs value={tab} onChange={pick} options={labels}/><div className="pjActions"><small>By eligibility date · Total includes partner shares.</small>
+ <button disabled={!items.length} onClick={()=>exportRows('Distributor-'+period,[['Salon','Date',...labels,'Own paid','Own pending'],...items.map(r=>[leads.find(l=>l.id===r.lead)?.name,r.earnedAt,...distributorAmounts([r]),r.paid,r.eligible-r.paid])])}>Download statement</button></div>
  {list.map(p=><div className="pjLine" key={p.id}><span>{leads.find(l=>l.id===p.lead)?.name} · {p.earnedAt}</span><b>{money(distributorAmounts([p])[tab])}</b></div>)}
  {!list.length&&<p>No matching earnings for this period.</p>}</>}</>
 }
 export function downloadStatement(rows,leads,period){
- const quote=x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"'
- const report=[['Salon','Date','Earned INR','Paid INR','Pending INR','Reference'],...rows.map(r=>[leads.find(l=>l.id===r.lead)?.name,r.earnedAt||r.created,r.partnerEligible,r.partnerPaid,Math.max(0,r.partnerEligible-r.partnerPaid),r.partnerReference])]
- const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob(['\ufeff'+report.map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
- a.download='ApplePai-'+period+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ exportRows('Partner-'+period,[['Salon','Date','Earned INR','Paid INR','Pending INR','Reference'],...rows.map(r=>[leads.find(l=>l.id===r.lead)?.name,r.earnedAt||r.created,r.partnerEligible,r.partnerPaid,Math.max(0,r.partnerEligible-r.partnerPaid),r.partnerReference])])
 }
 export function VaultPanel({remote,id}){
  const box=useRef(null),[data,set]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false)

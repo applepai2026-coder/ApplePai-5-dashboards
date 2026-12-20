@@ -4,7 +4,7 @@ import { X, Inbox } from 'lucide-react'
 export const Context = createContext(null)
 export const useAdmin = () => useContext(Context)
 export const opts = (rows) => rows.map((r) => [r.id, r.name])
-export const amount = (max, min = 1) => ['amount', 'Amount (₹)', 'number', undefined, { min, max }]
+export const amount = (max, min = 0.01) => ['amount', 'Amount (₹)', 'number', undefined, { min, max, step:0.01 }]
 export const note = ['reason', 'Reason', 'textarea']
 export function check(ok, text) {
   if (!ok) throw Error(text)

@@ -176,3 +176,7 @@ body .pjBoard .pjTabs button:focus-visible{outline-offset:-3px;outline-color:cur
 }
 @media(max-width:359px){body .pjBoard .pjTools button.pjPrimary{font-size:0;gap:0;width:44px;justify-content:center}.pjMark{display:none}}
 @media(prefers-reduced-motion:reduce){body :is(.pjActions,.pjTabs,.pjCheckout) :is(button,a){transition:none;transform:none}}
+
+@media(min-width:1100px){
+ .adminApp .acBody .fpStats .acStats:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+}

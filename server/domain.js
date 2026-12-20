@@ -1,4 +1,6 @@
 import { isDeepStrictEqual as same } from 'node:util'
+import {checkFinance,personalFinance} from './finance.js'
+import {paise} from '../src/features/financeRules.js'
 import {allocation} from '../src/features/projectRules.js'
 import { mobile } from '../src/features/mobile.js'
 import { randomUUID } from 'node:crypto'
@@ -23,7 +25,7 @@ export function scope(db,me,prefs){
   const {s,d}=db
   const own=prefs.accounts?.[me.id]||{}
   if(me.role==='Admin')return db
-  if(me.role==='Developer')return {...d,projects:d.projects.filter(p=>p.developer===me.id),notices:d.notices.filter(n=>n.developer===me.id),profiles:{[me.id]:d.profiles[me.id]||{}},read:own.read||[],profile:me}
+  if(me.role==='Developer')return {...d,finance:personalFinance(db,me),projects:d.projects.filter(p=>p.developer===me.id),notices:d.notices.filter(n=>n.developer===me.id),profiles:{[me.id]:d.profiles[me.id]||{}},read:own.read||[],profile:me}
   const partner=me.role==='Partner'
   check(partner||me.role==='Distributor',403)
   const teams=s.teams.filter(t=>partner?t.id===me.team:t.distributor===me.id)
@@ -38,6 +40,14 @@ export function scope(db,me,prefs){
     const owner=by(db.a.users,teams[0]?.distributor)
     result.profile={organization:owner?.name||'ApplePai',email:owner?.email||''}
   }
+  result.finance=personalFinance(db,me)
+  // Direct payments have separate bank references. The other recipient only needs the totals.
+  result.payments=result.payments.map(row=>{
+    if(!row.direct)return row
+    const copy={...row}
+    for(const key of partner?['reference','fundingReference']:['partnerReference','fundingReference'])delete copy[key]
+    return copy
+  })
   result.alerts=s.alerts.filter(a=>a.recipient===me.id)
   return result
 }
@@ -152,7 +162,7 @@ function finances(before,db){
     const sale=by(s.deals,p.sale)
     check(sale?.status==='Approved'&&sale.partner===p.partner&&sale.team===p.team&&sale.lead===p.lead&&p.amount===allocation(sale).amount&&p.partnerAmount===allocation(sale).partnerAmount)
     const old=by(before.s.payments,p.id)
-    if(old)check(!!p.direct===!!old.direct)
+    if(old)check(!!p.direct===!!old.direct&&p.sale===old.sale&&p.partner===old.partner&&p.team===old.team)
     check((p.direct?p.partnerPaid===p.partnerFunded:p.partnerPaid===(old?.partnerPaid||0))&&p.partnerPaid<=p.partnerFunded&&same(p.transfer,old?.transfer))
     ledger.set(p.id+'Distributor',[p.paid,p.amount,!p.lockReason&&old?.earnedAt])
     ledger.set(p.id+'Partner',[p.partnerFunded,p.partnerAmount,!p.lockReason&&old?.earnedAt])
@@ -161,6 +171,7 @@ function finances(before,db){
     const old=by(before.d.projects,p.id)
     check(!projects.has(p.sale))
     projects.add(p.sale)
+    if(old?.status==='Completed')check(p.status==='Completed'&&old.developer===p.developer&&old.fee===p.fee)
     if(old?.handover)check(same(p.handover,old.handover))
     check(p.fee===(p.selfDevelopment?0:CRM.developer)&&(!p.selfDevelopment||a.users.some(u=>u.id===p.developer&&u.role==='Admin'))&&by(s.deals,p.sale)?.status==='Approved')
     if(p.status==='Completed')check(['Submitted','Completed'].includes(old?.status))
@@ -176,7 +187,7 @@ function finances(before,db){
       check(ledger.get(r.item)[2]&&r.reference?.trim())
     }
   }
-  for(const [id,[total,max]] of ledger)check(total>=0&&total<=max&&total===a.payouts.filter(r=>r.item===id).reduce((n,r)=>n+r.amount,0))
+  for(const [id,[total,max]] of ledger)check(total>=0&&total<=max&&paise(total)===a.payouts.filter(r=>r.item===id).reduce((n,r)=>n+paise(r.amount),0))
 }
 export function merge(db,me,prefs,input){
   const view=scope(db,me,prefs)
@@ -225,6 +236,7 @@ export function merge(db,me,prefs,input){
   if(admin){
     check(next.a.users.some(u=>u.id==='admin'&&u.role==='Admin'))
     finances(db,next)
+    checkFinance(db,next,me)
   }
   else reconcile(next)
   return next

@@ -1,3 +1,5 @@
+import {exportRows} from '../financeRules'
+import {PersonalFinance} from '../PersonalFinance'
 import { load } from '../admin/model'
 import { CRM } from '../business'
 import {InstallButton} from '../../components/Install'
@@ -40,7 +42,15 @@ const byDate = (a, b) => b.date.localeCompare(a.date) || (b.time || 0) - (a.time
 const total = (rows) => rows.reduce((n, p) => n + p.fee, 0)
 function Earnings({ projects }) {
   const [spot, select] = useState(4)
-  const { approved, earned, received, pending } = feeSummary(projects)
+  const [period,setPeriod]=useState(day().slice(0,7)),[all,toggle]=useState(true)
+  const { approved } = feeSummary(projects)
+  const date=p=>p.transactions.find(t=>t.status==='Approved')?.date||''
+  const rows=approved.filter(p=>all||date(p).startsWith(period))
+  const {earned,received,pending}=feeSummary(rows)
+  const download=()=>exportRows('Developer-'+(all?'All':period),[['Project','Approval date','INR','Received','Pending'],...rows.map(p=>{
+    const balance=feeSummary([p])
+    return [p.name,date(p),p.fee,balance.received,balance.pending]
+  })])
   const months = [-4, -3, -2, -1, 0].map((i) => ({
     label: new Date(month(i) + '-01').toLocaleDateString('en-IN', { month: 'short' }),
     amount: total(
@@ -50,6 +60,9 @@ function Earnings({ projects }) {
     ),
   }))
   return (
+    <><div className="pjActions"><button onClick={()=>toggle(!all)}>{all?'Filter by approval date':'All dates'}</button>
+      {!all&&<Period value={period} change={setPeriod}/>}<button disabled={!rows.length} onClick={download}>Download statement</button>
+    </div>
     <div className="dvBox dvFinance">
       <div className="dvWallet">
         <div className="dvLine">Approved earnings <IndianRupee /></div>
@@ -81,7 +94,7 @@ function Earnings({ projects }) {
           ))}
         </div>
       </section>
-    </div>
+    </div></>
   )
 }
 export default function Developer({ preview, remote }) {
@@ -517,6 +530,7 @@ export default function Developer({ preview, remote }) {
                         {section === 'earnings' && (
                           <>
                             <Earnings projects={projects} />
+                            <PersonalFinance remote={remote}/>
                             <h2>Project fees</h2>
                             <p>{money(CRM.developer)} per project after Admin approves delivery. Open a project for payment references.</p>
                           </>

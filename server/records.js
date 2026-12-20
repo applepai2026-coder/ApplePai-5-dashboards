@@ -3,6 +3,14 @@ import {groups,check} from './domain.js'
 
 // Keep scope() as the final permission boundary even for prefiltered reads.
 export async function readRecords(sql,me){
+  const scoped=await readBusiness(sql,me)
+  if(me.role==='Admin')return scoped
+  const personal=await sql`select * from applepai_ops.records
+    where (kind='expenses' and body->>'claimant'=${me.id})
+       or (kind='payouts' and (body->>'payee'=${me.id} or body->>'payee' is null)) order by position,id`
+  return [...scoped,...personal]
+}
+async function readBusiness(sql,me){
   if(me.role==='Admin')return sql`select * from applepai_ops.records order by position,id`
   if(me.role==='Developer')return sql`select * from applepai_ops.records
     where kind in ('projects','notices') and body->>'developer'=${me.id} order by position,id`

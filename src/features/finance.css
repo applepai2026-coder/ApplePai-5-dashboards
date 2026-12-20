@@ -1,0 +1,43 @@
+.fpPanel {
+  display:grid;
+  min-width:0;
+  grid-template-columns:minmax(0,1fr);
+  gap:14px;
+  margin-block:18px;
+  padding:clamp(15px,2.2vw,25px);
+  background:var(--surface);
+  border:1px solid var(--pj-edge);
+  box-shadow:0 2px 4px #19134e05,0 12px 30px #25165a08;
+  border-radius:24px;
+  font-variant-numeric:tabular-nums;
+}
+.fpPanel .pjTabs,.fpPanel .pjPeriod,.fpPanel p,.fpPanel h3{margin:0}
+.fpPanel h3,.fpFlag,.fpBetween{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fpPanel h3{font-size:18px;letter-spacing:-.025em}
+.fpPanel h3 svg,.fpFlag{color:var(--accent)}
+.fpBetween{justify-content:space-between}
+.fpBetween b{flex:1;min-width:100px}
+.fpPanel small,.fpPanel p,.fpTotals span{color:var(--muted);font-size:13px;line-height:1.5}
+.fpTotals{display:grid;grid-template-columns:1fr 1fr;gap:14px;border-radius:17px;background:var(--pj-soft);padding:16px}
+.fpTotals b{display:block;color:var(--ink);font-size:clamp(18px,2vw,23px);letter-spacing:-.03em}
+.fpEntry{display:grid;gap:6px;padding-top:15px;border-top:1px solid var(--pj-edge);font-size:14px}
+.fpEntry,.fpTotals{overflow-wrap:anywhere;min-width:0}
+.fpFlag{font-weight:600;font-size:12px}
+.fpEntry .pjBtn{justify-self:start}
+.fpPanel button:disabled{opacity:.55;cursor:default}
+.fpPanel .pjForm fieldset{display:grid;min-width:0;padding:0;border:0;margin:0;gap:12px}
+.fpPanel .pjForm fieldset label{font-size:14px}
+.fpPanel .pjForm fieldset :is(input,textarea,select){width:100%;font-size:16px}
+.fpPanel .apDialog[open]{max-height:88dvh;max-width:min(440px,94vw);overscroll-behavior:contain}
+.fpPanel .pjForm button{margin:0}
+.fpPanel .pjForm .apQuiet{background:var(--pj-soft);color:var(--ink)}
+.fpPanel .pjForm button:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+.fpPanel .pjForm [role=alert]{color:light-dark(#9e2637,#ffadb8)}
+body .acBody .pjBalance .pjMoney[data-size="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+@container (max-width:760px){
+ body .pjBalance .pjMoney[data-size="3"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:440px){
+ body .fpPanel .pjBtn{font-size:12px;padding-inline:11px}
+ body .fpPanel .pjTabs button[aria-pressed]{font-size:12px;padding-inline:9px}
+}

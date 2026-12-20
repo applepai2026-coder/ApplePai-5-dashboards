@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto'
 import {check} from './domain.js'
 
 export function writeKey(actor,body){
-  if(!['save','upload','project'].includes(body.op)||body.requestId===undefined)return null
+  if(!['save','upload','project','expense'].includes(body.op)||body.requestId===undefined)return null
   check(typeof body.requestId==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId))
   const digest=createHash('sha256').update(JSON.stringify([actor,body])).digest('hex')
   return {actor,id:body.requestId,digest}

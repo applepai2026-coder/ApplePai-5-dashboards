@@ -175,6 +175,7 @@ export default function Business({role,children}){
   }
   const remote={...snapshot,refresh,previewStorage:request,
     account:<button className="pjBtn" type="button" onClick={()=>account.current.showModal()}><ShieldCheck aria-hidden="true"/>Account & security</button>,
+    expense:args=>request({...args,op:'expense'}),
     project:args=>request({...args,op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     link:id=>request({op:'link',id}),
     vault:(id,action,value)=>request({op:'vault',id,action,value}),
@@ -195,7 +196,7 @@ export default function Business({role,children}){
       const changes=changesFor(role,snapshot.data,data)
       if(!changes.length){dirty.current.clear();return}
       await request({op:'save',revision:snapshot.revision,changes,requestId:crypto.randomUUID()})
-      say('Saved')
+      if(role!=='Admin')say('Saved')
     },
     upload:async(file,folder)=>{
       if(file.size>3000000)throw Error('Choose a file up to 3 MB.')

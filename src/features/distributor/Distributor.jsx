@@ -1,3 +1,4 @@
+import {PersonalFinance} from '../PersonalFinance'
 import { load } from '../admin/model'
 import { successful } from '../business'
 import { appUrl } from '../../pwa'
@@ -406,7 +407,7 @@ export default function Distributor({ preview, remote }) {
                 {type==='projects'&&<>
                   <ProjectBoard key={location.key} trigger={location.state?.new} remote={remote} db={{...db,leads:data.leads}} role="Distributor" openTask={({lead})=>show('leads',lead)}/>
                   <div className="pjActions">{salesPages.map((x,i)=><button key={x} onClick={()=>go(x)}>{salesTabs[i]}</button>)}</div></>}
-                {type==='payments'&&<DistributorMoney rows={data.payments} leads={data.leads} details/>}
+                {type==='payments'&&<><DistributorMoney rows={data.payments} leads={data.leads} details/><PersonalFinance remote={remote}/></>}
                 {type && type!=='projects'&&(type!=='payments'||data.payments.some(p=>!p.direct)) && <Operations key={location.key} type={type} initial={filter} />}
                 {page === 'Notifications' && (
                   <div className="dCard">

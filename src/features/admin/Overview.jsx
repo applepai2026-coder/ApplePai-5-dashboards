@@ -146,7 +146,7 @@ export function Overview() {
           </select>
         </div>
       </div>
-      <MoneyCard labels={['Total revenue','Paid amount','Pending amount','Project expenses','Net profit']} values={[f.settled,f.payouts,f.pending,a.expenses.filter(e=>e.status==='Approved'&&e.project!=='overhead'&&e.date.startsWith(prefix)).reduce((n,e)=>n+e.amount,0),f.profit]}/>
+      <MoneyCard labels={['Total revenue','Paid amount','Pending amount','Project expenses','Net profit']} values={[f.settled,f.payouts,f.pending,f.projectCosts,f.profit]}/>
       <div className="acKeyStats">
         <Stats items={cards} />
       </div>

@@ -1,3 +1,4 @@
+import {PersonalFinance} from '../PersonalFinance'
 import {ProjectBoard,SharePayment,SiteActions,Tabs,Period,downloadStatement} from '../ProjectUI'
 import { appUrl } from '../../pwa'
 import { Segmented } from '../../components/Controls'
@@ -721,14 +722,14 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                   <h2>Commission statement</h2>
                   <button onClick={()=>downloadStatement(periodRows,leads,period)}>Download statement</button>
                 </div>
-                <Tabs options={["Pending amount","Paid amount"]} value={earnTab} onChange={chooseEarn}/><p>Grouped by eligibility date. Locked sales appear by request date.</p>
+                <Tabs options={["Pending amount","Paid amount"]} value={earnTab} onChange={chooseEarn}/><p>Grouped by the date Admin confirmed full payment.</p>
                 <Cards
                   rows={periodRows.filter(r=>earnTab?r.partnerPaid>0:r.partnerEligible>r.partnerPaid)}
                   render={(r) => (
                     <>
                       <div className="pLine">
                         <b>{salon(r.lead).name}</b>
-                        {money(r.partnerPaid)} received
+                        {earnTab?money(r.partnerPaid)+" received":money(r.partnerEligible-r.partnerPaid)+" pending"}
                       </div>
                       <p>
                         {r.reversed
@@ -742,6 +743,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                     </>
                   )}
                 />
+                <PersonalFinance remote={remote}/>
               </>
             ) : (
               <>

@@ -1,7 +1,12 @@
 import { CRM } from '../business.js'
 export const day = (offset = 0) =>
   new Date(Date.now() + 19800000 + offset * 86400000).toISOString().slice(0, 10)
-export const money = (n) => '₹' + Number(n).toLocaleString('en-IN')
+const whole = new Intl.NumberFormat('en-IN',{maximumFractionDigits:0})
+const fractional = new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
+export const money = n => {
+  const value=Math.round(Number(n)*100)/100
+  return '₹'+(Number.isInteger(value)?whole:fractional).format(value||0)
+}
 export const dateText = (date) =>
   new Date(date + 'T12:00').toLocaleDateString('en-IN', {
     day: 'numeric',

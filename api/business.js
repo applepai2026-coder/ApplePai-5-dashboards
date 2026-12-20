@@ -1,3 +1,4 @@
+import {claimExpense} from '../server/finance.js'
 import {projectAction,handover} from '../server/projects.js'
 import {shareLink,enabled} from '../server/checkout.js'
 import {vault} from '../server/vault.js'
@@ -16,7 +17,7 @@ import {readRecords,sync} from '../server/records.js'
 import {writeKey,receipt,acknowledge} from '../server/receipts.js'
 let pool
 const env=process.env
-const folders={Admin:'expenses',Partner:'visits quotes',Developer:'projects'}
+const folders={Admin:'expenses',Partner:'visits quotes expenses',Developer:'projects expenses',Distributor:'expenses'}
 function validate(value){
   if(typeof value==='string')check(value.length<=16000&&!/data:[^,]{0,128},|blob:https?:|[A-Za-z0-9+/]{512}/i.test(value))
   if(value&&typeof value==='object')for(const [key,item] of Object.entries(value)){
@@ -67,14 +68,15 @@ export default async function business(req,res){
       check(step==='ready'||(step==='password'&&body.op==='changePassword'),403)
       let version=Number(revision)
       if(reading&&body.revision===version)return {unchanged:true}
-      const workflow=body.op==='project'
-      if(workflow){validate(body);check(['Admin','Distributor'].includes(me.role),403)}
+      const expense=body.op==='expense'
+      const workflow=body.op==='project'||expense
+      if(workflow){validate(body);check(expense?me.role!=='Admin':['Admin','Distributor'].includes(me.role),403)}
       const key=writeKey(user.id,body)
       if(key&&body.op==='upload')
         await sql`select pg_advisory_xact_lock(hashtextextended(${user.id+key.id},0))`
       const replay=await receipt(sql,key)
       if(replay&&body.op==='upload')return {mediaId:replay.media_id}
-      const needsView=['load','save','inspect','download','project','link'].includes(body.op)
+      const needsView=['load','save','inspect','download','project','expense','link'].includes(body.op)
       const prefs=needsView?(await sql`select preferences from applepai_ops.workspace where singleton`)[0].preferences:{}
       const full=(body.op==='save'||workflow)&&!replay
       const directory=['accountInfo','endSessions','reset','inspect'].includes(body.op)||(body.op==='load'&&!!body.inspectId)
@@ -167,7 +169,15 @@ export default async function business(req,res){
         await acknowledge(sql,key,version,id)
         return {mediaId:id}
       }
-      if(workflow){
+      if(expense){
+        check(key,400)
+        if(body.mediaId){
+          const proof=await sql`select id from applepai_ops.media where id=${body.mediaId} and owner_id=${user.id} and folder='expenses'`
+          check(proof.length,403)
+          check(!db.a.expenses.some(e=>e.mediaId===body.mediaId),409)
+        }
+        claimExpense(db,view,me,body)
+      }else if(workflow){
         check(body.revision===version,409)
         const next=structuredClone(db)
         if(body.action==='handover')handover(next,me,body)

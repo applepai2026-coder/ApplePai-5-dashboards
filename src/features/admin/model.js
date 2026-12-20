@@ -1,8 +1,9 @@
+import {expenseSummary,referenceUsed,validMoney,paise,sumMoney} from '../financeRules.js'
 import {allocation} from '../projectRules.js'
 import { CRM, paid, reconcile, successful, fullyPaid } from '../business.js'
 export { paid } from '../business.js'
 import { partnerPreview } from '../partner/preview.js'
-import { key, day } from '../distributor/data.js'
+import { key, day, money } from '../distributor/data.js'
 import { initial, storageKey, late, month } from '../developer/model.js'
 
 export const uid = () => crypto.randomUUID()
@@ -193,13 +194,13 @@ export function ledger({ s, d, a }) {
   return rows.map((r) => ({
     ...r,
     available: Math.max(
-      0,
+      0, paise(
       r.eligible -
         r.received -
         sum(
           a.requests.filter((q) => q.item === r.id && pending(q)),
           (q) => q.amount,
-        ),
+        ))/100,
     ),
   }))
 }
@@ -209,7 +210,7 @@ export function financial(db, prefix = '') {
   const sales = s.deals.filter((r) => approved(r) && match(r.created))
   const booked = sum(sales, (r) => r.price)
   const settled = sum(s.deals.filter(r => successful(r) && match(r.paidAt)), r => r.price)
-  const receipts = sum(
+  const receipts = sumMoney(
     a.receipts.filter((r) => match(r.date) && r.status === 'Verified'),
     (r) => r.amount,
   )
@@ -226,16 +227,14 @@ export function financial(db, prefix = '') {
     fees.filter((r) => r.role === 'Developer'),
     (r) => r.amount,
   )
-  const expenses = sum(
-    a.expenses.filter((r) => approved(r) && match(r.date)),
-    (r) => r.amount,
-  )
+  const costs = expenseSummary(a.expenses,prefix)
+  const expenses = costs.approved
   const gross = settled - commissions - developers
-  const payouts = sum(
+  const payouts = sumMoney(
     a.payouts.filter((r) => match(r.date)),
     (r) => r.amount,
   )
-  const historical = sum(
+  const historical = sumMoney(
     fees,
     (r) =>
       r.received -
@@ -245,7 +244,12 @@ export function financial(db, prefix = '') {
       ),
   )
   return {
-    payouts,
+    payouts:paise(payouts+historical)/100,
+    reimbursements:costs.reimbursed,
+    dueExpenses:costs.due,
+    overhead:costs.overhead,
+    projectCosts:costs.projects,
+    paidExpenses:costs.paid,
     booked,
     settled,
     receipts,
@@ -254,11 +258,29 @@ export function financial(db, prefix = '') {
     developers,
     expenses,
     gross,
-    profit: gross - expenses,
-    pending: sum(fees, (r) => Math.max(0, r.eligible - r.received)),
-    recovery: sum(fees, (r) => Math.max(0, r.received - r.eligible)),
-    cash: receipts - payouts - historical - expenses,
+    profit: paise(gross - expenses)/100,
+    pending: sumMoney(fees, (r) => Math.max(0, r.eligible - r.received)),
+    recovery: sumMoney(fees, (r) => Math.max(0, r.received - r.eligible)),
+    cash: paise(receipts - payouts - historical - costs.paid - costs.reimbursed)/100,
   }
+}
+export function projectAccounts(db,prefix=''){
+  const {s,a,d}=db
+  const fees=ledger(db)
+  return a.invoices.filter(i=>i.date.startsWith(prefix)).map(i=>{
+    const project=d.projects.find(p=>p.sale===i.id)
+    const lead=by(s.leads,i.lead)
+    const allocation=s.payments.find(row=>row.sale===i.id)
+    const lines=fees.filter(l=>l.source===allocation?.id||l.source===project?.id)
+    const paidIn=paid(a,i.id)
+    const cost=sumMoney(a.expenses.filter(e=>approved(e)&&e.project&&(e.project===project?.id||e.project===lead?.id)))
+    const due=sumMoney(lines,l=>Math.max(0,l.eligible-l.received))
+    const earned=sumMoney(lines,l=>l.eligible)
+    return {id:i.id,name:lead?.name||i.id,received:paidIn,balance:paise(i.amount-paidIn)/100,
+      marketing:sumMoney(lines.filter(l=>l.role!=='Developer'),l=>l.eligible),
+      development:sumMoney(lines.filter(l=>l.role==='Developer'),l=>l.eligible),
+      cost,due,profit:paise((i.paidAt?i.amount:0)-earned-cost)/100}
+  })
 }
 export function queues(db) {
   const { s, d, a } = db
@@ -275,6 +297,7 @@ export function queues(db) {
     ['Project blockers', 'projects', d.projects.filter(p =>
       active(p) && p.blockers.some(b => !b.closed && !b.feedback))],
     ['Expense approvals', 'expenses', a.expenses.filter(pending)],
+    ['Expense reimbursements','expenses',a.expenses.filter(e=>e.claimant&&approved(e)&&!e.reimbursement)],
     ['Overdue projects', 'projects', d.projects.filter(late)],
   ]
 }
@@ -310,3 +333,40 @@ export function approveSale(db, deal) {
   reconcile(db)
   s.alerts.unshift({ recipient:deal.partner,text: 'Conversion approved · ' + by(s.leads, deal.lead).name, page: 'Conversions' })
 }
+
+export function recordTransfer(db,l,n,reference,details={}){
+    const {a,s,d}=db
+    reference=reference.trim()
+    const date=details.date||day()
+    if(!reference||!validMoney(n))throw Error('Enter a valid reference and an amount to two decimal places.')
+    if(referenceUsed(a,reference))throw Error('Payment reference already used.')
+    const received=(paise(l.received)+paise(n))/100
+    if(received<0||n>0&&received>l.eligible)throw Error('The balance changed. Review the amount.')
+    if (l.role === 'Developer') {
+      const p = by(d.projects, l.id)
+      p.partial = received
+      p.payment = received === l.amount ? 'Received' : 'Eligible'
+      p.transactions.unshift({
+        date,
+        status: n < 0 ? 'Recovery' : received === l.amount ? 'Received' : 'Partial payment',
+        amount: n,
+        reference,
+      })
+      logProject(p, reference + ' · ' + money(n))
+    } else {
+      const p = by(s.payments, l.source)
+      if (l.role === 'Partner') {
+        if(!p.direct&&received<p.partnerPaid+(p.transfer?.amount||0))throw Error( 'Reconcile transferred funds before recovery.')
+        if(p.direct){p.partnerPaid=received;p.partnerPaidAt=date;p.partnerReference=reference}
+        p.partnerFunded = received
+        p.fundingReference = reference
+        p.fundedAt = date
+      } else {
+        p.paid = received
+        if(!p.direct){p.partnerReference ??= p.reference;p.partnerPaidAt ??= p.paidAt}
+        p.reference = reference
+        p.paidAt = date
+      }
+    }
+    a.payouts.unshift({ ...details,item: l.id, id: uid(), name: l.name, date, amount: n, reference })
+  }
