@@ -5,7 +5,7 @@ import {ResetAccess} from '../ManageAccess'
 import { CRM, approveDelivery, fullyPaid, markPaid, successful } from '../business'
 import { assignmentStatus } from '../distributor/sales'
 import { useSearchParams } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { day, money, dateText, states, stages } from '../distributor/data'
 import { late, progress } from '../developer/model'
 import { roles, by, uid, approved, pending, approveSale, active, logProject } from './model'
@@ -596,6 +596,10 @@ function HandoverCodes({record}){
  {record.links.map(r=><button key={r.role} type="button" onClick={()=>download(r)}>Download {r.role} QR</button>)}{error&&<small role="alert">{error}</small>}</div>
 }
 export function Projects() {
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    if (params.has('create')) setParams(prev => { prev.delete('create'); return prev }, { replace:true })
+  }, [params, setParams])
   const {remote}=useAdmin()
   const {
     db,
@@ -689,7 +693,7 @@ export function Projects() {
   }
   return (
     <>
-      {!focus&&<ProjectBoard db={db} remote={remote} role="Admin" extra={({sale},project)=>sale&&<>
+      {!focus&&<ProjectBoard db={db} remote={remote} role="Admin" trigger={params.has('create')} initialLead={params.get('lead')} extra={({sale},project)=>sale&&<>
         {sale.status==='Pending'&&<div className="pjActions">
           <button className="pjPrimary" onClick={()=>form('Approve conversion · '+by(s.leads,sale.lead).name,
             [['price','Agreed CRM price (₹)','number',CRM.price,{readOnly:true}]],

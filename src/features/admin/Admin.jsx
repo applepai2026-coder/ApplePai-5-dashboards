@@ -16,29 +16,38 @@ import {
   Search,
   X,
   Eye,
+  Ellipsis, Bug, LockKeyhole, Settings,
 } from 'lucide-react'
 import { day } from '../distributor/data'
 import { load, persist, uid, people, by, queues } from './model'
 import { Context, Form, Tabs } from './ui'
-import { Overview, Approvals } from './Overview'
+import { Overview, Approvals, ProjectTools, More } from './Overview'
 import { Users as Directory, Teams, Leads, Sales, Projects } from './Operations'
 import { Finance, Commissions, Expenses, Invoices } from './Finance'
 import { CMS, Messages, Security, deliver } from './Platform'
 import { LayoutGroup, MotionConfig, motion } from 'motion/react'
 import { ThemeSwitch } from '../../components/ui'
 import './admin.css'
+import './home.css'
 const Distributor = lazy(() => import('../distributor/Distributor'))
 const Partner = lazy(() => import('../partner/Partner'))
 const Developer = lazy(() => import('../developer/Developer'))
 const menu = [
-  ['overview', 'Overview', LayoutDashboard],
-  ['approvals', 'Approvals', Inbox],
-  ['users', 'People', Users],
-  ['sales', 'Sales', TrendingUp],
+  ['overview', 'Home', LayoutDashboard],
   ['projects', 'Projects', Folders],
+  ['users', 'People', Users],
   ['finance', 'Finance', Wallet],
+  ['more', 'More', Ellipsis],
+  ['approvals', 'Approvals', Inbox],
+  ['sales', 'Sales', TrendingUp],
+  ['bugs', 'Bugs', Bug],
+  ['credentials', 'Credentials', LockKeyhole],
+  ['settings', 'Settings', Settings],
 ]
 const areas = {
+  more: { more: ['More', More] },
+  bugs: { bugs: ['Bugs', ProjectTools] },
+  credentials: { credentials: ['Credentials', ProjectTools] },
   overview: { overview: ['Overview', Overview] },
   approvals: { approvals: ['Approvals', Approvals] },
   users: { users: ['Accounts', Directory], teams: ['Teams & territories', Teams] },
@@ -133,6 +142,7 @@ export default function Admin({remote}) {
     trigger = useRef(null)
   const route = routes.find(r => r.slug === (aliases[page] || page)) || routes[0]
   const { area, Page } = route
+  const mobileArea = area === 'sales' ? 'projects' : menu.slice(0,4).some(([id])=>id===area) ? area : 'more'
   const title = menu.find(([slug]) => slug === area)?.[1] || 'Settings'
   const sections = Object.entries(areas[area])
   useEffect(() => {
@@ -356,7 +366,7 @@ export default function Admin({remote}) {
                 <span>ApplePai</span>
               </Link>
               <section>
-                {menu.map(([slug, label, Icon]) => (
+                {menu.filter(([slug])=>slug!=='more').map(([slug, label, Icon]) => (
                   <div key={slug}>
                     <button title={label} aria-label={label}
                       aria-current={area === slug ? 'page' : undefined}
@@ -370,7 +380,7 @@ export default function Admin({remote}) {
                 ))}
               </section>
               <div className="acIdentity">
-                <b>{by(a.users, 'admin').name}</b>
+                <b>{remote?.me.name || by(a.users, 'admin')?.name || 'Admin'}</b>
                 <p>Founder & Super Admin</p>
               </div>
             </aside>
@@ -386,7 +396,7 @@ export default function Admin({remote}) {
                   <Menu className="acPhone" />
                   <PanelLeft className="acDesktop" />
                 </button>
-                <b>Admin console</b>
+                <b>ApplePai Admin</b>
                 <div
                   className="acSearch"
                   onKeyDown={navigateResults}
@@ -424,8 +434,7 @@ export default function Admin({remote}) {
                   <em>{count}</em>
                 </button>
                 <button className="acAvatar" aria-label="Admin settings" onClick={() => go('settings')}>
-                  {by(a.users, 'admin')
-                    .name.split(' ')
+                  {(remote?.me.name || by(a.users, 'admin')?.name || 'Admin').split(' ')
                     .slice(0, 2)
                     .map((s) => s[0])
                     .join('')}
@@ -460,16 +469,16 @@ export default function Admin({remote}) {
               aria-label="Admin shortcuts"
               inert={drawer || undefined}
             >
-              {menu.filter(([slug]) => slug !== 'users').map(([slug, , Icon], i) => {
+              {menu.slice(0,5).map(([slug, label, Icon]) => {
                 return (
                   <button
                     key={slug}
-                    aria-current={area === slug ? 'page' : undefined}
+                    aria-current={mobileArea === slug ? 'page' : undefined}
                     onClick={() => go(slug)}
                   >
                     <Icon />
-                    {area === slug && <motion.i layoutId="bottom" className="acPill" />}
-                    {['Home', 'Approvals', 'Sales', 'Projects', 'Finance'][i]}
+                    {mobileArea === slug && <motion.i layoutId="bottom" className="acPill" />}
+                    {label}
                   </button>
                 )
               })}

@@ -98,7 +98,7 @@ export function SharePayment({remote,sale,number}){
  <button className="pjPrimary" disabled={busy} onClick={async()=>{wait(true);try{const r=await remote.link(sale.id);if(r.disabled)fail('Online payments are not enabled yet.');else set(appUrl('/pay')+'#'+r.link)}catch(e){fail(e.message)}finally{wait(false)}}}>Payment link · ₹60,000</button>}
  {error&&<small role="status">{error}</small>}</div>
 }
-export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
+export function ProjectBoard({db,remote,role,extra,openTask,trigger=0,initialLead=null}){
  const admin=role==='Admin',dist=role==='Distributor',s=admin?db.s:db
  const people=admin?db.a.users.filter(u=>u.role==='Distributor'&&u.status==='Active'):s.partners.filter(u=>u.status==='Active')
  const all=useMemo(()=>pipeline(s),[s]).slice()
@@ -107,7 +107,7 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0}){
  const offset=admin?0:1
  const [seller,chooseSeller]=useState(''),[tab,pick]=useState(null),[dialog,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState(''),[query,search]=useState('')
  const box=useRef(null)
- const [focus,follow]=useState(null)
+ const [focus,follow]=useState(initialLead)
  const selected=all.find(x=>x.lead.id===focus)
  const current=selected?selected.stage-offset:tab??(all.length?Math.max(0,all.reduce((n,r)=>Math.min(n,r.stage-offset),options.length-1)):0)
  const rows=all.filter(x=>x.stage===current+offset&&[x.lead.name,x.lead.owner,x.lead.phone].join(' ').toLowerCase().includes(query.toLowerCase()))

@@ -1,14 +1,153 @@
-import {MoneyCard} from '../ProjectUI'
-import { successful } from '../business'
-import { useState } from 'react'
+import { useEffect, useState, useRef, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { motion } from 'motion/react'
-import { Users, TrendingUp, Folders, Wallet, ArrowRight, ChevronRight } from 'lucide-react'
-import { money, day } from '../distributor/data'
-import { late, month } from '../developer/model'
-import { financial, active, by, queues } from './model'
-import { Stats, Info, List, RecordLink, useAdmin } from './ui'
-import { Chart } from './Finance'
+import { motion, useReducedMotion } from 'motion/react'
+import { Plus, Bug, LockKeyhole, Inbox, ChevronRight, ChevronLeft, Pause, Play, Wallet, Settings, TrendingUp, Bell, History, Users, FolderOpen } from 'lucide-react'
+import { money, day, dateText } from '../distributor/data'
+import { by, queues } from './model'
+import { Info, List, RecordLink, useAdmin } from './ui'
+import { VaultPanel, VaultRequests } from '../ProjectUI'
+import { InstallButton } from '../../components/Install'
+import { workQueues, periodStats } from './home'
+
+const bugCount = p => (p.bugs || []).filter(b=>!b.fixedAt).length
+const names = ['Financial overview','Project overview','Business analytics']
+const colors = ['#fff','#ffc579','#62f3da']
+
+function Analytics({points,change}) {
+  const [index, pick] = useState(null)
+  const i = Math.min(index ?? points.length-1, points.length-1)
+  const values = points.flatMap(p=>p.values)
+  const lo = Math.min(0,...values), hi = Math.max(1,...values)
+  const x = j=>300*j/(points.length-1)
+  const y = v=>77-71*(v-lo)/(hi-lo)
+  return <div className="ahAnalytics">
+    <strong>Business analytics</strong>
+    <small>Revenue {change>0?'+':''}{money(change)} vs previous {points.length===12?'year':'month'}</small>
+    <div className="ahPlot">
+      <svg viewBox="0 0 300 84" preserveAspectRatio="none" aria-hidden="true">
+        {[6,41,77].map(v=><path key={v} d={'M0 '+v+'h300'} stroke="#ffffff36"/>)}
+        {colors.map((color,k)=><polyline key={color} fill="none" stroke={color} vectorEffect="non-scaling-stroke" strokeWidth="2" strokeLinejoin="round" points={points.map((p,j)=>x(j)+','+y(p.values[k])).join(' ')}/>)}
+        <path d={'M'+x(i)+' 0v84'} stroke="white" strokeDasharray="3 4"/>
+      </svg>
+      <input aria-label="Inspect chart" type="range" min="0" max={points.length-1} value={i} onChange={e=>pick(+e.target.value)} aria-valuetext={points[i].label+' '+points[i].values.map(money).join(', ')}/>
+    </div>
+    <div className="ahLegend"><b>{points.length>12?'Day ':''}{points[i].label}</b>{['Revenue','Expenses','Profit'].map((name,k)=><span key={name}><small style={{color:colors[k]}}>{name}</small><b>{money(points[i].values[k])}</b></span>)}</div>
+  </div>
+}
+
+function Slides({period,lists,select}) {
+  const {db} = useAdmin()
+  const {stats:f,points,change} = useMemo(()=>periodStats(db,period),[db,period])
+  const [slide,set] = useState(0)
+  const reduced = useReducedMotion()
+  const [paused,pause] = useState(false)
+  const [busy,hold] = useState(false)
+  const start = useRef()
+  const move = delta=>set(n=>(n+delta+3)%3)
+  useEffect(()=>{
+    if(paused||busy||reduced)return
+    const timer=setInterval(()=>{if(!document.hidden)move(1)},5000)
+    return ()=>clearInterval(timer)
+  },[paused,busy,reduced,slide])
+  return <section className="ahHero" aria-label="Business summaries" aria-roledescription="carousel"
+    onTouchStart={e=>{start.current=e.target.closest('input')?null:e.touches[0];hold(true)}}
+    onTouchCancel={()=>{hold(false);start.current=null}}
+    onTouchEnd={e=>{
+      hold(false)
+      if(!start.current)return
+      const end=e.changedTouches[0],dx=start.current.clientX-end.clientX
+      if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(end.clientY-start.current.clientY))move(Math.sign(dx))
+      start.current=null
+    }}
+    onFocus={e=>{if(e.target.matches(':focus-visible, input'))pause(true)}}>
+    <motion.div className="ahTrack" animate={{x:-slide*100+'%'}} initial={false} transition={reduced?{duration:0}:{type:'spring',stiffness:275,damping:32}}>
+      <div inert={slide!==0} className="ahSlide">
+        <strong>Total revenue <Wallet/></strong><div className="ahAmount">{money(f.settled)}</div>
+        <div className="ahAmounts">{[['Paid amount',f.payouts],['Pending amount',f.pending],['Project expenses',f.projectCosts],['Net profit',f.profit]].map(([label,value])=><div key={label}><small>{label}</small><b>{money(value)}</b></div>)}</div>
+      </div>
+      <div inert={slide!==1} className="ahSlide">
+        <strong>Project overview <small>All dates</small></strong>
+        <div className="ahNumbers">{['Unassigned','Started','Ready for payment','Development','Submitted','Delivered'].map(k=><button key={k} onClick={()=>select(k)}><small>{k}</small><b>{lists[k].length}</b></button>)}</div>
+      </div>
+      <div inert={slide!==2} className="ahSlide"><Analytics key={period} {...{points,change}}/></div>
+    </motion.div>
+    <div className="ahControls">
+      <button aria-label="Previous slide" onClick={()=>move(-1)}><ChevronLeft/></button>
+      {names.map((name,i)=><button key={name} aria-label={name} aria-pressed={slide===i} onClick={()=>set(i)}><i/></button>)}
+      <button aria-label="Next slide" onClick={()=>move(1)}><ChevronRight/></button>
+      {!reduced&&<button aria-label={paused?'Resume slides':'Pause slides'} onClick={()=>pause(!paused)}>{paused?<Play/>:<Pause/>}</button>}
+    </div>
+  </section>
+}
+
+function Shortcuts({items}) {
+  const {go}=useAdmin()
+  return <div className="ahShortcuts">{items.map(([label,Icon,path,n])=>
+    <button key={label} onClick={()=>go(path)}><span><Icon/>{n>0&&<em>{n}</em>}</span>{label}</button>)}</div>
+}
+
+export function Overview(){
+  const {db,remote,count,go,match}=useAdmin()
+  const [params,change]=useSearchParams()
+  const requested=params.get('period')
+  const period=/^[1-9]\d{3}(-(0[1-9]|1[0-2]))?$/.test(requested)?requested:day().slice(0,7)
+  const yearly=period.length===4
+  const lists=workQueues(db)
+  const keys=Object.keys(lists)
+  const tab=keys.includes(params.get('work'))?params.get('work'):keys.find(k=>lists[k].length)||keys[0]
+  const bar=useRef(null)
+  function select(work,scroll=true){
+    change({period,work},{replace:true,state:{preserveAdminScroll:true}})
+    if(scroll)bar.current.scrollIntoView({block:'start'})
+  }
+  function setPeriod(value){if(value)change({work:tab,period:value},{replace:true,state:{preserveAdminScroll:true}})}
+  useEffect(()=>{
+    const el=bar.current.querySelector('[aria-pressed=true]')
+    bar.current.scrollLeft=el.offsetLeft-(bar.current.clientWidth-el.offsetWidth)/2
+  },[tab])
+  const first=(remote?.me.name||by(db.a.users,'admin')?.name||'Admin').split(' ')[0]
+  const hour=(new Date(Date.now()+19800000)).getUTCHours()
+  const year=Number(day().slice(0,4))
+  return <>
+    <div className="ahIntro"><div><p>Good {hour<12?'morning':hour<17?'afternoon':'evening'}, {first}</p><h1>Overview</h1></div>
+      <button onClick={()=>go('approvals')}>Approvals <b>{count}</b><ChevronRight/></button></div>
+    <div className="ahPeriod">
+      <div>{['Monthly','Yearly'].map((label,i)=><button key={label} aria-pressed={yearly===!!i} onClick={()=>setPeriod(i?period.slice(0,4):yearly?period+day().slice(4,7):period)}>{label}</button>)}</div>
+      {yearly?<select aria-label="Year" value={period} onChange={e=>setPeriod(e.target.value)}>{Array.from({length:12},(_,i)=><option key={i}>{year-i}</option>)}</select>:
+        <input type="month" aria-label="Month" min={year-11+'-01'} max={year+'-12'} value={period} onChange={e=>setPeriod(e.target.value)}/>}
+    </div>
+    <div className="ahSummary">
+      <Slides {...{period,lists,select}}/>
+      <Shortcuts items={[[remote?.project?'New project':'Projects',Plus,remote?.project?'projects?create=1':'projects'],['Approvals',Inbox,'approvals',count],['Bugs',Bug,'bugs',db.d.projects.reduce((n,p)=>n+bugCount(p),0)],['Credentials',LockKeyhole,'credentials']]}/>
+    </div>
+    <div className="ahIntro"><h2>Project activity</h2><small>All dates</small></div>
+    <div className="ahTabs" ref={bar}>{keys.map(k=><button key={k} aria-pressed={k===tab} onClick={()=>select(k,false)}>{k} <b>{lists[k].length}</b></button>)}</div>
+    <List key={tab} rows={lists[tab].filter(r=>match(r))} empty={'No projects in '+tab.toLowerCase()} render={r=>
+      <button className="acRow ahRecord" onClick={()=>go(r.page,r.page.includes('?')?undefined:r.id)}><span><b>{r.title}</b><small>{r.detail}</small></span>
+        {r.due&&<strong className={r.overdue?'ahLate':''}>Due {dateText(r.due)}</strong>}<ChevronRight/></button>}/>
+  </>
+}
+
+export function More(){
+  const {count}=useAdmin()
+  return <><Shortcuts items={[['Approvals',Inbox,'approvals',count],['Sales',TrendingUp,'sales'],['Enquiries',Users,'leads'],['Bugs',Bug,'bugs'],['Credentials',LockKeyhole,'credentials'],['Messages',Bell,'notifications'],['Logs',History,'logs'],['Settings',Settings,'settings']]}/><InstallButton/></>
+}
+
+export function ProjectTools(){
+  const {db,go,page,remote,match}=useAdmin()
+  const bugs=page==='bugs'
+  const [query,search]=useState('')
+  const rows=db.d.projects.filter(p=>match(p)&&p.name.toLowerCase().includes(query.toLowerCase())&&(!bugs||p.bugs?.length||(!p.selfDevelopment&&['Submitted','Completed'].includes(p.status))))
+    .sort((a,b)=>bugs?bugCount(b)-bugCount(a):a.name.localeCompare(b.name))
+  return <>
+    {!bugs&&<VaultRequests remote={remote}/>}
+    <input type="search" placeholder="Search projects" aria-label="Search projects" value={query} onChange={e=>search(e.target.value)}/>
+    <List rows={rows} render={p=><Info title={p.name} sub={p.status} status={bugs?bugCount(p)+' open':null}>
+      {!bugs&&<VaultPanel remote={remote} id={p.id}/>}
+      <button onClick={()=>go('projects',p.id)}><FolderOpen/>Open project</button>
+    </Info>}/>
+  </>
+}
 
 export function Approvals() {
   const { db, match, count } = useAdmin()
@@ -17,7 +156,7 @@ export function Approvals() {
   const queue = params.get('queue')
   const selected = groups.some(([name]) => name === queue) ? queue : ''
   const { s, a } = db
-  const salon = r => by(s.leads, r.lead || by(a.invoices, r.invoice)?.lead)?.name
+  const salon = r => by(s.leads, r.lead || (r.invoice && by(a.invoices, r.invoice)?.lead))?.name
   return (
     <>
       <div className="acActions acQueueControls">
@@ -48,7 +187,7 @@ export function Approvals() {
                 rows={filtered}
                 render={(r) => (
                   <Info
-                    title={r.salon || r.name || salon(r) || r.reference || r.vendor}
+                    title={r.salon || r.name || salon(r) || r.reference || r.vendor || r.category || name}
                     sub={[
                       r.reference,
                       r.scope,
@@ -72,88 +211,6 @@ export function Approvals() {
       {!groups.some(([name, , rows]) => (!selected || name === selected) && rows.length) && (
         <p>All caught up.</p>
       )}
-    </>
-  )
-}
-export function Overview() {
-  const {
-    db,
-    db: { s, d, a },
-    people,
-    go,
-    count,
-  } = useAdmin()
-  const [period, set] = useState('month')
-  const prefix = period === 'month' ? month() : period === 'year' ? day().slice(0, 4) : ''
-  const f = financial(db, prefix)
-  const all = financial(db)
-  const previous = financial(db, month(-1))
-  const projects = d.projects.filter(active)
-  const won = s.deals.filter(successful)
-  const cards = [
-    ['People', people.filter(u => u.status === 'Active').length, 'Active accounts', () => go('users'), Users],
-    ['Paid sales', won.length, 'All time', () => go('sales?view=Paid'), TrendingUp],
-    ['Active projects', projects.length, projects.filter(late).length + ' overdue', () => go('projects'), Folders],
-    ['Pending payouts', money(all.pending), 'Eligible & unpaid', () => go('commissions'), Wallet],
-  ]
-  const openQueues = queues(db)
-    .filter((q) => q[2].length)
-    .sort((a, b) => b[2].length - a[2].length)
-  const approvals = (
-    <section className="acCard acPending">
-      <div className="acLine">
-        <h3>Needs attention · {count}</h3>
-        <button className="acRow acMore" onClick={() => go('approvals')}>
-          View all <ArrowRight />
-        </button>
-      </div>
-      {!openQueues.length && <p>All caught up.</p>}
-      {openQueues.map(([name, , rows]) => (
-        <button
-          className="acRow"
-          key={name}
-          onClick={() => go('approvals?queue=' + encodeURIComponent(name))}
-        >
-          {name}
-          <span className="acTag">{rows.length}</span>
-          <ChevronRight />
-        </button>
-      ))}
-    </section>
-  )
-  return (
-    <>
-      <div className="acLine acIntro">
-        <div>
-          <h1>Business overview</h1>
-          <p>
-            {new Date(day() + 'T12:00').toLocaleDateString('en-IN', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            })}{' '}
-            · {a.settings.company}
-          </p>
-        </div>
-        <div className="acActions">
-          <select aria-label="Financial period" value={period} onChange={(e) => set(e.target.value)}>
-            <option value="month">
-              {new Date(day()).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
-            </option>
-            <option value="year">This year</option>
-            <option value="all">All time</option>
-          </select>
-        </div>
-      </div>
-      <MoneyCard labels={['Total revenue','Paid amount','Pending amount','Project expenses','Net profit']} values={[f.settled,f.payouts,f.pending,f.projectCosts,f.profit]}/>
-      <div className="acKeyStats">
-        <Stats items={cards} />
-      </div>
-      <div className="acPair">
-        {approvals}
-        <Chart db={db} />
-      </div>
     </>
   )
 }

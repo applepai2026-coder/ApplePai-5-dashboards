@@ -1,0 +1,100 @@
+.adminApp {
+  --gradient:linear-gradient(115deg,#195be6,#4933c2);
+  --accent:#2e51d5;
+  --tint:color-mix(in srgb,#496ffa 9%,var(--surface));
+  --head:72px;
+}
+[data-theme=dark] .adminApp{--accent:#abbfff}
+.adminApp .acSections,.adminApp .ahTabs,.adminApp .acQueueControls {
+  position:sticky;top:var(--head);z-index:4;background:var(--adl-glass);
+  backdrop-filter:blur(22px) saturate(155%);padding:6px;border-radius:22px;
+  box-shadow:0 1px 0 var(--edge),0 6px 18px #16368008;
+}
+.adminApp .ahTabs,.adminApp .ahPeriod>div{display:flex;gap:3px;border:1px solid var(--edge);overflow:auto;scrollbar-width:none}
+.adminApp .ahTabs{margin-bottom:14px;scroll-margin-top:calc(var(--head) + 6px)}
+.adminApp .ahTabs::-webkit-scrollbar{display:none}
+.adminApp .acBody :is(.ahHero,.ahPeriod,.ahTabs,.ahShortcuts,.ahIntro) button{
+  background:none;color:inherit;min-height:42px;padding:0 12px;white-space:nowrap;
+  transition:transform .28s var(--adl-spring),background .2s,color .2s;
+}
+.adminApp .acBody :is(.ahHero,.ahPeriod,.ahTabs,.ahShortcuts,.ahIntro) button:active{transform:scale(.97)}
+.adminApp .acBody :is(.ahPeriod,.ahTabs) button{color:var(--muted);border-radius:16px}
+.adminApp .acBody :is(.ahPeriod,.ahTabs) button[aria-pressed=true]{
+  background:var(--gradient);color:white;box-shadow:inset 0 1px #ffffff50,0 3px 8px #224ad329
+}
+.ahIntro,.ahPeriod,.ahSlide>strong,.ahLegend,.ahControls,.ahRecord{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.adminApp .ahIntro p{margin:0 0 3px;color:var(--muted);font-weight:530}
+.adminApp .ahIntro h1{margin:0}
+.adminApp .acBody .ahIntro button,.adminApp .acBody .ahShortcuts button{
+  background:var(--surface);border:1px solid var(--edge);box-shadow:var(--adl-low);color:var(--accent)
+}
+.ahIntro button b,.ahTabs button b{font-size:11px;border-radius:22px;padding:1px 6px;background:color-mix(in srgb,currentColor 10%,transparent)}
+.ahTabs button[aria-pressed=true] b{background:#fff3}
+.ahPeriod{margin:16px 0;justify-content:flex-start}
+.ahPeriod>div{background:var(--warm);border-radius:18px;padding:3px}
+.adminApp .acBody .ahPeriod button{min-height:38px;flex:1}
+.adminApp .acBody .ahPeriod :is(input,select){width:175px;max-width:46%;min-width:0;height:46px;font-size:14px}
+.ahSummary{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:18px}
+.ahHero{
+  isolation:isolate;position:relative;overflow:hidden;border-radius:28px;color:white;align-content:center;
+  background:radial-gradient(ellipse at 108% 125%,#48c6ff 0%,transparent 53%),linear-gradient(115deg,#0c237f,#1748cc 60%,#2564f2);
+  box-shadow:0 15px 30px -14px #123bbd66,0 2px 6px #081f620f,inset 0 1px #ffffff69;
+}
+.ahHero:before{content:'';position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse 65% 145% at 108% -35%,transparent 0 18px,#ffffff1a 19px,transparent 20px);mask-image:linear-gradient(100deg,transparent 20%,black)}
+.ahTrack{display:flex;align-items:stretch}
+.ahSlide{flex:0 0 100%;min-width:0;box-sizing:border-box;padding:22px clamp(18px,3vw,38px) 0;align-content:center}
+.adminApp .ahHero small{display:block;font-weight:510;font-size:13px;color:#e6efff}
+.ahSlide strong{font-size:16px;font-weight:600}
+.ahAmount{font-size:clamp(32px,3vw,44px);letter-spacing:-.05em;font-weight:680;line-height:1.27}
+.ahAmounts,.ahNumbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin-top:12px;padding-top:12px;border-top:1px solid #ffffff36}
+.ahAmounts b,.ahNumbers b{display:block;font-size:clamp(18px,1.5vw,24px);letter-spacing:-.035em;font-weight:640}
+.adminApp .acBody .ahNumbers button{display:block;text-align:left;padding:0;white-space:normal}
+.ahControls{justify-content:center;gap:0;padding:2px 0 5px}
+.adminApp .acBody .ahControls button{width:36px;padding:0}
+.ahControls i{width:7px;height:7px;background:#ffffff80;border-radius:20px;transition:width .25s}
+.ahControls [aria-pressed=true] i{width:23px;background:white}
+.ahControls button:last-child:not([aria-label="Next slide"]){position:absolute;right:12px}
+.ahPlot{position:relative;height:108px;margin:10px 0}
+.ahPlot svg,.adminApp .acBody .ahPlot input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}
+.ahPlot input{opacity:0;cursor:crosshair}
+.ahPlot:focus-within{outline:2px solid white}
+.ahLegend{font-size:13px}
+.ahShortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.adminApp .acBody .ahShortcuts button{flex-direction:column;gap:9px;padding:14px 2px;white-space:normal;border-radius:21px;color:var(--ink)}
+.ahShortcuts span{display:grid;place-items:center;position:relative;width:44px;height:44px;border-radius:15px;color:var(--accent);background:var(--tint)}
+.ahShortcuts button:first-child span{background:var(--gradient);color:white}
+.ahShortcuts span svg{width:21px;height:21px}
+.ahShortcuts span em{position:absolute;right:-8px;top:-5px;color:white;background:#ce3157;font:600 11px/18px var(--adl-font);min-width:18px;border-radius:20px;padding:0 4px}
+.adminApp .acBody .ahRecord{padding:7px 0;gap:12px;text-align:left;width:100%}
+.ahRecord span{flex:1;min-width:0}
+.ahRecord small{display:block;color:var(--muted)}
+.ahRecord strong{color:var(--accent);font-size:12px}
+.ahRecord strong.ahLate{color:#d33453}
+[data-theme=dark] .ahRecord strong.ahLate{color:#ff91a3}
+.adminApp .ahIntro>small{color:var(--muted);margin-top:12px}
+@media(hover:hover){
+  .adminApp .acBody .ahShortcuts button:hover{background:var(--tint);transform:translateY(-2px)}
+  .ahRecord:hover,.ahNumbers button:hover small{text-decoration:underline}
+}
+@media(max-width:1060px){
+  .ahSummary{grid-template-columns:minmax(0,1fr)}
+  .ahShortcuts{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:700px){
+  .adminApp{--head:64px}
+  .ahShortcuts{gap:5px}
+  .adminApp .acBody .ahShortcuts button{font-size:clamp(10px,2.8vw,12px);padding:10px 0;gap:6px;border-radius:17px}
+  .ahShortcuts span{width:36px;height:36px;border-radius:12px}
+  .ahSummary{gap:14px}
+  .adminApp .acBody .ahPeriod{gap:6px}
+  .ahPeriod>div{flex:1}
+  .adminApp .acBody .ahPeriod button{padding:0 4px;font-size:12px}
+  .adminApp .acBody .ahPeriod :is(input,select){font-size:13px;padding-inline:7px}
+  .adminApp .ahHero small,.ahLegend{font-size:12px}
+  .ahNumbers{gap:5px}
+  .ahSlide{padding-top:16px}
+  .adminApp .acBody .ahIntro button{font-size:12px;padding:0 8px}
+  .ahHero{border-radius:24px}
+}
+@media(prefers-reduced-transparency:reduce){.adminApp :is(.ahTabs,.acSections,.acQueueControls){background:var(--surface);backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){.adminApp .acBody .ahSummary *{transition:none!important}}

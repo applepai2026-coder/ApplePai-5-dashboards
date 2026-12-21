@@ -54,14 +54,14 @@ function Dashboard({role,children}) {
 function App() {
   const navType = useNavigationType()
   const dark = useUI((state) => state.dark)
-  const { pathname, hash, key } = useLocation()
+  const { pathname, hash, key, state } = useLocation()
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   }, [dark])
   useEffect(() => {
     if (redirectApp()) return
     if (pathname === '/install') document.title = 'Install ApplePai'
-    if (!hash && navType !== 'POP') window.scrollTo({ top: 0, behavior: 'instant' })
+    if (!hash && navType !== 'POP' && !state?.preserveAdminScroll) window.scrollTo({ top: 0, behavior: 'instant' })
     if (/^\/admin(\/|$)/i.test(pathname)) document.title = 'Admin | ApplePai'
     else if (/^\/developer(\/|$)/i.test(pathname)) document.title = 'Developer | ApplePai'
     else if (/^\/partner(\/|$)/i.test(pathname)) document.title = 'Marketing Partner | ApplePai'
