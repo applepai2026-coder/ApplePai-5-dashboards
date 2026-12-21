@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {PGlite} from '@electric-sql/pglite'
-import {accessStep,accessChanges,sessionState,recordAccess,accountInfo} from '../server/security.js'
+import {accessStep,accessChanges,sessionState,recordAccess,accessHistory,accountInfo} from '../server/security.js'
 import {temporaryPassword} from '../server/access.js'
 
 const me={id:'admin',role:'Admin',status:'Active',phone:'9000000000'}
@@ -70,9 +70,24 @@ test('private access history, identity binding, old-session denial and new-sessi
     await recordAccess(sql,'admin','admin','Signed out all devices',true)
     await assert.rejects(sessionState(sql,user,claims,me),{status:401})
     assert.equal((await accountInfo(sql,me,me)).sessions,0)
+    await assert.rejects(accessHistory(sql,{...me,role:'Developer'}),{status:403})
+    await assert.rejects(accessHistory(sql,me,'invalid'))
+    const recent=await accessHistory(sql,me)
+    assert.equal(recent.events[0].ends_sessions,true)
+    assert.equal('session_id' in recent.events[0],false)
+    assert.ok((await accessHistory(sql,me,recent.events[0].cursor)).events.every(e=>BigInt(e.cursor)<BigInt(recent.events[0].cursor)))
     claims.session_id=randomUUID()
     await sql`insert into auth.sessions(id,user_id) values(${claims.session_id},${user.id})`
     assert.equal(await sessionState(sql,user,claims,me),'ready')
     await assert.rejects(sessionState(sql,user,{...claims,app_metadata:{}},me),{status:401})
   }finally{await pg.close()}
+})
+
+test('a team transfer cannot redirect prior sales commissions',()=>{
+  const base={a:{users:[me]},s:{partners:[],teams:[{id:'t',distributor:'owner'}],deals:[],payments:[]}}
+  const next=structuredClone(base)
+  next.s.teams[0].distributor='other'
+  assert.deepEqual(accessChanges(base,next,me),[])
+  base.s.payments.push({team:'t'})
+  assert.throws(()=>accessChanges(base,next,me),{status:409})
 })

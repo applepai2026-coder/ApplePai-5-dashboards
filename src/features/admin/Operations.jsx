@@ -1,7 +1,8 @@
 import {mobile} from '../mobile'
 import ProjectWorkspace from './ProjectWorkspace'
 import {plusWorkdays} from '../projectRules'
-import {ResetAccess} from '../ManageAccess'
+import {Accounts,TeamDirectory} from './People'
+import {teamHasSales} from './peopleDesk'
 import { CRM, approveDelivery, fullyPaid, markPaid, successful } from '../business'
 import { assignmentStatus } from '../distributor/sales'
 import { useSearchParams } from 'react-router-dom'
@@ -20,20 +21,11 @@ export function Users() {
     page,
     form,
     commit,
-    match,
-    view,
+
   } = useAdmin()
   const role = { distributors: 'Distributor', partners: 'Partner', developers: 'Developer' }[page]
-  const [statusFilter, filterStatus] = useState('')
-  const [roleFilter, filterRole] = useState(role || '')
-  const rows = people.filter(
-    (u) =>
-      (!roleFilter || u.role === roleFilter) &&
-      (!statusFilter || u.status === statusFilter) &&
-      match(u),
-  )
-  function edit(user, invite = false) {
-    const choices = user && ['dist', 'admin', 'dev'].includes(user.id) ? [user.role] : roles
+  function edit(user, invite = false, roleFilter, team) {
+    const choices = user && (user.id===remote?.me.id||['dist', 'admin', 'dev'].includes(user.id)) ? [user.role] : roles
     form(
       user ? 'Edit user' : invite ? 'Create pending account' : 'Create user',
       [
@@ -41,14 +33,15 @@ export function Users() {
         ['email', 'Email', 'email', user?.email],
         ['phone','Mobile username','tel',user?.phone,{pattern:'[6-9][0-9]{9}',readOnly:!!user?.phone}],
         ['role', 'Role', choices, user?.role || roleFilter || 'Distributor'],
-        ['team', 'Team for marketing partners', opts(s.teams), user?.team, { forRole: 'Partner' }],
+        ['team', 'Team for marketing partners', opts(s.teams), user?.team||team, { forRole: 'Partner' }],
         ['area', 'Territory (optional)', 'text', user?.area, optional],
       ],
       (v) => {
         check(
-          !people.some((u) => u.email.toLowerCase() === v.email.toLowerCase() && u.id !== user?.id),
+          !people.some((u) => u.email?.toLowerCase() === v.email.toLowerCase() && u.id !== user?.id),
           'This email already belongs to an account.',
         )
+        check(!people.some(u=>u.id!==user?.id&&mobile(u.phone)===v.phone),'This mobile number is already in use.')
         if (user && user.role !== v.role)
           check(
             ![...s.tasks, ...s.meetings, ...s.deals, ...s.payments, ...s.teams, ...d.projects].some(
@@ -90,68 +83,7 @@ export function Users() {
     else if (status === 'Suspended') form('Suspend ' + u.name + '?', [], save, 'Suspend access')
     else save()
   }
-  return (
-    <>
-      <div className="acActions">
-          <select
-            aria-label="Filter by role"
-            value={roleFilter}
-            onChange={(e) => filterRole(e.target.value)}
-          >
-            <option value="">All roles</option>
-            {roles.map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </select>
-        <select
-          aria-label="Filter by account status"
-          value={statusFilter}
-          onChange={(e) => filterStatus(e.target.value)}
-        >
-          <option value="">All statuses</option>
-          {['Active', 'Pending', 'Inactive', 'Suspended', 'Revoked'].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-        <button className="acPrimary" onClick={() => edit()}>
-          Create user
-        </button>
-        <button className="acBtn" onClick={() => edit(null, true)}>
-          Add pending user
-        </button>
-      </div>
-      {remote&&!remote.readOnly&&<p>Approve pending users first. Open Manage access to issue a temporary password and share it privately. No email is sent.</p>}
-      <List
-        rows={rows}
-        render={(u) => (
-          <Info
-            avatar
-            title={u.name}
-            sub={[u.role, u.phone, /@contact\.invalid$/i.test(u.email)?'No contact email':u.email, by(s.teams, u.team)?.name, u.area].filter(Boolean).join(' · ')}
-            status={u.status}
-          >
-            <button onClick={() => edit(u)}>Edit</button>
-            {!remote?.readOnly&&<ResetAccess remote={remote} user={u}/>}
-            {u.id !== 'admin' && (
-              <>
-                {u.status === 'Active' ? (
-                  <>
-                    <button onClick={() => status(u, 'Suspended')}>Suspend</button>
-                    {u.role !== 'Admin' && <button onClick={() => view(u.id)}>View as</button>}
-                  </>
-                ) : (
-                  <button onClick={() => status(u, 'Active')}>
-                    {pending(u) ? 'Approve account' : 'Reactivate'}
-                  </button>
-                )}
-                {u.status !== 'Revoked' && <button onClick={() => status(u, 'Revoked')}>Revoke</button>}
-              </>
-            )}
-          </Info>
-        )}
-      />
-    </>
-  )
+  return <Accounts initial={role} edit={edit} status={status}/>
 }
 export function Teams() {
   const {
@@ -159,9 +91,8 @@ export function Teams() {
     people,
     commit,
     form,
-    match,
   } = useAdmin()
-  function edit(t) {
+  function edit(t,owner) {
     form(
       t ? 'Edit team' : 'Create team',
       [
@@ -171,7 +102,7 @@ export function Teams() {
           'distributor',
           'Distributor',
           opts(people.filter((u) => u.role === 'Distributor' && u.status === 'Active')),
-          t?.distributor,
+          t?.distributor||owner,
         ],
       ],
       (v) => {
@@ -179,38 +110,14 @@ export function Teams() {
           !s.teams.some((x) => x.id !== t?.id && x.name.toLowerCase() === v.name.toLowerCase()),
           'Team name is in use.',
         )
+        check(!t||t.distributor===v.distributor||!teamHasSales(s,t.id),'This team has sales records. Create a new team to preserve commission ownership.')
         commit('Team updated · ' + v.name, () =>
           t ? Object.assign(t, v) : s.teams.push({ id: uid(), ...v }),
         )
       },
     )
   }
-  return (
-    <>
-      <button className="acPrimary" onClick={() => edit()}>
-        Create team
-      </button>
-      <List
-        rows={s.teams.filter(match)}
-        render={(t) => (
-          <Info
-            title={t.name}
-            sub={
-              t.area +
-              ' · ' +
-              by(people, t.distributor)?.name +
-              ' · ' +
-              s.partners.filter((p) => p.team === t.id).length +
-              ' partners'
-            }
-          >
-            <button onClick={() => edit(t)}>Edit territory</button>
-            <RecordLink page="partners">Manage partners</RecordLink>
-          </Info>
-        )}
-      />
-    </>
-  )
+  return <TeamDirectory edit={edit}/>
 }
 export function Leads() {
   const {

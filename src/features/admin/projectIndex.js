@@ -73,6 +73,7 @@ export function projectIndex({a,s,d},today=businessDate()){
 export function matchesProject(r,f){
   const {lead:l,distributor,partner,developer,project}=r
   return (!f.q||[l.name,l.owner,l.phone,l.city,l.area,project?.name,project?.id,partner?.name,distributor?.name,developer?.name].join(' ').toLowerCase().includes(f.q.trim().toLowerCase()))
+    && (!f.team||r.team?.id===f.team)
     && (!f.distributor||distributor?.id===f.distributor)
     && (!f.partner||partner?.id===f.partner)
     && (!f.developer||developer?.id===f.developer)

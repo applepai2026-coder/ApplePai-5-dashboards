@@ -14,7 +14,7 @@ import {activity,projectIndex,sections,matchesProject,supportEnd} from './projec
 import './workspace.css'
 
 const groups=Object.keys(sections)
-const filterNames=['distributor','partner','developer','self','date']
+const filterNames=['team','distributor','partner','developer','self','date']
 const detailKeys=['lead','deal','enquiry','record','panel']
 const locationOf=l=>[l.area,l.city].filter(Boolean).join(', ')
 const linkOf=l=>/^https:\/\/(?:maps\.app\.goo\.gl|(?:www\.|maps\.)?google\.com|goo\.gl)\//i.test(l.map)?l.map:
@@ -185,6 +185,9 @@ export default function ProjectWorkspace({assign,delivery}){
       {remote?.project&&<button className="acPrimary" onClick={()=>create(null,openAssigned)}><Plus/>New project</button>}
     </div>
     {filters&&<div className="axFilters">
+      <label>Team<select value={f.team||''} onChange={e=>update({team:e.target.value})}>
+        <option value="">All teams</option>{db.s.teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+      </select></label>
       {['Distributor','Partner','Developer'].map(role=>{
         const k=role.toLowerCase()
         const people=role==='Partner'?db.s.partners:db.a.users.filter(u=>u.role===role)

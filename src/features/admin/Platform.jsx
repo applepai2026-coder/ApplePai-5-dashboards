@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import {useState,useEffect} from 'react'
+import {useSearchParams} from 'react-router-dom'
+import {messageTargets} from './peopleDesk'
 import { day } from '../distributor/data'
 import { uid, by, roles } from './model'
 import { useAdmin, List, Info, Tabs, opts, check } from './ui'
@@ -124,6 +126,11 @@ export function Messages() {
     commit,
     match,
   } = useAdmin()
+  const [params]=useSearchParams()
+  const [tab,pick]=useState('All')
+  const target=people.find(u=>u.id===params.get('to')&&u.status==='Active')
+  const filtered=a.messages.filter(m=>match(m)&&(
+    tab==='All'||(tab==='Delivered'?m.status.startsWith('Delivered'):m.status===tab)))
   function create(kind) {
     const targets = {
       Role: roles,
@@ -133,24 +140,14 @@ export function Messages() {
     form(
       'Compose notification',
       [
-        ...(targets ? [['target', kind, targets]] : []),
+        ...(targets ? [['target', kind, targets,kind==='Individual'?target?.id:undefined]] : []),
         ['title', 'Subject'],
         ['body', 'Message', 'textarea'],
-        ['schedule', 'Schedule locally (optional)', 'datetime-local', undefined, optional],
+        ['schedule', 'Schedule in your local time (optional)', 'datetime-local', undefined, optional],
       ],
       (v) => {
-        const recipients = people
-          .filter(
-            (u) =>
-              u.status === 'Active' &&
-              (kind === 'Broadcast' ||
-                (kind === 'Team'
-                  ? u.team === v.target
-                  : kind === 'Role'
-                    ? u.role === v.target
-                    : u.id === v.target)),
-          )
-          .map((u) => u.id)
+        const recipients=messageTargets(people,kind,v.target)
+        if(v.schedule)v.schedule=new Date(v.schedule).toISOString()
         check(recipients.length, 'No active recipients.')
         commit('Notification queued · ' + v.title, () =>
           a.messages.unshift({ ...v, id: uid(), kind, recipients, status: 'Scheduled' }),
@@ -160,27 +157,31 @@ export function Messages() {
   }
   return (
     <>
-      <div className="acActions">
+      <div className="apdBanner"><div><small>In-app messages</small><h2>{target?'Message '+target.name:'Choose an audience'}</h2></div>
+        {target&&<button onClick={()=>create('Individual')}>Compose</button>}
+      </div>
+      <div className="apdBar">
         {['Broadcast', 'Role', 'Team', 'Individual'].map((t) => (
           <button className="acBtn" key={t} onClick={() => create(t)}>
             {t}
           </button>
         ))}
       </div>
-      <p>Preview delivery runs while the console is open. No external messages are sent.</p>
+      <p>Scheduled messages are posted when the Admin dashboard is open. Delivery confirms posting, not that someone has read it.</p>
+      <Tabs options={['All','Scheduled','Delivered','Cancelled']} value={tab} set={pick}/>
       <List
-        rows={a.messages.filter(match)}
+        rows={filtered}
         render={(m) => (
           <Info
             title={m.title}
-            sub={[m.kind, m.recipients.length + ' recipients', m.schedule, m.body]
+            sub={[m.kind, m.recipients.length + ' recipients', m.schedule&&new Date(m.schedule).toLocaleString('en-IN'), m.body]
               .filter(Boolean)
               .join(' · ')}
             status={m.status}
           >
             {m.status === 'Scheduled' && (
               <button
-                onClick={() => commit('Cancelled notice · ' + m.title, () => (m.status = 'Cancelled'))}
+                onClick={() => form('Cancel scheduled message?',[],()=>commit('Cancelled notice · ' + m.title, () => (m.status = 'Cancelled')),'Cancel message')}
               >
                 Cancel
               </button>
@@ -198,6 +199,10 @@ export function deliver({ s, d, a },live=false) {
     changed = true
     m.status = live?'Delivered':'Delivered in preview'
     const text = m.title + ' · ' + m.body
+    const active=new Set([...a.users,...s.partners].filter(u=>u.status==='Active').map(u=>u.id))
+    m.recipients=m.recipients.filter(id=>active.has(id))
+    if(!m.recipients.length){m.status='Cancelled';continue}
+    m.deliveredAt=new Date().toISOString()
     for(const u of a.users.filter(u=>u.role==='Distributor'&&m.recipients.includes(u.id)))s.alerts.unshift({recipient:u.id,page:'Notifications',text})
     for (const u of a.users.filter((u) => u.role === 'Developer' && m.recipients.includes(u.id)))
       (d.notices ??= []).unshift({ id: m.id+'-'+u.id, developer: u.id, text, date: day() })
@@ -205,86 +210,52 @@ export function deliver({ s, d, a },live=false) {
   }
   return changed
 }
+function AccessHistory(){
+  const {remote,people,match}=useAdmin()
+  const [events,set]=useState([])
+  const [busy,wait]=useState(false)
+  const [more,show]=useState(false)
+  const [error,fail]=useState('')
+  async function load(before){
+    wait(true);fail('')
+    try{
+      const page=await remote.accessHistory(before)
+      set(old=>before?[...old,...page.events]:page.events)
+      show(page.more)
+    }catch(e){fail(e.message)}finally{wait(false)}
+  }
+  useEffect(()=>{load()},[])
+  const name=id=>by(people,id)?.name||id
+  return <>
+    <div className="apdLine"><small>Sign-ins and access changes</small><button disabled={busy} onClick={()=>load()}>Refresh</button></div>
+    {error&&<p role="alert">{error}</p>}
+    <List rows={events.filter(e=>match(e,name(e.subject)+' '+name(e.actor)))} limit={50}
+      empty={busy?'Loading events…':'No matching access events.'}
+      render={e=><Info title={name(e.subject)+' · '+e.action}
+        sub={new Date(e.at).toLocaleString('en-IN')+' · '+name(e.actor)} status={e.ends_sessions?'Sessions ended':null}/>}/>
+    {more&&<button disabled={busy} onClick={()=>load(events.at(-1)?.cursor)}>Load older events</button>}
+  </>
+}
+
 export function Security() {
   const {
     db: { a, d },
-    page,
+    page,remote,
     form,
     commit,
     match,
   } = useAdmin()
   const [tab, set] = useState('Audit log')
-  if (page === 'credentials')
-    return (
-      <>
-        <p>
-          Demo credential metadata only. Rotation replaces the simulated version and invalidates pending
-          requests.
-        </p>
-        <List
-          rows={d.projects
-            .flatMap((p) => p.credentials.map((c) => ({ p, c, id: c.id })))
-            .filter((x) => match(x.c, x.p.name))}
-          empty="No credentials yet. Add a generated test credential in an active developer project."
-          render={({ c, p }) => (
-            <>
-              <Info
-                title={c.label}
-                sub={[p.name, c.provider, c.environment, 'Version ' + (c.version || 1)].join(' · ')}
-                status={c.status}
-              >
-                <button
-                  onClick={() =>
-                    form(
-                      'Rotate credential',
-                      [['confirm', 'Type ROTATE', 'text', undefined, { pattern: 'ROTATE' }]],
-                      () =>
-                        commit('Rotated credential · ' + c.label, () => {
-                          c.version = (c.version || 1) + 1
-                          c.status = 'Sealed'
-                          c.history.unshift(day() + ' · Version ' + c.version + ' rotated')
-                        }),
-                    )
-                  }
-                >
-                  Rotate
-                </button>
-              </Info>
-              {c.history.map((h, i) => (
-                <p className="acEvent" key={i}>
-                  {h}
-                </p>
-              ))}
-            </>
-          )}
-        />
-      </>
-    )
   if (page === 'logs')
     return (
       <>
         <Tabs options={['Audit log', 'Access log']} value={tab} set={set} />
-        {tab === 'Sessions' ? (
-          <List
-            rows={a.sessions}
-            render={(r) => (
-              <Info title={r.name} status={r.status}>
-                {r.id !== 'current' && r.status === 'Active' && (
-                  <button
-                    onClick={() => commit('Session revoked · ' + r.name, () => (r.status = 'Revoked'))}
-                  >
-                    Revoke session
-                  </button>
-                )}
-              </Info>
-            )}
-          />
-        ) : (
+        {tab==='Access log'&&remote?.accessHistory?<AccessHistory/>:(
           <List
             rows={[
               ...a.logs,
               ...d.projects.flatMap((p) =>
-                p.credentials.flatMap((c) =>
+                (p.credentials||[]).flatMap((c) =>
                   c.history.map((text, i) => ({
                     id: c.id + '-' + i,
                     text: c.label + ' · ' + text,
@@ -304,7 +275,7 @@ export function Security() {
   return (
     <>
       <div className="acCard">
-        <h3>{config.company} · Company settings</h3>
+        <div className="apdLine"><h3>{config.company}</h3><span className="acTag">Company settings</span></div>
         <p>
           Website title · {config.site} · {config.support}
         </p>
@@ -336,7 +307,7 @@ export function Security() {
           Edit settings
         </button>
       </div>
-      <Rules />
+      <details className="acCard"><summary>Pricing & payment rules</summary><Rules /></details>
     </>
   )
 }

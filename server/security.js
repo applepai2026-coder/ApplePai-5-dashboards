@@ -36,6 +36,13 @@ export function accessStep(me,claims,metadata,enrolled,now=Date.now()){
 
 export function accessChanges(before,after,actor){
   const changes=[]
+  if(actor.role==='Admin'){
+    const assigned=new Map(after.s.teams?.map(t=>[t.id,t.distributor]))
+    const linked=new Set([...(before.s.deals||[]),...(before.s.payments||[])].map(r=>r.team))
+    for(const t of before.s.teams||[]){
+      if(linked.has(t.id))check(assigned.get(t.id)===t.distributor,409)
+    }
+  }
   const previous=new Map(members(before).map(m=>[m.id,m]))
   for(const m of members(after)){
     const old=previous.get(m.id)
@@ -70,4 +77,14 @@ export async function accountInfo(sql,target,actor){
   const status=!account?'Awaiting first password':account.pending!=='true'?'Activated':
     !(Number(account.expiry)>Date.now())?'Temporary password expired':'Awaiting password change'
   return {status,sessions:account?.sessions||0,events}
+}
+
+export async function accessHistory(sql,actor,before=null){
+  check(actor.role==='Admin'&&actor.status==='Active',403)
+  check(before===null||typeof before==='string'&&/^[1-9][0-9]{0,18}$/.test(before)&&BigInt(before)<=9223372036854775807n)
+  const events=await sql`select id::text as cursor,actor,subject,action,at,ends_sessions
+    from applepai_ops.access_events
+    where id<coalesce(${before}::bigint,9223372036854775807)
+    order by id desc limit 51`
+  return {events:events.slice(0,50),more:events.length>50}
 }

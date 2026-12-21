@@ -14,7 +14,7 @@ import {assemble,scope,merge,check} from '../server/domain.js'
 
 import {managedMember,issuePassword,changePassword} from '../server/access.js'
 import {loginAlias} from '../src/features/mobile.js'
-import {sessionState,recordAccess,recordSignIn,accountInfo,accessChanges} from '../server/security.js'
+import {sessionState,recordAccess,recordSignIn,accountInfo,accessHistory,accessChanges} from '../server/security.js'
 import {readRecords,sync} from '../server/records.js'
 import {writeKey,receipt,acknowledge} from '../server/receipts.js'
 let pool
@@ -49,7 +49,7 @@ export default async function business(req,res){
     check(body&&typeof body==='object',400)
     pool??=postgres(env.DATABASE_URL,{prepare:false,ssl:'require',max:2,idle_timeout:10})
     const reading=body.op==='load'&&!body.start
-    const shared=['load','download','previewUsage','accountInfo'].includes(body.op)
+    const shared=['load','download','previewUsage','accountInfo','accessHistory'].includes(body.op)
     const mode=shared?'isolation level repeatable read '+(body.op==='load'&&body.start?'read write':'read only'):'read write'
     const result=await pool.begin(mode,async sql=>{
       // Writes with cross-record invariants serialize. File uploads only
@@ -120,6 +120,7 @@ export default async function business(req,res){
         await sql`insert into applepai_ops.audit(revision,actor,action) values(${version},${user.id},${action})`
       }
       if(body.op==='link')return shareLink(sql,scope(db,me,prefs),me,body.id)
+      if(body.op==='accessHistory')return accessHistory(sql,me,body.before)
       if(body.op==='vault')return vault(sql,{...me,userId:user.id},body,log)
       if(body.op==='vaultRequests'){
         check(me.role==='Admin',403)

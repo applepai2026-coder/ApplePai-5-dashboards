@@ -438,7 +438,7 @@ export default function Admin({remote}) {
                     .join('')}
                 </button>
               </div>
-              <main className={area==='finance'?'acBody afDesk':'acBody'} data-page={page} key={page}>
+              <main className={'acBody'+(area==='finance'?' afDesk':['users','settings','more'].includes(area)?' apdDesk':'')} data-page={page} key={page}>
                 {area !== 'overview' && <h1>{title}</h1>}
                 {page==='settings'&&remote?.account}
                 {sections.length > 1 && (

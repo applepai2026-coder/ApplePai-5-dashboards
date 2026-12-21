@@ -135,8 +135,13 @@ export function Overview(){
 }
 
 export function More(){
-  const {count}=useAdmin()
-  return <><Shortcuts items={[['Approvals',Inbox,'approvals',count],['Sales records',TrendingUp,'sales'],['Enquiries',Users,'leads'],['Bugs',Bug,'bugs'],['Credentials',LockKeyhole,'credentials'],['Messages',Bell,'notifications'],['Logs',History,'logs'],['Settings',Settings,'settings']]}/><InstallButton/></>
+  const {count,db,remote}=useAdmin()
+  const inbox=db.a.messages.filter(m=>m.status.startsWith('Delivered')&&m.recipients.includes(remote?.me.id||'admin'))
+  return <><Shortcuts items={[['Approvals',Inbox,'approvals',count],['Sales records',TrendingUp,'sales'],['Enquiries',Users,'leads'],['Bugs',Bug,'bugs'],['Credentials',LockKeyhole,'credentials'],['Messages',Bell,'notifications'],['Logs',History,'logs'],['Settings',Settings,'settings']]}/>
+    <details className="acCard"><summary>My messages · {inbox.length}</summary>
+      <List rows={inbox} render={m=><Info title={m.title} sub={m.body}/>}/>
+    </details>
+    <InstallButton/></>
 }
 
 export function Approvals() {

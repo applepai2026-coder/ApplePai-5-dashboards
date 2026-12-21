@@ -1,0 +1,41 @@
+.apdDesk{font-variant-numeric:tabular-nums}
+.apdDesk .acSections .acTabs{width:100%;padding:0;background:none;border:0}
+.apdDesk .acSections .acTabs button{flex:1}
+.apd{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:16px 0}
+.apdDesk :is(.apdBanner,.apdBar,.apdLine,.apdIdentity){display:flex;align-items:center;gap:10px;min-width:0}
+.apdDesk :is(.apdBanner,.apdLine){justify-content:space-between;flex-wrap:wrap}
+.apdDesk .apdBanner{margin:12px 0;padding:20px clamp(16px,3vw,28px);background:radial-gradient(ellipse at 110% 140%,#56caff,transparent 60%),linear-gradient(115deg,#0e2788,#1557e1);color:white;border-radius:24px;box-shadow:0 14px 26px -18px #155ebbaa,inset 0 1px #ffffff50}
+.apdDesk .apd .apdBanner{margin:0}
+.adminApp .apdDesk .apdBanner :is(h2,small){margin:0;color:white}
+.adminApp .apdDesk .apdBanner button{color:white;background:#ffffff20;border:1px solid #ffffff52;border-radius:16px;min-height:44px}
+.apdDesk .apdBar{flex-wrap:wrap;margin-block:10px}
+.apdDesk .apd .apdBar{margin:0}
+.apdDesk .apdBar :is(input,select){flex:1 1 140px;min-width:0;max-width:100%}
+.apdDesk .apdBar input{flex-grow:2}
+.apdDesk .apdBar button{min-height:44px}
+.apd .pjTabs{margin:0}
+.apd .pjTabs button i{background:var(--gradient)}
+.adminApp .apd .acList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));gap:14px;background:none;border:none;box-shadow:none;padding:0;overflow:visible;align-items:start}
+.adminApp .apd .acList>.acItem{min-width:0;padding:0;border:none}
+.apd .acList>.acEmpty,.apd .acList>button{grid-column:1/-1}
+.apdCard{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;padding:clamp(14px,2vw,22px);border:1px solid var(--edge);border-radius:24px;box-shadow:0 3px 5px #12367104,0 12px 30px -16px #12367120;background:var(--surface);overflow-wrap:anywhere}
+.apdCard h3{margin:0;font-size:17px;letter-spacing:-.025em}
+.apdIdentity>div{min-width:0;flex:1}
+.apdIdentity>span,.adminApp .apdIdentity>a{display:grid;place-items:center;width:44px;height:44px;border-radius:16px;background:var(--tint);color:var(--accent);font-weight:680}
+.apdIdentity>span{border-radius:50%;background:var(--gradient);color:white}
+.apdCounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:12px;background:var(--tint);border-radius:16px}
+.apdCounts div{display:flex;flex-direction:column;justify-content:space-between}
+.apdCounts dt{font-size:12px;color:var(--muted)}
+.apdCounts dd{margin:4px 0 0;font-size:22px;letter-spacing:-.03em;font-weight:650}
+.apdDesk summary{cursor:pointer;font-weight:600;padding-block:8px}
+.apdDesk .apdCard details{border-top:1px solid var(--edge);margin:0;padding-top:6px}
+.apdDesk .apdCard .apdBar button{flex:1 1 auto}
+.apdLine b{color:var(--accent)}
+.apdDesk .acInfo{overflow-wrap:anywhere}
+@media(max-width:580px){
+ .apdDesk .apdBar>button{flex:1 1 115px}
+ .adminApp .apdDesk .acSections .acTabs button{font-size:12px;min-width:0;padding-inline:6px}
+ .apdDesk .apdIdentity{gap:7px}
+ .apdDesk .apdBanner h2{font-size:20px}
+ .apdDesk .apdBanner{padding:16px}
+}

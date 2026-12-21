@@ -193,6 +193,7 @@ export default function Business({role,children}){
     vault:(id,action,value,version)=>request({op:'vault',id,action,value,version}),
     proof:async mediaId=>(await request({op:'download',mediaId,preview:true})).url,
     vaultRequests:()=>request({op:'vaultRequests'}),
+    accessHistory:before=>request({op:'accessHistory',before}),
     accountInfo:target=>request({op:'accountInfo',target}),
     endSessions:async target=>{
       await request({op:'endSessions',target})
