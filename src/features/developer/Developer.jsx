@@ -25,7 +25,7 @@ import {
   X,
 } from 'lucide-react'
 import { day, dateText, money } from '../distributor/data'
-import { storageKey, statuses, working, late, month, projectTab, developerSection, feeSummary, projectOrder } from './model'
+import { storageKey, statuses, working, late, approvalDate, earningsReport, projectTab, developerSection, feeSummary, projectOrder } from './model'
 import Workspace, { path, ProjectCard } from './Workspace'
 import './developer.css'
 
@@ -38,7 +38,6 @@ const menu = [
 ]
 const root = '/developer/'
 const byDate = (a, b) => b.date.localeCompare(a.date) || (b.time || 0) - (a.time || 0)
-const total = (rows) => rows.reduce((n, p) => n + p.fee, 0)
 function Proof({transfer,remote}) {
   const [url,setUrl]=useState(''),[busy,wait]=useState(false),[error,fail]=useState(false)
   async function show(){
@@ -80,25 +79,41 @@ function Deadlines({projects}){
   </>
 }
 
-function Earnings({ projects, remote, transfers=[] }) {
-  const [spot, select] = useState(4)
+function Analytics({bars,period}) {
+  const [spot,select]=useState(null)
+  const peak=Math.max(...bars.map(b=>b.earned),0)
+  const active=bars[spot]||bars.find(b=>b.earned===peak)
+  const group=period.length===4?'Month':period.length===7?'Day range':'Project'
+  return <section className="dvChart" aria-label="Earnings analytics">
+    <div className="dvLine"><h3>Analytics</h3><small>{group} · {period}</small></div>
+    {!peak?<p>No approvals in this period.</p>:<>
+      <div className="dvLegendKey"><span>Paid</span><span>Pending</span></div>
+      <div className="dvPlot">
+        {bars.map((bar,index)=><button key={index} type="button" aria-pressed={bar===active}
+          aria-label={bar.label+', paid '+money(bar.received)+', pending '+money(bar.pending)}
+          onClick={()=>select(index)} onFocus={()=>select(index)} onPointerEnter={()=>select(index)}>
+          <div className="dvColumn">
+            <motion.i initial={false} animate={{height:100*bar.pending/peak+'%'}}/>
+            <motion.i initial={false} animate={{height:100*bar.received/peak+'%'}}/>
+          </div>
+          {period.length===10?'#'+(index+1):bar.label}
+        </button>)}
+      </div>
+      <div className="dvReading" aria-live="polite">
+        <b>{active.label} · {money(active.earned)}</b>
+        <small>{money(active.received)} paid · {money(active.pending)} pending</small>
+      </div>
+    </>}
+  </section>
+}
+
+function Earnings({ projects, remote, transfers=[], testing }) {
   const [period,setPeriod]=useState(day().slice(0,7)),[tab,pick]=useState(0)
-  const { approved } = feeSummary(projects)
-  const date=p=>p.transactions.find(t=>t.status==='Approved')?.date||''
-  const rows=approved.filter(p=>date(p).startsWith(period))
-  const {earned,received,pending}=feeSummary(rows)
-  const download=()=>exportRows('Developer-'+period,[['Project','Approval date','INR','Paid','Pending'],...rows.map(p=>{
+  const {rows,earned,received,pending,bars}=earningsReport(projects,period)
+  const download=()=>exportRows((testing?'Test-Developer-':'Developer-')+period,[['Project','Approval date','INR','Paid','Pending'],...rows.map(p=>{
     const balance=feeSummary([p])
-    return [p.name,date(p),p.fee,balance.received,balance.pending]
+    return [p.name,approvalDate(p),p.fee,balance.received,balance.pending]
   })])
-  const months = [-4, -3, -2, -1, 0].map((i) => ({
-    label: new Date(month(i) + '-01').toLocaleDateString('en-IN', { month: 'short' }),
-    amount: total(
-      approved.filter((p) =>
-        p.transactions.some((t) => t.status === 'Approved' && t.date.startsWith(month(i))),
-      ),
-    ),
-  }))
   return (
     <>
     <p>Complete project and earn {money(CRM.developer)} per project</p>
@@ -109,31 +124,7 @@ function Earnings({ projects, remote, transfers=[] }) {
         <Counter currency value={earned} />
         <div>{money(received)} Paid · {money(pending)} pending</div>
       </div>
-      <section className="dvChart">
-        <div className="dvLine">
-          <h3>Monthly approvals</h3>
-          <span aria-live="polite">
-            {months[spot].label} · {money(months[spot].amount)}
-          </span>
-        </div>
-        <div className="dvBars">
-          {months.map((m, i) => (
-            <button
-              key={m.label}
-              aria-label={m.label + ' ' + money(m.amount)}
-              aria-pressed={spot === i}
-              onPointerEnter={() => select(i)}
-              onClick={() => select(i)}
-              onFocus={() => select(i)}
-            >
-              <motion.i
-                animate={{ height: 5 + (98 * m.amount) / Math.max(1, ...months.map((x) => x.amount)) }}
-              />
-              {m.label}
-            </button>
-          ))}
-        </div>
-      </section>
+      <Analytics key={period} period={period} bars={bars}/>
     </div>
     <div className="dvLine dvContacts"><small>By delivery approval date</small><button className="dvBtn" disabled={!rows.length} onClick={download}>Download statement</button></div>
     <div className="dvSticky"><Tabs options={['Pending payments','Paid payments']} value={tab} onChange={pick}/></div>
@@ -143,7 +134,7 @@ function Earnings({ projects, remote, transfers=[] }) {
       const amount=tab?balance.received:balance.pending
       const receipts=transfers.filter(t=>t.item===p.id&&t.amount>0)
       return amount>0&&<article key={p.id} className="dvBox dvDeadline">
-        <small>{p.id} · {dateText(date(p))}</small>
+        <small>{p.id} · {dateText(approvalDate(p))}</small>
         <h3><Link to={path(p,'Earnings')}>{p.name}</Link></h3>
         <strong className={tab?'dvGood':''}>{money(amount)} {tab?'paid':'pending'}</strong>
         {tab===1&&(receipts.length?receipts.map(t=><Proof key={t.id} transfer={t} remote={remote}/>):<p>No screenshot attached</p>)}
@@ -203,9 +194,13 @@ export default function Developer({ preview, remote }) {
     currentId === 'dev'
       ? db.profile
       : { ...account, role: 'Developer', available: true, notify: true, ...db.profiles?.[currentId] }
-  const projects = preview
+  const liveProjects = preview
     ? db.projects
     : db.projects.filter((p) => (p.developer || 'dev') === currentId)
+  const [examples,showExamples]=useState(null)
+  const available=remote&&db.exampleProjects?.length>0
+  const testing=available&&['overview','projects','earnings'].includes(section)&&(examples??!liveProjects.length)
+  const projects=testing?db.exampleProjects:liveProjects
   const heading = menu.find(m => m[2] === section)?.[0] ||
     ({ settings: 'Profile', notifications: 'Notifications' }[section] || 'Overview')
   const project = projects.find((p) => p.id === id)
@@ -261,7 +256,7 @@ export default function Developer({ preview, remote }) {
 
     go(root + slug)
   }
-  const events = projects
+  const events = liveProjects
     .flatMap((p) => p.events.map((e, i) => ({ ...e, p, key: p.id + '-' + (p.events.length - i) })))
     .sort(byDate)
   const unread = events.filter((e) => !db.read.includes(e.key))
@@ -321,7 +316,7 @@ export default function Developer({ preview, remote }) {
   }
   const name = profile.name.split(' ')[0]
   const hour = new Date(Date.now() + 19800000).getUTCHours()
-  const incoming=projects.filter(p=>p.status==='New assignment').length
+  const incoming=liveProjects.filter(p=>p.status==='New assignment').length
   return (
     <MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 430, damping: 36 }}>
       <LayoutGroup id="dev">
@@ -424,6 +419,10 @@ export default function Developer({ preview, remote }) {
                   heading
                 )}
               </div>
+              {available&&!project&&['overview','projects','earnings'].includes(section)&&<div className="dvExample">
+                <small>{testing?'Test data · No real payouts':'Live projects'}</small>
+                <button className="dvLink" onClick={()=>{showExamples(!testing);choose('All');payTab(0);search('')}}>{testing?'Show live data':'Show test data'}</button>
+              </div>}
               {project ? (
                 <Workspace remote={remote} detail={tab} key={id} p={project} tab={current} {...{ commit, accept, files, drafts }} />
               ) : heading === 'Overview' ? (
@@ -530,7 +529,7 @@ export default function Developer({ preview, remote }) {
                       </details>
                       </form>
                   ) : section==='earnings'? (
-                    <Earnings projects={projects} remote={remote} transfers={db.finance?.transfers}/>
+                    <Earnings key={String(testing)} testing={testing} projects={projects} remote={remote} transfers={testing?[]:db.finance?.transfers}/>
                   ): (
                     <>
                       <p>Credentials are available only while your project is submitted for review.</p>

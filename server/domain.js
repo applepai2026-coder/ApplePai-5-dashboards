@@ -26,6 +26,7 @@ export function scope(db,me,prefs){
   const own=prefs.accounts?.[me.id]||{}
   if(me.role==='Admin')return db
   if(me.role==='Developer')return {...d,
+    exampleProjects:prefs.developerExamples?.[me.id],
     adminPhone:mobile(db.a.users.find(u=>u.role==='Admin'&&u.status==='Active'&&mobile(u.phone))?.phone),
     finance:personalFinance(db,me),
     projects:d.projects.filter(p=>p.developer===me.id).map(({handover,owner,phone,email,contact,client,distributor,partner,...p})=>p),notices:d.notices.filter(n=>n.developer===me.id),profiles:{[me.id]:d.profiles[me.id]||{}},read:own.read||[],profile:me}

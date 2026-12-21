@@ -992,31 +992,22 @@ article.dvBox:hover {
 .dvWallet strong {
   font-size: clamp(32px, 4vw, 48px);
 }
-.dvBars {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  align-items: end;
-  height: 140px;
-  gap: 10px;
-}
-.dvBars button {
-  display: grid;
-  align-content: end;
-  justify-items: center;
-  height: 100%;
-  font-size: 12px;
-  color: var(--sub);
-}
-.dvBars i {
-  width: 80%;
-  max-width: 62px;
-  background: color-mix(in srgb, var(--accent) 42%, var(--tint));
-  border-radius: 8px 8px 3px 3px;
-  margin-bottom: 9px;
-}
-.dvBars button[aria-pressed='true'] i {
-  background: var(--grad);
-}
+.dvExample,.dvReading,.dvLegendKey {display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
+.dvExample,.dvReading {justify-content:space-between;background:var(--tint);padding:10px 14px;border-radius:15px;margin:12px 0}
+.dvReading b {font-size:13px}
+.dvLegendKey {margin:12px 0}
+.devApp .dvLegendKey span {display:flex;align-items:center;gap:6px;color:var(--sub)}
+.dvLegendKey span:before {content:'';width:9px;height:9px;border-radius:50%}
+.dvLegendKey span:first-child:before,.dvColumn i:last-child {background:var(--accent)}
+.dvLegendKey span:last-child:before,.dvColumn i:first-child {background:#32baab}
+.dvChart {min-width:0}
+.dvPlot {display:flex;gap:4px;overflow-x:auto;padding:5px 0;background:repeating-linear-gradient(to bottom,var(--edge) 0 1px,transparent 1px 35px) 0 5px/100% 141px no-repeat}
+.dvPlot button {display:grid;justify-items:center;gap:10px;flex:1 0 45px;min-width:0;color:var(--sub);font-size:12px}
+.dvPlot button[aria-pressed=true] {color:var(--accent);font-weight:750}
+.dvPlot button:focus-visible {outline-offset:-2px}
+.dvColumn {height:140px;display:flex;flex-direction:column;justify-content:end;width:65%;max-width:54px;border-radius:10px;overflow:hidden}
+.dvColumn i {border-radius:6px}
+.dvPlot button[aria-pressed=true] .dvColumn {background:var(--tint)}
 .devApp .dvChart h3 {
   font-size: 16px;
 }

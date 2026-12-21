@@ -24,6 +24,34 @@ export function feeSummary(projects) {
   return { approved, earned, received, pending: earned - received }
 }
 
+export const approvalDate = p => p.transactions.find(t=>t.status==='Approved')?.date || ''
+
+export function earningsReport(projects, period) {
+  const summary = feeSummary(projects.filter(p=>approvalDate(p).startsWith(period)))
+  const rows = summary.approved.slice().sort((a,b)=>approvalDate(b).localeCompare(approvalDate(a)))
+  let buckets
+  if (period.length===4) {
+    buckets = Array.from({length:12},(_,index)=>{
+      const month = String(index+1).padStart(2,'0')
+      const label = new Date(2000,index,1).toLocaleString('en-IN',{month:'short'})
+      return [label,rows.filter(p=>approvalDate(p).slice(5,7)===month)]
+    })
+  } else if (period.length===7) {
+    const [year,month]=period.split('-').map(Number)
+    const last=new Date(year,month,0).getDate()
+    buckets = [1,8,15,22,29].filter(start=>start<=last).map(start=>{
+      const end=Math.min(start+6,last)
+      return [start===end?String(start):start+'–'+end,rows.filter(p=>{
+        const date=Number(approvalDate(p).slice(8,10))
+        return date>=start&&date<=end
+      })]
+    })
+  } else {
+    buckets = rows.map(p=>[p.name,[p]])
+  }
+  return {...summary,rows,bars:buckets.map(([label,items])=>({label,...feeSummary(items)}))}
+}
+
 export function projectOrder(a, b) {
   const rank = p => {
     if (p.status === 'Revision requested') return 0
