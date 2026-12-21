@@ -962,13 +962,8 @@
   max-width: 100%;
 }
 @media (max-width: 540px) {
-  .desk .salesTabs .adlSegments {
-    display: grid;
-    grid-template-columns: auto 1fr auto auto;
-    width: 100%;
-    gap: 0;
-  }
   .desk .salesTabs button {
+    flex: 1 1 auto;
     font-size: clamp(11px, 3.15vw, 13px);
     padding-inline: 4px;
     min-width: 0;
