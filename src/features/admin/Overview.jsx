@@ -123,14 +123,14 @@ export function Overview(){
     <div className="ahIntro"><h2>Project activity</h2><small>All dates</small></div>
     <div className="ahTabs" ref={bar}>{keys.map(k=><button key={k} aria-pressed={k===tab} onClick={()=>select(k,false)}>{k} <b>{lists[k].length}</b></button>)}</div>
     <List key={tab} rows={lists[tab].filter(r=>match(r))} empty={'No projects in '+tab.toLowerCase()} render={r=>
-      <button className="acRow ahRecord" onClick={()=>go(r.page,r.page.includes('?')?undefined:r.id)}><span><b>{r.title}</b><small>{r.detail}</small></span>
+      <button className="acRow ahRecord" onClick={()=>r.page==='leads'?go('projects?enquiry='+encodeURIComponent(r.id)):go(r.page,r.page.includes('?')?undefined:r.id)}><span><b>{r.title}</b><small>{r.detail}</small></span>
         {r.due&&<strong className={r.overdue?'ahLate':''}>Due {dateText(r.due)}</strong>}<ChevronRight/></button>}/>
   </>
 }
 
 export function More(){
   const {count}=useAdmin()
-  return <><Shortcuts items={[['Approvals',Inbox,'approvals',count],['Sales',TrendingUp,'sales'],['Enquiries',Users,'leads'],['Bugs',Bug,'bugs'],['Credentials',LockKeyhole,'credentials'],['Messages',Bell,'notifications'],['Logs',History,'logs'],['Settings',Settings,'settings']]}/><InstallButton/></>
+  return <><Shortcuts items={[['Approvals',Inbox,'approvals',count],['Sales records',TrendingUp,'sales'],['Enquiries',Users,'leads'],['Bugs',Bug,'bugs'],['Credentials',LockKeyhole,'credentials'],['Messages',Bell,'notifications'],['Logs',History,'logs'],['Settings',Settings,'settings']]}/><InstallButton/></>
 }
 
 export function ProjectTools(){
@@ -201,7 +201,9 @@ export function Approvals() {
                       .filter(Boolean)
                       .join(' · ')}
                   >
-                    <RecordLink page={page} id={r.id} />
+                    {page==='sales'||page==='leads'?
+                      <RecordLink page={'projects?'+(page==='sales'?'deal':'enquiry')+'='+encodeURIComponent(r.id)}/>:
+                      <RecordLink page={page} id={r.id} />}
                   </Info>
                 )}
               />

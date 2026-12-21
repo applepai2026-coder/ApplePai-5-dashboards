@@ -1,11 +1,11 @@
-import {ProjectBoard,VaultPanel,VaultRequests} from '../ProjectUI'
-import {ProjectPay} from './Finance'
+import {VaultPanel} from '../ProjectUI'
+import ProjectWorkspace from './ProjectWorkspace'
 import {plusWorkdays} from '../projectRules'
 import {ResetAccess} from '../ManageAccess'
 import { CRM, approveDelivery, fullyPaid, markPaid, successful } from '../business'
 import { assignmentStatus } from '../distributor/sales'
 import { useSearchParams } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { day, money, dateText, states, stages } from '../distributor/data'
 import { late, progress } from '../developer/model'
 import { roles, by, uid, approved, pending, approveSale, active, logProject } from './model'
@@ -283,31 +283,7 @@ export function Leads() {
             >
               {r.status === 'New' && (
                 <>
-                  <button
-                    onClick={() =>
-                      form('Convert to lead', [['team', 'Team', opts(s.teams)]], (v) =>
-                        commit('Enquiry accepted · ' + r.salon, () => {
-                          r.lead = uid()
-                          r.status = 'Converted'
-                          s.leads.unshift({
-                            id: r.lead,
-                            team: v.team,
-                            created: day(),
-                            name: r.salon,
-                            area: r.locality,
-                            owner: r.name,
-                            phone: r.phone || '',
-                            branches: r.branches,
-                            status: 'New',
-                            source: 'Website',
-                            notes: r.message || '',
-                          })
-                        }),
-                      )
-                    }
-                  >
-                    Convert to lead
-                  </button>
+                  <RecordLink page={'projects?enquiry='+encodeURIComponent(r.id)}>Accept and assign</RecordLink>
                   <button
                     onClick={() => commit('Enquiry closed · ' + r.salon, () => (r.status = 'Closed'))}
                   >
@@ -339,8 +315,8 @@ export function Leads() {
               >
                 Change stage
               </button>
-              <RecordLink page="sales" id={l.id}>
-                Sales
+              <RecordLink page={'projects?lead='+encodeURIComponent(l.id)}>
+                Open project
               </RecordLink>
             </Info>
           )}
@@ -596,10 +572,6 @@ function HandoverCodes({record}){
  {record.links.map(r=><button key={r.role} type="button" onClick={()=>download(r)}>Download {r.role} QR</button>)}{error&&<small role="alert">{error}</small>}</div>
 }
 export function Projects() {
-  const [params, setParams] = useSearchParams()
-  useEffect(() => {
-    if (params.has('create')) setParams(prev => { prev.delete('create'); return prev }, { replace:true })
-  }, [params, setParams])
   const {remote}=useAdmin()
   const {
     db,
@@ -608,17 +580,13 @@ export function Projects() {
     form,
     commit,
     focus,
-    match,
     go,
   } = useAdmin()
   const self=remote?.me.id||'admin'
   const developers = [[self,'Myself · no developer fee'],...opts(people.filter((p) => p.role === 'Developer' && p.status === 'Active'))]
   const sales = s.deals.filter((r) => approved(r) && !d.projects.some((p) => p.sale === r.id))
-  const [stage, setStage] = useState('')
-  const [owner, setOwner] = useState('')
-  const selected = focus && d.projects.find((p) => p.sale === focus)
   function edit(p, saleId) {
-    const options = sales.map((r) => [r.id, by(s.leads, r.lead).name + ' · ' + money(r.price)])
+    const options = sales.filter(r=>!saleId||r.id===saleId).map((r) => [r.id, by(s.leads, r.lead)?.name + ' · ' + money(r.price)])
     const fields = [
       ['developer', 'Assigned developer', developers, p?.developer],
       ['due', 'Delivery deadline', 'date', p?.due || plusWorkdays(day())],
@@ -672,7 +640,7 @@ export function Projects() {
         commit('Project assigned · ' + project.name, () => {
           if (p && p.developer !== v.developer) p.status = 'New assignment'
           Object.assign(project, { ...v, steps, assignedAt:p?.assignedAt&&p.developer===v.developer?p.assignedAt:day(),selfDevelopment:v.developer===self,fee:v.developer===self?0:CRM.developer })
-          logProject(project, 'Assigned to ' + by(people, v.developer).name)
+          logProject(project, 'Assigned to ' + (by(people, v.developer)?.name || 'Admin'))
           if (!p) d.projects.unshift(project)
         })
         go('projects', project.id)
@@ -691,70 +659,8 @@ export function Projects() {
     if (status === 'Completed') submit()
     else form(status === 'Cancelled' ? 'Cancel project' : 'Request revision', [note], submit)
   }
-  return (
-    <>
-      {!focus&&<ProjectBoard db={db} remote={remote} role="Admin" trigger={params.has('create')} initialLead={params.get('lead')} extra={({sale},project)=>sale&&<>
-        {sale.status==='Pending'&&<div className="pjActions">
-          <button className="pjPrimary" onClick={()=>form('Approve conversion · '+by(s.leads,sale.lead).name,
-            [['price','Agreed CRM price (₹)','number',CRM.price,{readOnly:true}]],
-            ()=>commit('Approved conversion · '+sale.id,()=>approveSale(db,sale)))}>Approve for payment</button>
-          <button onClick={()=>go('sales',sale.id)}>Review conversion</button>
-        </div>}
-        {sale.status==='Approved'&&<>
-          <ProjectPay sale={sale} project={project}/>
-          {!project?<button className="pjBtn" onClick={()=>edit(null,sale.id)}>Assign development</button>:
-          <button className="pjBtn" onClick={()=>go('projects',project.id)}>{project.handover?'Handed over':project.status} · Open delivery</button>}
-        </>}
-      </>}/>}
-      <h2>Development & handover</h2>
-      <VaultRequests remote={remote}/>
-      <div className="acActions">
-        {!focus && (
-          <>
-            <select aria-label="Project status" value={stage} onChange={(e) => setStage(e.target.value)}>
-              <option value="">All statuses</option>
-              {[...new Set(d.projects.map((p) => p.status)), 'Overdue', 'Blocked'].map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter developer"
-              value={owner}
-              onChange={(e) => setOwner(e.target.value)}
-            >
-              <option value="">All developers</option>
-              {people
-                .filter((u) => u.role === 'Developer')
-                .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-            </select>
-          </>
-        )}
-        {sales.length > 0 && (!focus || sales.some(s => s.id === focus)) && (
-          <button className="acPrimary" onClick={() => edit()}>
-            Create project from sale
-          </button>
-        )}
-      </div>
-      <List
-        empty={sales.some(s => s.id === focus) ? 'Ready to assign this sale to a developer.' : 'No matching projects.'}
-        rows={
-          selected
-            ? [selected]
-            : d.projects.filter(
-                (r) =>
-                  (!owner || r.developer === owner) &&
-                  (!stage ||
-                    stage === r.status ||
-                    (stage === 'Overdue' && late(r)) ||
-                    (stage === 'Blocked' && r.blockers.some((b) => !b.closed))) &&
-                  match(r, by(people, r.developer)?.name),
-              )
-        }
-        render={(p) => (
+  function delivery(p) {
+    return (
           <>
             <Info
               avatar
@@ -762,7 +668,7 @@ export function Projects() {
               sub={
                 p.id +
                 ' · ' +
-                by(people, p.developer)?.name +
+                (by(people, p.developer)?.name || 'Admin') +
                 ' · ' +
                 money(p.fee) +
                 ' · Due ' +
@@ -865,8 +771,8 @@ export function Projects() {
               ))}
             </details>
           </>
-        )}
-      />
-    </>
-  )
+
+    )
+  }
+  return <ProjectWorkspace assign={sale=>edit(null,sale.id)} delivery={delivery}/>
 }

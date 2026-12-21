@@ -1,14 +1,13 @@
 import {checkpoint} from './formSave'
 import PreviewStorage from './PreviewStorage'
 import PreviewMenu from '../../components/PreviewMenu'
-import { useState, useRef, useEffect, lazy, Suspense } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, lazy, Suspense } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   PanelLeft,
   LayoutDashboard,
   Inbox,
   Users,
-  TrendingUp,
   Folders,
   Wallet,
   Bell,
@@ -39,7 +38,6 @@ const menu = [
   ['finance', 'Finance', Wallet],
   ['more', 'More', Ellipsis],
   ['approvals', 'Approvals', Inbox],
-  ['sales', 'Sales', TrendingUp],
   ['bugs', 'Bugs', Bug],
   ['credentials', 'Credentials', LockKeyhole],
   ['settings', 'Settings', Settings],
@@ -143,7 +141,7 @@ export default function Admin({remote}) {
   const route = routes.find(r => r.slug === (aliases[page] || page)) || routes[0]
   const { area, Page } = route
   const mobileArea = area === 'sales' ? 'projects' : menu.slice(0,4).some(([id])=>id===area) ? area : 'more'
-  const title = menu.find(([slug]) => slug === area)?.[1] || 'Settings'
+  const title = menu.find(([slug]) => slug === area)?.[1] || (area==='sales'?'Sales records':'Settings')
   const sections = Object.entries(areas[area])
   useEffect(() => {
     if (page === 'view' || config) return
@@ -199,7 +197,7 @@ export default function Admin({remote}) {
       return () => clearTimeout(id)
     }
   }, [toast])
-  useEffect(() => {
+  useLayoutEffect(() => {
     open(false)
     set(null)
     search('')
@@ -320,12 +318,12 @@ export default function Admin({remote}) {
     })),
     ...[
       [users, 'users'],
-      [s.leads, 'leads'],
+      [s.leads, 'projects?lead='],
       [d.projects, 'projects'],
-      [a.enquiries, 'leads'],
+      [a.enquiries, 'projects?enquiry='],
       [s.teams, 'teams'],
       [a.expenses, 'expenses'],
-      [s.deals, 'sales'],
+      [s.deals, 'projects?deal='],
     ].flatMap(([rows, slug]) =>
       rows.map((r) => ({
         slug,
@@ -341,7 +339,7 @@ export default function Admin({remote}) {
     <MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 430, damping: 36 }}>
       <LayoutGroup id="admin">
         <Context.Provider
-          value={{ db, page, focus, people: users, count, commit, view, go, form, match, files, remote }}
+          value={{ db, page, focus, people: users, count, commit, view, go, form, match, files, remote, tell }}
         >
           <div
             className={
@@ -369,9 +367,9 @@ export default function Admin({remote}) {
                 {menu.filter(([slug])=>slug!=='more').map(([slug, label, Icon]) => (
                   <div key={slug}>
                     <button title={label} aria-label={label}
-                      aria-current={area === slug ? 'page' : undefined}
+                      aria-current={(area==='sales'?'projects':area) === slug ? 'page' : undefined}
                       onClick={() => go(slug)}>
-                      {area === slug && <motion.i layoutId="rail" className="acPill" />}
+                      {(area==='sales'?'projects':area) === slug && <motion.i layoutId="rail" className="acPill" />}
                       <Icon />
                       <span>{label}</span>
                       {slug === 'approvals' && count > 0 && <em>{count}</em>}
@@ -419,9 +417,9 @@ export default function Admin({remote}) {
                     <div className="acResults">
                       {results.length
                         ? results.map((r) => (
-                            <button key={r.slug + r.id} onClick={() => go(r.slug, r.id)}>
+                            <button key={r.slug + r.id} onClick={() => r.slug.endsWith('=') ? go(r.slug+encodeURIComponent(r.id)) : go(r.slug, r.id)}>
                               {r.name}
-                              <small>{r.slug}</small>
+                              <small>{r.slug.split('?')[0]}</small>
                             </button>
                           ))
                         : 'No results'}
@@ -449,7 +447,7 @@ export default function Admin({remote}) {
                       set={name => go(sections.find(([, [label]]) => label === name)[0])} />
                   </div>
                 )}
-                {focus && (
+                {focus && area!=='projects' && (
                   <div className="acActions">
                     <button className="acBtn" onClick={() => go(page)}>
                       Show all records <X />

@@ -37,6 +37,17 @@ export function projectAction(db,me,body,prefs){
     r.status='Converted'
   }
   check(lead,403)
+  const ownAdminSale=admin&&lead.seller===me.id&&lead.adminSeller===me.id&&!lead.team
+  if(action==='reopen'){
+    check(ownAdminSale,403)
+    check(lead.rejectedAt&&!s.deals.some(d=>d.lead===id)&&!s.tasks.some(t=>t.lead===id),409)
+    lead.salesHistory=[...(lead.salesHistory||[]),
+      {date:lead.rejectedAt,text:'Rejected · '+lead.rejection},
+      {date:today,text:'Reopened · '+field(body.reason,600)}]
+    delete lead.rejectedAt
+    delete lead.rejection
+    return
+  }
   check(!lead.rejectedAt,409)
   const active=s.tasks.find(t=>t.lead===lead.id&&!['Completed','Cancelled'].includes(t.status))
   const meeting=s.meetings.find(r=>r.lead===lead.id&&(body.meetingId===undefined||r.id===body.meetingId)&&['Proposed','Confirmed','Scheduled'].includes(r.status))
@@ -49,7 +60,7 @@ export function projectAction(db,me,body,prefs){
   }
   if(action==='reject'){
     const rep=active?.partner||deal?.partner||lead.seller
-    check(partner?rep===me.id&&lead.team===me.team:dist&&!active&&lead.seller===me.id&&(!deal||deal.marketing==='distributor'),403)
+    check(admin?ownAdminSale&&!active&&(!deal||deal.marketing==='admin'):partner?rep===me.id&&lead.team===me.team:dist&&!active&&lead.seller===me.id&&(!deal||deal.marketing==='distributor'),403)
     check(!deal||(!deal.paidAt&&!deal.captured&&!a.receipts.some(r=>r.invoice===deal.id)&&!db.d.projects.some(r=>r.sale===deal.id)),409)
     check(lead.saleStarted||visit||meeting||active?.status==='In progress'||deal,409)
     lead.rejectedAt=today
