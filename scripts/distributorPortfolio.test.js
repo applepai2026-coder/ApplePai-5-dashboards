@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {assemble,scope,merge} from '../server/domain.js'
 import {projectAction} from '../server/projects.js'
-import {portfolio,earnings,totals,inPeriod} from '../src/features/distributor/portfolio.js'
+import {homeBucket,homeOrder,projectOrder,portfolio,earnings,totals,inPeriod} from '../src/features/distributor/portfolio.js'
 import {businessDate} from '../src/features/projectRules.js'
 import {approveSale} from '../src/features/admin/model.js'
 import {managedMember} from '../server/access.js'
@@ -130,4 +130,10 @@ test('A distributor can negotiate a visited self project before recording intere
   assert.equal(cards(db)[0].bucket,bucket)
  }
  assert.equal(db.s.visits.length,1)
+})
+
+test('Home counts sales decisions as started while Projects retains the detailed tabs',()=>{
+ assert.deepEqual(homeOrder,[0,1,2,3,4,5,6])
+ assert.deepEqual(projectOrder,[0,1,2,7,8,9,3,4,5,6])
+ assert.deepEqual(projectOrder.map(homeBucket),[0,1,2,2,2,2,3,4,5,6])
 })

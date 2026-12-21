@@ -2,7 +2,11 @@ import {pipeline} from '../projectRules.js'
 import {paise} from '../financeRules.js'
 
 export const buckets=['Non-assigned projects','Assigned projects','Started projects','Ready for payment','Completed projects','Paid projects','Rejected projects','Negotiating','Interested','Not interested']
-export const projectOrder=[0,1,2,7,8,9,3,4,5,6]
+const decisions=[7,8,9]
+export const projectOrder=[0,1,2,...decisions,3,4,5,6]
+// Home groups the decisions without changing the actions or status of a card.
+export const homeBucket=k=>decisions.includes(k)?2:k
+export const homeOrder=projectOrder.filter(k=>homeBucket(k)===k)
 export const labels=['Your total earning','Your pending','Partners pending','Your paid','Partners paid','Your net profit']
 
 export function portfolio(db,personal=false){

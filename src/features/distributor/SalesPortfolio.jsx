@@ -4,7 +4,7 @@ import {useReducedMotion} from 'motion/react'
 import {Tabs,SharePayment} from '../ProjectUI'
 import {day,money} from './data'
 import {mobile} from '../mobile'
-import {portfolio,buckets,projectOrder,inPeriod,earnings,labels,totals} from './portfolio.js'
+import {portfolio,buckets,projectOrder,homeBucket,homeOrder,inPeriod,earnings,labels,totals} from './portfolio.js'
 
 
 export function Period({value,set}){
@@ -37,7 +37,7 @@ export function Summary({rows,period,onSelect,personal}){
  return <section className="dsHero" aria-label={personal?'My summary':'Distributor summary'}>
  <div className="dsRail" ref={rail} onScroll={e=>set(Math.round(e.currentTarget.scrollLeft/e.currentTarget.clientWidth))}>
  <div className={personal?'dsNumbers dsPersonal':'dsNumbers'}>{(personal?[0,1,2]:[0,1,3,2,4]).map(i=><div key={i}><small>{names[i]}</small><strong>{money(sums[i])}</strong></div>)}</div>
- {onSelect&&<><Chart rows={rows} period={period}/><div className="dsCounts"><strong>Project activity</strong>{[1,2,6].map(k=><button key={k} onClick={()=>onSelect(k)}>{buckets[k]}<b>{rows.filter(x=>x.bucket===k).length}</b><ArrowUpRight size={17}/></button>)}</div></>}
+ {onSelect&&<><Chart rows={rows} period={period}/><div className="dsCounts"><strong>Project activity</strong>{[1,2,6].map(k=><button key={k} onClick={()=>onSelect(k)}>{buckets[k]}<b>{rows.filter(x=>homeBucket(x.bucket)===k).length}</b><ArrowUpRight size={17}/></button>)}</div></>}
  </div>
  {onSelect&&<div className="dsDots"><button aria-label="Previous slide" onClick={()=>go(index-1)}><ChevronLeft size={17}/></button>{['Earnings','Performance','Projects'].map((s,i)=><button key={s} aria-label={s+' slide'} aria-pressed={index===i} onClick={()=>go(i)}><i/></button>)}<button aria-label="Next slide" onClick={()=>go(index+1)}><ChevronRight size={17}/></button></div>}
  </section>
@@ -94,17 +94,18 @@ export function Cards({rows,act,...props}){
 const prompts={details:'Salon details',create:'Add new project',partner:'Assign to partner',meeting:'Schedule meeting',stage:'Mark visited',reject:'Reject project',quote:'Ready for payment'}
 const subnames={1:['Partner assigned','Self assigned'],2:['Partner projects','Self projects'],3:['Partner projects','Self projects'],4:['Partner completed','Self completed'],5:['Partner paid','Self paid'],6:['Partner rejected','Self rejected']}
 export function SalesPortfolio({overview=false,create=false,db,remote,go,partner}){
- const offset=partner?1:0,order=projectOrder.slice(offset)
+ const offset=partner?1:0,order=(overview?homeOrder:projectOrder).slice(offset)
+ const group=row=>overview?homeBucket(row.bucket):row.bucket
  const [period,set]=useState(day().slice(0,7)),[bucket,pick]=useState(offset),[side,select]=useState(0)
  const [dialog,open]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false),[query,find]=useState('')
  const ref=useRef(null),section=useRef(null),lock=useRef(false),reduce=useReducedMotion()
  const all=portfolio(db,!!partner)
  const rows=overview?inPeriod(all,period):all
  const ready=rows.filter(r=>r.bucket===3)
- const visible=rows.filter(r=>r.bucket===bucket)
+ const visible=rows.filter(r=>group(r)===bucket)
  const matches=visible.filter(r=>(partner||!bucket||+!r.rep===side)&&[r.lead.name,r.lead.owner,r.lead.phone,r.lead.area,r.lead.city,partner?null:r.rep?.name].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
  function jump(k,list=rows,own){
-  pick(k);find('');select(own===undefined?+!list.some(r=>r.bucket===k&&r.rep):+own)
+  pick(k);find('');select(own===undefined?+!list.some(r=>group(r)===k&&r.rep):+own)
   requestAnimationFrame(()=>section.current?.scrollIntoView({block:'start',behavior:reduce?'instant':'smooth'}))
  }
  async function run(mode,row,data={}){
@@ -126,7 +127,7 @@ export function SalesPortfolio({overview=false,create=false,db,remote,go,partner
    if(dialog)ref.current.close()
    if(moved){
     if(overview&&!inPeriod([moved],period).length)set(day().slice(0,period.length))
-    jump(moved.bucket,next,!moved.rep)
+    jump(group(moved),next,!moved.rep)
    }
   }catch(e){fail(e.status===409?'The project changed or has payment activity. Refresh and check before trying again.':e.message)}
   finally{lock.current=false;wait(false)}
@@ -147,7 +148,7 @@ export function SalesPortfolio({overview=false,create=false,db,remote,go,partner
  </>}
  <section ref={section} className="dsQueue">
  <div className="dsBetween"><h2>{overview?'Projects':'Project status'}</h2>{partner?<button className="dBtn" onClick={()=>go('Opportunities')}>My sales</button>:<button className="dBtn primaryD" onClick={()=>act('create')}><Plus size={16}/>Add new project</button>}</div>
- <Tabs value={order.indexOf(bucket)} options={order.map(i=>buckets[i]+' · '+rows.filter(r=>r.bucket===i).length)} onChange={k=>jump(order[k])}/>
+ <Tabs value={order.indexOf(bucket)} options={order.map(i=>buckets[i]+' · '+rows.filter(r=>group(r)===i).length)} onChange={k=>jump(order[k])}/>
  {!partner&&bucket>0&&<div className="dsSub"><Tabs value={side} onChange={select} options={(subnames[bucket]||subnames[2]).map((s,i)=>s+' · '+visible.filter(r=>+!r.rep===i).length)}/></div>}
  <input type="search" aria-label="Find project" placeholder={partner?"Search salon, owner, mobile or area":"Search salon, owner, mobile or partner"} value={query} onChange={e=>find(e.target.value)}/>
  {error&&!dialog&&<p role="alert">{error}</p>}
