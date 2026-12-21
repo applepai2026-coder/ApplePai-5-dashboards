@@ -534,7 +534,7 @@ export default function Workspace({ remote, p, tab, detail, commit, accept, file
         )}
         {tab === 'Milestones' && <Milestones {...{ p, update }} />}
         {tab === 'Assets' && <Assets remote={remote} {...{ p, update, files }} />}
-        {tab === 'Credentials' && p.status==='Submitted' && <VaultPanel remote={remote} id={p.id}/>}
+        {tab === 'Credentials' && p.status==='Submitted' && (remote?.practice?<p>Test project · Credentials disabled</p>:<VaultPanel remote={remote} id={p.id}/>)}
         {tab === 'Submission' && <Submission {...{ p, update, drafts }} />}
       </section>
     </div>

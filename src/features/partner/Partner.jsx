@@ -472,6 +472,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
           </nav>
           {!preview && <Refresh refresh={refresh} />}
           <main key={section}>
+            {remote?.modeSwitch}
             {unavailable && <p role="alert">Storage unavailable. Changes will be lost on reload.</p>}
             {home ? (
               <>

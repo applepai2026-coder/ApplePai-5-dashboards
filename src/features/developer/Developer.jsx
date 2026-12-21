@@ -198,10 +198,8 @@ export default function Developer({ preview, remote }) {
   const liveProjects = preview
     ? db.projects
     : db.projects.filter((p) => (p.developer || 'dev') === currentId)
-  const [examples,showExamples]=useState(null)
-  const available=remote&&db.exampleProjects?.length>0
-  const testing=available&&['overview','projects','earnings'].includes(section)&&(examples??!liveProjects.length)
-  const projects=testing?db.exampleProjects:liveProjects
+  const testing=remote?.practice
+  const projects=liveProjects
   const reports=liveProjects.flatMap(project=>(project.bugs||[])
     .filter(bug=>bug.fixedAt||project.status!=='Cancelled')
     .map(bug=>({bug,project})))
@@ -423,10 +421,7 @@ export default function Developer({ preview, remote }) {
                   heading
                 )}
               </div>
-              {available&&!project&&['overview','projects','earnings'].includes(section)&&<div className="dvExample">
-                <small>{testing?'Test data · No real payouts':'Live projects'}</small>
-                <button className="dvLink" onClick={()=>{showExamples(!testing);choose('All');payTab(0);search('')}}>{testing?'Show live data':'Show test data'}</button>
-              </div>}
+              {remote?.modeSwitch}
               {project ? (
                 <Workspace remote={remote} detail={tab} key={id} p={project} tab={current} {...{ commit, accept, files, drafts }} />
               ) : heading === 'Overview' ? (
@@ -543,7 +538,7 @@ export default function Developer({ preview, remote }) {
                       {!submitted.length&&<p className="dvBox">No submitted projects.</p>}
                       <div className="dvGrid">{submitted.map(p=><article className="dvBox" key={p.id}>
                         <small>{p.id}</small><h3>{p.name}</h3>
-                        <VaultPanel remote={remote} id={p.id}/>
+                        {testing?<p>Test project · Credentials disabled</p>:<VaultPanel remote={remote} id={p.id}/>}
                       </article>)}</div>
                     </>
                   )}

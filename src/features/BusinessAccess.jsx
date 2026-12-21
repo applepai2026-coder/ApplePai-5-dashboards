@@ -1,3 +1,4 @@
+import {useLocation} from 'react-router-dom'
 import {ShieldCheck,X} from 'lucide-react'
 import {watchBusiness} from './liveBusiness'
 import {changesFor} from './businessChanges'
@@ -15,6 +16,14 @@ export default function Business({role,children}){
   const [snapshot,set]=useState(null), [session,login]=useState(null), [message,say]=useState(''), [busy,wait]=useState(false)
   const [change,requireChange]=useState(false),[inspection,inspect]=useState(null)
   const [mfa,verify]=useState(null)
+  const practice=useRef(role!=='Admin'&&new URLSearchParams(location.search).get('test')==='1')
+  const route=useLocation()
+  useEffect(()=>{
+    if(!practice.current)return
+    const url=new URL(location.href)
+    url.searchParams.set('test','1')
+    history.replaceState(history.state,'',url)
+  },[route])
   const active=useRef(null)
   const account=useRef(null)
   useEffect(()=>{
@@ -90,7 +99,7 @@ export default function Business({role,children}){
       let response
       while(!response){
         try{
-          response=await sendBusiness({...body,role},data.session.access_token,valid)
+          response=await sendBusiness({...body,role,practice:practice.current&&body.op!=='changePassword'},data.session.access_token,valid)
         }catch(e){
           if(!valid()||!e.uncertain||!body.requestId||!retryDialog.current||Date.now()>expires)throw e
           retryDialog.current.showModal()
@@ -177,7 +186,7 @@ export default function Business({role,children}){
   }
   const remote={...snapshot,refresh,previewStorage:request,
     account:<button className="pjBtn" type="button" onClick={()=>account.current.showModal()}><ShieldCheck aria-hidden="true"/>Account & security</button>,
-    bug:args=>request({...args,op:'bug',requestId:crypto.randomUUID()}),
+    bug:args=>request({...args,op:'bug',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     expense:args=>request({...args,op:'expense'}),
     project:args=>request({...args,op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     link:id=>request({op:'link',id}),
@@ -230,8 +239,22 @@ export default function Business({role,children}){
     {mfa&&<AdminVerification key={mfa} auth={client.auth} mode={mfa} onVerified={start} onExit={()=>client.auth.signOut({scope:'local'})}/>}
   </AccessScreen>
   if(inspection)return <InspectDashboard inspection={inspection} exit={()=>{inspect(null);refresh()}}/>
+  const changeMode=()=>{
+    if(editing()&&!window.confirm('Switch dashboards and discard unsaved edits?'))return
+    location.assign('/'+role.toLowerCase()+(snapshot.practice?'':'?test=1'))
+  }
+  const blocked=async()=>{throw Error('Switch to live data to use this feature.')}
+  const activeRemote=snapshot.practice?{
+    ...snapshot,refresh,readOnly:true,save:remote.save,project:remote.project,bug:remote.bug,
+    reset:blocked,inspect:blocked,upload:blocked,download:blocked,
+    account:<button className="pjBtn" onClick={changeMode}>Exit test mode</button>
+  }:remote
+  activeRemote.modeSwitch=snapshot.canPractice&&<div className="apTestSwitch">
+    <small>{snapshot.practice?'Test data · No live payments':'Live data'}</small>
+    <button type="button" disabled={busy} onClick={changeMode}>{snapshot.practice?'Show live data':'Show test data'}</button>
+  </div>
   return <>
-    {cloneElement(children,{remote})}
+    {cloneElement(children,{remote:activeRemote})}
     <dialog ref={retryDialog} className="apDialog" aria-label="Connection interrupted" onCancel={e=>{e.preventDefault();finishRetry(false)}}>
       <strong>Waiting for confirmation</strong>
       <p>The connection dropped before we could confirm this change. Retry the same request safely, or check the latest records before submitting again.</p>

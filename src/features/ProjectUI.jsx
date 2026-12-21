@@ -88,6 +88,7 @@ export function VaultRequests({remote}){
 }
 export function SharePayment({remote,sale,number}){
  const [link,set]=useState(''),[error,fail]=useState(''),[busy,wait]=useState(false)
+ if(remote?.practice&&!sale.paidAt)return <small>Test project · Payments disabled</small>
  if(!remote?.link||sale.paidAt)return null
  if(sale.captured)return <strong>Payment received · Admin confirmation pending</strong>
 

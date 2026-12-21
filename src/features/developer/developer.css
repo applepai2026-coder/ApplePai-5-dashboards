@@ -1584,3 +1584,10 @@ article.dvBox:hover {
  .devApp .dvPeriodRow .pjPeriod svg {display:none}
  body .devApp .dvPeriodRow .pjPeriod select:first-of-type {padding-left:6px;font-size:13px}
 }
+
+.devApp .dvIssues {width:min(540px,94vw);max-height:84dvh;padding:0 20px 22px;box-sizing:border-box;color:var(--ink);background:var(--surface);border:1px solid var(--edge);border-radius:24px;margin:auto;box-shadow:0 24px 80px #10093947;overscroll-behavior:contain}
+.dvIssues::backdrop {background:#10093577;backdrop-filter:blur(6px)}
+.dvIssues>.dvLine {position:sticky;top:0;z-index:1;background:var(--surface);padding:15px 0}
+.dvIssues .dvBug {margin:0;padding:16px 0}
+.dvIssues .dvBug p {overflow-wrap:anywhere}
+body:has(.dvIssues[open]) {overflow:hidden}

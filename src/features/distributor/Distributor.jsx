@@ -372,6 +372,7 @@ export default function Distributor({ preview, remote }) {
                 <button className="dismiss" aria-label="Dismiss" onClick={clear} />
               )}
               <div className="dContent">
+                {remote?.modeSwitch}
                 {page!=='Overview'&&<div className="dFlex titleBar">
                   <div>
                     <small className="contextLine">Distributor / {profile.area}</small>
