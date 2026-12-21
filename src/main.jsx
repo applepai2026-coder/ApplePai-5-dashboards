@@ -12,6 +12,7 @@ import './components/adl.css'
 import './components/finish.css'
 import { useUI } from './store'
 import { PageBoundary } from './features/PageBoundary'
+const Owner=lazy(()=>import('./features/Owner'))
 const Checkout=lazy(()=>import('./features/Checkout'))
 const Website = lazy(() => import('./Website'))
 const Distributor = lazy(() => import('./features/distributor/Distributor'))
@@ -71,6 +72,7 @@ function App() {
       <Connection />
       {!pathname.startsWith('/crm-preview') && <InstallDialog />}
       <Routes>
+        <Route path="/owner" element={<PageBoundary><Suspense fallback={<Loading/>}><Owner/></Suspense></PageBoundary>}/>
         <Route path="/pay" element={<Suspense fallback={<p>Opening ApplePai…</p>}><Checkout/></Suspense>}/>
         <Route path="/crm-preview/:role?" element={
           <PageBoundary>

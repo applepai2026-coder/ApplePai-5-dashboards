@@ -175,7 +175,8 @@ export function handover(db,me,body){
     check(url.protocol==='https:'&&!url.username&&!url.password&&link.startsWith('https://'))
     return {role,link}
   })
-  project.handover={links,owner:field(body.owner),date:businessDate(),by:me.id}
+  if(deal.ownerRequired)check(/^\d{4}-\d\d-\d\d$/.test(body.expiry)&&body.expiry>businessDate()&&Number.isFinite(Date.parse(body.expiry))&&new Date(body.expiry).toISOString().slice(0,10)===body.expiry)
+  project.handover={links,...(deal.ownerRequired?{expiry:body.expiry}:{}),owner:field(body.owner),date:businessDate(),by:me.id}
   project.events.unshift({date:businessDate(),time:Date.now(),text:'On-site setup and handover confirmed'})
 }
 

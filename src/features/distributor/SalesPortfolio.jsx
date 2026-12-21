@@ -99,9 +99,10 @@ function Card({r,act,remote,db,partner}){
  {visitNotes(r)}
  {l.rejectedAt&&<small>{l.rejection}</small>}
  {partner&&r.task&&<small>Due · {r.task.date} · {r.task.priority} priority</small>}
- {partner&&p&&(sale?.captured||sale?.paidAt)&&<div className="dsSplit">{sale.paidAt&&!p.lockReason?<div className="dsBetween"><b>Pending {money(Math.max(0,p.partnerEligible-p.partnerPaid))}</b><b>Paid {money(p.partnerPaid)}</b></div>:'Awaiting payment confirmation'}</div>}
+ {partner&&p&&(sale?.captured||sale?.paidAt)&&<div className="dsSplit">{sale.paidAt&&!p.lockReason?<div className="dsBetween"><b>Pending {money(Math.max(0,p.partnerEligible-p.partnerPaid))}</b><b>Paid {money(p.partnerPaid)}</b></div>:p.lockReason||'Awaiting payment confirmation'}</div>}
  {!partner&&p&&(sale?.captured||sale?.paidAt)&&<div className="dsSplit">{[[db.profile.name||'You',p.amount,p.paid],...(rep?[[rep.name,p.partnerAmount,p.partnerPaid]]:[])].map(([name,total,n],i)=><div className="dsBetween" key={i}><span>{name}</span><b>{n>=total?'Paid '+money(n):'Pending '+money(total-n)}</b></div>)}
  {!sale.paidAt&&<small>Awaiting Admin payment confirmation</small>}</div>}
+ {sale?.ownerRequired&&sale.paidAt&&own&&<SharePayment remote={remote} sale={sale} number={'91'+mobile(l.phone)}/>}
  {act&&<div className="dsButtons">
  {k===0&&<>{action('self','Assign to self',true)}{action('partner','Assign to partner')}</>}
 
@@ -113,7 +114,7 @@ function Card({r,act,remote,db,partner}){
  {!meeting&&stage>1&&(k===8?action('quote','Ready for payment',true):action('Interested','Interested',true))}
  {!meeting&&[3,4].includes(stage)&&action('Not interested','Not interested')}
  </>}
- {k===3&&sale.status==='Pending'&&<button disabled className="dBtn">Payment link · Awaiting approval</button>}
+ {k===3&&sale.status==='Pending'&&<button disabled className="dBtn">Registration · Awaiting approval</button>}
  {k===3&&sale.status==='Approved'&&!sale.paidAt&&<SharePayment remote={remote} sale={sale} number={'91'+mobile(l.phone)}/>}
  {own&&[2,3,7,8,9].includes(k)&&!sale?.paidAt&&action('reject','Reject project')}
  </div>}
@@ -198,7 +199,7 @@ export function SalesPortfolio({overview=false,create=false,db,remote,go,partner
  {['meeting','partner'].includes(mode)&&<label>{mode==='meeting'?'Meeting date':'Assignment deadline'}<input name="date" type="date" min={day()} defaultValue={dialog.row.meeting?.date>=day()?dialog.row.meeting.date:day()} required/></label>}
  {mode==='meeting'&&<label>Time<input type="time" name="time" defaultValue={dialog.row.meeting?.time} required/></label>}
  {mode==='stage'&&<label>Visit notes<textarea required name="notes" maxLength={1500}/></label>}
- {mode==='quote'&&<><label>Agreed scope<textarea name="scope" defaultValue="Salon CRM · Admin, Manager, Staff and public website" required/></label><label><input type="checkbox" required/> Owner agreed to ₹60,000. Request Admin approval for the payment link.</label></>}
+ {mode==='quote'&&<><label>Agreed scope<textarea name="scope" defaultValue="Salon CRM · Admin, Manager, Staff and public website" required/></label><label><input type="checkbox" required/> Owner agreed to ₹60,000. Request Admin approval for the registration link.</label></>}
  {mode==='reject'&&<label>Rejection closes this project and disables any unpaid link. Give a reason<textarea required name="reason" maxLength={600}/></label>}
  {error&&<p role="alert">{error}</p>}
  <button disabled={busy||mode==='partner'&&!partners.length}>{busy?'Saving…':mode==='reject'?'Confirm rejection':mode==='quote'?'Request approval':prompts[mode]}</button>

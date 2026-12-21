@@ -151,7 +151,7 @@ function authorize(key,old,r,me,view,next){
     }else check((!old||['Assigned','Accepted','In progress'].includes(old.status))&&['Assigned','Cancelled',old?.status].includes(r.status))
   }else if(key==='visits')check(partner&&!old&&by(next.tasks,r.task)?.status==='Completed'&&by(view.tasks,r.task)?.status==='In progress')
   else if(key==='meetings')check(['Proposed','Confirmed','Held','No show','Cancelled'].includes(r.status))
-  else if(key==='deals')check(!old&&r.status==='Pending'&&!r.paidAt&&!r.captured&&!r.marketing&&r.price===CRM.price)
+  else if(key==='deals')check(!old&&r.status==='Pending'&&!r.paidAt&&!r.captured&&!r.ownerRequired&&!r.planConfirmed&&!r.handoverVerified&&!r.marketing&&r.price===CRM.price)
   else check(false,403)
 }
 function finances(before,db){
@@ -174,6 +174,8 @@ function finances(before,db){
   for(const sale of s.deals){
     const old=by(before.s.deals,sale.id)
     check(sale.captured===old?.captured)
+    for(const key of ['ownerRequired','planConfirmed','handoverVerified'])check(sale[key]===old?.[key],403)
+    if(sale.ownerRequired&&!sale.planConfirmed)check(!sale.paidAt&&!a.receipts.some(r=>r.invoice===sale.id&&r.amount>0),409)
     if(sale.status==='Approved'){
       check(!sold.has(sale.lead))
       sold.add(sale.lead)

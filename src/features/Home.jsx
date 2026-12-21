@@ -3,6 +3,7 @@ import { motion } from 'motion/react'
 import { useState, useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import {
+  CircleUserRound,
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
@@ -123,7 +124,7 @@ function Header() {
       }}
     >
       <div className="wrap top">
-        <Brand />
+        <div className="ownerEntry"><Link aria-label="Salon owner login" to="/owner" style={{display:'grid',placeItems:'center',width:36,height:44}}><CircleUserRound size={23}/></Link><Brand /></div>
         <motion.nav
           initial={false}
           animate={open ? { opacity: 1, y: 0 } : { opacity: 0, y: -8 }}

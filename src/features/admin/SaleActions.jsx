@@ -75,13 +75,14 @@ export default function SaleActions({row,openAssigned}){
       <button className="acPrimary" onClick={()=>form('Approve conversion · '+l.name,[
         ['scope','Scope','textarea',sale.scope||CRM.name,{readOnly:true}],
         ['price','Confirmed CRM price (₹)','number',CRM.price,{readOnly:true}]
-      ],()=>commit('Approved conversion · '+l.name,()=>approveSale(db,sale)),'Approve for payment')}>Approve conversion</button>
+      ],()=>commit('Approved conversion · '+l.name,()=>approveSale(db,sale)),'Approve owner registration')}>Approve conversion</button>
       <button onClick={()=>form('Reject conversion · '+l.name,[note],({reason})=>commit('Rejected conversion · '+l.name,()=>{
         Object.assign(sale,{status:'Rejected',reason})
       }),'Reject conversion')}>Reject conversion</button>
     </>}
+    {sale?.status==='Approved'&&sale.paidAt&&sale.ownerRequired&&<SharePayment sale={sale} remote={remote} number={'91'+mobile(l.phone)}/>}
     {sale?.status==='Approved'&&!sale.paidAt&&<>
-      {!remote.checkoutEnabled&&!sale.captured&&<small>Manual transfer only · Verify the customer receipt before confirming payment.</small>}
+      {!sale.ownerRequired&&!remote.checkoutEnabled&&!sale.captured&&<small>Manual transfer only · Verify the customer receipt before confirming payment.</small>}
       <SharePayment key={sale.id} remote={remote} sale={sale} number={mobile(l.phone)?'91'+mobile(l.phone):''}/>
       <button onClick={()=>go('invoices',sale.id)}>Review invoice</button>
     </>}

@@ -189,3 +189,5 @@ body .pjBoard .pjTabs button:focus-visible{outline-offset:-3px;outline-color:cur
 .apTestSwitch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px 6px 14px;margin:0 0 12px;background:var(--adl-tint);border-radius:16px;flex-wrap:wrap;color:var(--adl-ink)}
 .apTestSwitch small{font-weight:600;font-size:12px}
 body .apTestSwitch button{font-size:12px;font-weight:650;min-height:38px;color:var(--adl-brand);background:var(--adl-surface);border-radius:12px;padding:6px 12px}
+
+.pjCheckout .pjTest{padding:12px 16px;background:#fff2ca;color:#684100;border-radius:16px;font-size:14px;line-height:1.5}

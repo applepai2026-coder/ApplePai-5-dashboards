@@ -1,3 +1,4 @@
+import {paymentMode} from '../server/paymentMode.js'
 import {readFileSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
@@ -9,7 +10,8 @@ const entry=worker.match(/\/\/ Release (assets\/[^\s]+\.js)/)?.[1]
 assert(entry&&read('index.html').includes(entry),'Missing release identifier')
 assert(worker.includes('apply-update')&&read('offline.html').includes('<html'),'PWA fallback missing')
 assert(read('crm-preview/app/index.html').includes('salon-preview'),'CRM build missing')
-const secrets=['DATABASE_URL','SUPABASE_SECRET_KEY','SUPABASE_SERVICE_ROLE_KEY','CLOUDINARY_URL','APPLEPAI_VAULT_KEY']
+if(process.env.APPLEPAI_CHECKOUT_ENABLED==='true')assert.notEqual(paymentMode(),'disabled','Unsafe or incomplete checkout configuration')
+const secrets=['RAZORPAY_KEY_SECRET','RAZORPAY_WEBHOOK_SECRET','DATABASE_URL','SUPABASE_SECRET_KEY','SUPABASE_SERVICE_ROLE_KEY','CLOUDINARY_URL','APPLEPAI_VAULT_KEY']
   .map(k=>process.env[k]).filter(v=>v?.length>=16)
 if(process.env.VERCEL_ENV==='production'){
   for(const name of ['DATABASE_URL','VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY','CLOUDINARY_URL','APPLEPAI_VAULT_KEY'])

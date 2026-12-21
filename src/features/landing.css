@@ -7,6 +7,9 @@ header {
 }
 html {scroll-padding-top:90px}
 .landing {overflow:clip}
+.ownerEntry{display:flex;align-items:center;gap:6px}
+@media(max-width:410px){.top .ownerEntry{gap:0}.top .ownerEntry .brand{font-size:17px;gap:3px}.top .ownerEntry .brand img{width:24px;height:24px}}
+@media(max-width:360px){.top .actions .button{display:none}}
 .top nav a[aria-current] {color:var(--accent)}
 .top nav a {position:relative}
 .top nav a::after {

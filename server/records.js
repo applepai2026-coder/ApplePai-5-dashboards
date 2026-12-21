@@ -10,7 +10,8 @@ export async function readRecords(sql,me){
        or (kind='payouts' and (body->>'payee'=${me.id} or body->>'payee' is null)) order by position,id`
   if(me.role==='Distributor'){
     const items=scoped.filter(r=>r.kind==='payments'&&r.body.direct).map(r=>r.id+'Partner')
-    if(items.length)personal.push(...await sql`select * from applepai_ops.records where kind='payouts' and body->>'item' in (select jsonb_array_elements_text(${JSON.stringify(items)}::jsonb)) and body->>'payee' is not null and body->>'payee'<>${me.id}`)
+    // Bind the serialized list as text so postgres.js doesn't encode it as a JSON string.
+    if(items.length)personal.push(...await sql`select * from applepai_ops.records where kind='payouts' and body->>'item' in (select jsonb_array_elements_text(${JSON.stringify(items)}::text::jsonb)) and body->>'payee' is not null and body->>'payee'<>${me.id}`)
   }
   return [...scoped,...personal]
 }

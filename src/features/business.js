@@ -18,7 +18,7 @@ export function paid(admin, id) {
 }
 
 export function fullyPaid(admin, invoice) {
-  return invoice?.amount > 0 && paid(admin, invoice.id) === invoice.amount
+  return !invoice?.paymentReview && invoice?.amount > 0 && paid(admin, invoice.id) === invoice.amount
 }
 
 export function markPaid(db, invoice, date) {
@@ -54,12 +54,13 @@ export function reconcile({ a, s, d }) {
   }
   for (const row of s.payments) {
     const sale = sales.get(row.sale)
-    const active = sale && successful(sale) && !row.reversed
+    const waiting = sale?.ownerRequired && !sale.handoverVerified && successful(sale)
+    const active = sale && successful(sale) && !row.reversed && !waiting
     row.partnerFunded ??= row.partnerPaid || 0
     row.earnedAt = active ? sale.paidAt : ''
     row.eligible = active ? row.amount : 0
     row.partnerEligible = active ? row.partnerAmount : 0
-    row.lockReason = row.reversed ? 'Reversed' : active ? '' :
+    row.lockReason = row.reversed ? 'Reversed' : active ? '' : waiting ? 'Awaiting verified handover' :
       fullyPaid(a, invoices.get(row.sale)) ? 'Awaiting Admin confirmation' : 'Awaiting full payment'
     if (!active) {
       for (const request of a.requests) {
@@ -96,7 +97,7 @@ export function settleDistributor(db, source, reference, date) {
   const sale = s.deals.find(item => item.id === row?.sale)
   const invoice = a.invoices.find(item => item.id === sale?.id)
   const ref = reference.trim()
-  if (!sale || !successful(sale) || !invoice?.paidAt || !fullyPaid(a, invoice) || row.reversed)
+  if (!sale || !successful(sale) || !invoice?.paidAt || !fullyPaid(a, invoice) || row.reversed || (sale.ownerRequired&&!sale.handoverVerified))
     throw new Error('Verify payment and mark the project paid first.')
   if (!ref || a.payouts.some(item => item.reference === ref))
     throw new Error('Enter a unique transfer reference.')

@@ -1,0 +1,63 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {allowedStep,validPassword,validPlan,ranges,supportUntil} from '../src/features/ownerRules.js'
+import {reconcile} from '../src/features/business.js'
+import {sellerPortal} from '../server/ownerPortal.js'
+import {assemble} from '../server/domain.js'
+import {readFileSync} from 'node:fs'
+import {checkoutFixture} from './checkoutFixture.js'
+test('Owner registration and plans enforce the agreed combinations',()=>{
+ for(const branches of ranges)for(const years of [1,2,3])assert(validPlan({years,branches}))
+ assert(!validPlan({branches:'16+',years:2}))
+ assert(!validPassword('abcdefgh1'))
+ assert(!validPassword('12345678!'))
+ assert(validPassword('Tea1234!'))
+ assert.equal(supportUntil('2028-01-31'),'2028-02-29')
+})
+test('Setup, owner confirmation, and call are independent and ordered',()=>{
+ const sale={status:'Approved',paidAt:'2027-01-03'},r={owner_id:'owner',seller:'rep',approved_at:1}
+ const rep={role:'Partner',id:'rep'},owner={role:'Owner',id:'owner'},admin={role:'Admin',id:'admin'}
+ assert(!allowedStep(r,'setup',admin,sale,true))
+ assert(!allowedStep(r,'setup',rep,sale,false))
+ assert(allowedStep(r,'setup',rep,sale,true))
+ assert(!allowedStep(r,'confirm',owner,sale,true))
+ r.setup_at=1
+ assert(!allowedStep(r,'confirm',rep,sale,true))
+ assert(allowedStep(r,'confirm',owner,sale,true))
+ assert(!allowedStep(r,'verify',admin,sale,true))
+ r.confirmed_at=1
+ assert(allowedStep(r,'verify',admin,sale,true))
+ assert(!allowedStep(r,'verify',admin,{...sale,paymentHold:true},true))
+})
+test('Marketing shares require full payment and verified handover, and relock on reversal',()=>{
+ for(const [amount,partnerAmount] of [[3000,7000],[10000,0],[0,0]]){
+ const db=assemble([],{}),sale={id:'s',status:'Approved',ownerRequired:true},p={sale:'s',amount,partnerAmount}
+ db.s.deals.push(sale);db.s.payments.push(p)
+ db.a.invoices.push({id:'s',amount:60000,paidAt:'2027-01-01'})
+ db.a.receipts.push({invoice:'s',status:'Verified',amount:60000})
+ reconcile(db);assert.equal(p.eligible+p.partnerEligible,0)
+ sale.handoverVerified=true;reconcile(db)
+ assert.equal(p.eligible,amount);assert.equal(p.partnerEligible,partnerAmount)
+ db.a.receipts.push({invoice:'s',status:'Verified',amount:-1})
+ reconcile(db);assert.equal(p.eligible+p.partnerEligible,0)
+ }
+})
+test('Migration protects pending sales and only their assigned seller can share',async()=>{
+ const {sql,pg}=await checkoutFixture()
+ try{
+ const body={id:'s',status:'Approved',partner:'rep'}
+ await sql`insert into applepai_ops.records(kind,id,body,position) values('deals','s',${sql.json(body)},0)`
+ const migration=readFileSync('supabase/migrations/202612290001_salon_owners.sql','utf8')
+ await pg.exec(migration);await pg.exec(migration)
+ const activation=readFileSync('supabase/activate-owner-invitations.sql','utf8')
+ await pg.exec(activation);await pg.exec(activation)
+ const db=assemble(await sql`select * from applepai_ops.records`,{})
+ assert(db.s.deals[0].ownerRequired)
+ const invite=id=>sellerPortal(sql,{id,role:'Partner'},{id:'s',action:'invite'},db)
+ await assert.rejects(invite('other'))
+ const first=await invite('rep')
+ assert.equal((await invite('rep')).link,first.link)
+ await sql`update applepai_ops.salon_owners set expires_at=now()-interval '1 day'`
+ assert.notEqual((await invite('rep')).link,first.link)
+ }finally{await pg.close()}
+})

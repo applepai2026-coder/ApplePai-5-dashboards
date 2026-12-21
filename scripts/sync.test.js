@@ -4,6 +4,25 @@ import {assemble,scope,merge} from '../server/domain.js'
 import {applyChanges} from '../server/changes.js'
 import {changesFor} from '../src/features/businessChanges.js'
 import {watchBusiness} from '../src/features/liveBusiness.js'
+import {readRecords} from '../server/records.js'
+import {checkoutFixture} from './checkoutFixture.js'
+
+test('Distributor reads only associated partner payout proofs after a direct sale',async()=>{
+  const {pg,sql}=await checkoutFixture()
+  try{
+    for(const [kind,id,body] of [
+      ['teams','team',{distributor:'dist'}],
+      ['payments','fund',{team:'team',direct:true}],
+      ['payouts','proof',{item:'fundPartner',payee:'rep'}],
+      ['payouts','private',{item:'otherPartner',payee:'other'}],
+    ])await sql`insert into applepai_ops.records(kind,id,body,position) values(${kind},${id},${sql.json({...body,id})},0)`
+    // Model postgres.js JSON encoding when Postgres infers a JSONB parameter.
+    const query=(parts,...values)=>sql(parts,...values.map((v,i)=>
+      parts[i+1].startsWith('::jsonb')?JSON.stringify(v):v))
+    const rows=await readRecords(query,{id:'dist',role:'Distributor'})
+    assert.deepEqual(rows.filter(r=>r.kind==='payouts').map(r=>r.id),['proof'])
+  }finally{await pg.close()}
+})
 
 const actor=(role,id)=>({role,id,email:id+'@example.org',status:'Active'})
 const owner=actor('Admin','admin'),dist=actor('Distributor','dist'),dev=actor('Developer','dev1')

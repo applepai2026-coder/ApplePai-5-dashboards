@@ -3,6 +3,7 @@ import {practiceAction} from '../server/practice.js'
 import {claimExpense} from '../server/finance.js'
 import {businessAsset} from '../server/businessAsset.js'
 import {projectAction,handover,bugAction} from '../server/projects.js'
+import {sellerPortal,provisionOwners} from '../server/ownerPortal.js'
 import {shareLink,enabled} from '../server/checkout.js'
 import {vault} from '../server/vault.js'
 import {applyChanges,checkProjectRevision} from '../server/changes.js'
@@ -114,9 +115,9 @@ export default async function business(req,res){
         }
         return {revision:version,me,data,practice:true,canPractice,checkoutEnabled:false}
       }
-      const needsView=['load','save','inspect','download','project','expense','link','bug'].includes(body.op)
+      const needsView=['load','save','inspect','download','project','expense','link','owner','bug'].includes(body.op)
       const prefs=needsView?(await sql`select preferences from applepai_ops.workspace where singleton`)[0].preferences:{}
-      const full=(body.op==='save'||workflow)&&!replay
+      const full=(body.op==='save'||body.op==='owner'||workflow)&&!replay
       const directory=['accountInfo','endSessions','reset','inspect'].includes(body.op)||(body.op==='load'&&!!body.inspectId)
       const rows=full?await readWorkspace(sql)
         :directory?await sql`select * from applepai_ops.records where kind in ('users','partners','teams') order by position,id`
@@ -129,6 +130,7 @@ export default async function business(req,res){
         await sql`update applepai_ops.workspace set revision=${version} where singleton`
         await sql`insert into applepai_ops.audit(revision,actor,action) values(${version},${user.id},${action})`
       }
+      if(body.op==='owner')return sellerPortal(sql,me,body,structuredClone(db),rows,log)
       if(body.op==='link')return shareLink(sql,scope(db,me,prefs),me,body.id)
       if(body.op==='accessHistory')return accessHistory(sql,me,body.before)
       if(body.op==='vault'){
@@ -275,6 +277,7 @@ export default async function business(req,res){
         }
         try{db=merge(db,me,prefs,body.data)}catch(e){check(false,e.status||422)}
         if(me.role==='Admin'){
+          await provisionOwners(sql,previous,db)
           const prior=new Set(previous.s.payments.map(r=>r.id))
           for(const p of db.s.payments)if(!prior.has(p.id))p.direct=true
           const ids=new Set(previous.a.receipts.map(r=>r.id))

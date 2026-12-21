@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react'
 import {Bug, LockKeyhole, ArrowUpRight, Download, CheckCircle2, Copy} from 'lucide-react'
+import {SharePayment} from '../ProjectUI'
 import {Tabs} from '../ProjectUI'
 import {useAdmin,List,check} from './ui'
 import {day,dateText} from '../distributor/data'
@@ -127,6 +128,7 @@ export function Delivery({p,sale,lead,choose}){
   function handover(){
     form('Confirm on-site setup',[
       ['owner','Received by','text',lead.owner,{maxLength:140}],
+      ...(sale.ownerRequired?[['expiry','Domain expiry','date','',{min:day()}]]:[]),
       ...roles.map(role=>[role,role[0].toUpperCase()+role.slice(1)+' app URL','url','',{placeholder:'https://',maxLength:500}])
     ],v=>{
       for(const role of roles){
@@ -137,7 +139,8 @@ export function Delivery({p,sale,lead,choose}){
     },'Confirm delivery & create QR codes')
   }
   return <div className="adDelivery">
-    <h3>{record?'Customer handover complete':'Customer handover'}</h3>
+    {sale?.ownerRequired&&<SharePayment sale={sale} remote={remote} number={'91'+mobile(lead.phone)}/>}
+    <h3>{record?'Dashboard links delivered':'Customer handover'}</h3>
     {lead.owner&&<div className="axContact"><div><strong>{lead.owner}</strong><small>{lead.phone}</small></div>
       {mobile(lead.phone)&&<a href={'tel:+91'+mobile(lead.phone)}>Call</a>}</div>}
     <small>{assignee(p,people)} · {p.status} · {sale?.paidAt?'Customer paid':'Payment pending'}</small>

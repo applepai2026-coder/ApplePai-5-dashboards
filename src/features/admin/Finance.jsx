@@ -53,10 +53,12 @@ const headings = {
   dueExpenses:'Reimbursements pending',paidExpenses:'Company-paid expenses',
   projectCosts:'Project expenses',overhead:'Company overhead',
 }
+import {SharePayment as OwnerPortal} from '../ProjectUI'
 export function Invoices() {
   const {
     db,
     db: { s, a },
+    remote,
     match,
     commit,
     form,
@@ -160,6 +162,7 @@ export function Invoices() {
           rows={invoices
             .sort((a, b) => Number(!!a.paidAt) - Number(!!b.paidAt))}
           render={(i) => {
+            const deal=by(s.deals,i.id)
             const review=invoiceReview(a,i.id)
             const received = review.net,
               balance = Math.round((i.amount - received) * 100) / 100
@@ -168,8 +171,10 @@ export function Invoices() {
                 <Info
                   title={title(i) + ' · ' + money(i.amount)}
                   sub={'INV-' + i.id.slice(0, 8) + ' · ' + i.date + ' · Received ' + money(received)}
-                  status={i.paidAt ? 'Project paid · ' + i.paidAt : balance ? money(balance) + ' due' : 'Awaiting Admin confirmation'}
+                  status={i.paymentReview ? 'Payment under review' : i.paidAt ? 'Project paid · ' + i.paidAt : balance ? money(balance) + ' due' : 'Awaiting Admin confirmation'}
                 >
+                  {i.testPayment&&<strong>Test transaction · No funds transferred</strong>}
+                  {i.paymentReview&&<p role="alert">Razorpay · {i.paymentReview.event} · {i.paymentReview.id}. Check the gateway before reconciling. Marketing commissions are on hold.</p>}
                   <details>
                     <summary>Reconciliation · {a.receipts.filter(r=>r.invoice===i.id).length} entries</summary>
                     <p>Verified {money(review.gross)} · Reversed {money(review.reversed)} · Net {money(review.net)}</p>
@@ -182,7 +187,8 @@ export function Invoices() {
                       commit('Project marked paid · ' + title(i), () => markPaid(db, i, day()))
                     }>Mark project paid</button>
                   )}
-                  {balance > 0 && <button onClick={() => record(i, false)}>Record payment</button>}
+                  {deal?.ownerRequired&&<OwnerPortal sale={deal} remote={remote} number={'91'+by(s.leads,deal.lead)?.phone}/>}
+                  {balance > 0 && (deal?.ownerRequired&&!deal.planConfirmed?<small>Confirm the owner’s plan before recording payment.</small>:<button onClick={() => record(i, false)}>Record payment</button>)}
                   {received > 0 && <button onClick={() => record(i, true)}>Refund</button>}
                   <button
                     onClick={() =>

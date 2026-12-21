@@ -10,7 +10,7 @@ import Auth, { screens } from './features/Auth'
 
 import { PageBoundary } from './features/PageBoundary'
 import { useEffect } from 'react'
-import { Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
+import { Navigate, Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
 const positions = new Map()
 export default function Website() {
   const navigation = useNavigationType()
@@ -51,7 +51,7 @@ export default function Website() {
               </PageBoundary>
             }
           >
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={localStorage.getItem('applepai-owner')?<Navigate replace to="/owner"/>:<Home />} />
             {Object.entries(pages).map(([url, [, Page]]) => (
               <Route key={url} path={url} element={<Page key={url} />} />
             ))}

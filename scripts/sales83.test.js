@@ -1,3 +1,4 @@
+import {processEvent} from '../server/paymentEvents.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {assemble,scope,merge} from '../server/domain.js'
@@ -142,7 +143,7 @@ test('PostgreSQL checkout, gateway reconciliation, replay and submitted-project 
    return pg.query(query,args).then(r=>r.rows)
  }
  sql.json=JSON.stringify
- const settings={RAZORPAY_KEY_ID:'rzp_live_fixture',RAZORPAY_KEY_SECRET:'fixture',RAZORPAY_WEBHOOK_SECRET:'fixture',APPLEPAI_CHECKOUT_ENABLED:'true',APPLEPAI_VAULT_KEY:randomBytes(32).toString('base64')}
+ const settings={APPLEPAI_PAYMENT_MODE:'test',VERCEL_ENV:'preview',APPLEPAI_TEST_PROJECT:'abcdefghijklmnopqrst',VITE_SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co',DATABASE_URL:'postgres://postgres.abcdefghijklmnopqrst@example.pooler.supabase.com/postgres',RAZORPAY_KEY_ID:'rzp_test_fixture',RAZORPAY_KEY_SECRET:'fixture',RAZORPAY_WEBHOOK_SECRET:'fixture',APPLEPAI_CHECKOUT_ENABLED:'true',APPLEPAI_VAULT_KEY:randomBytes(32).toString('base64')}
  const old={...process.env}
  let payment=null,calls=0
  t.mock.method(globalThis,'fetch',async(url,options)=>{
@@ -172,10 +173,25 @@ test('PostgreSQL checkout, gateway reconciliation, replay and submitted-project 
    payment={order_id:'order_1',id:'pay_valid',amount,currency:'INR',status:'authorized',captured:false}
    assert.equal((await checkout(sql,{link,op:'order'})).status,'pending')
    await assert.rejects(checkout(sql,{link,op:'verify',payment:payment.id,signature:'not-valid'}),{status:403})
+   payment.status='failed'
+   assert.equal((await checkout(sql,{link,op:'status'})).status,'failed')
+   assert.equal((await checkout(sql,{link,op:'order'})).order,'order_1')
+   assert.equal(calls,1)
    payment.status='captured';payment.captured=true
    assert.equal((await checkout(sql,{op:'hook',order:'order_1',payment:payment.id})).status,'paid')
    assert.equal((await checkout(sql,{link,op:'order'})).status,'paid')
    assert.equal((await sql`select * from applepai_ops.records where kind='receipts'`).length,1)
+   assert.equal((await checkout(sql,{link,op:'status'})).test,true)
+   const split={id:'split',sale:'sale',eligible:3000,amount:3000,partnerEligible:7000,partnerAmount:7000}
+   await sql`insert into applepai_ops.records(kind,id,position,body) values('payments','split',0,${sql.json(split)})`
+   const review={event:'refund.processed',id:'rfnd_1',payment:payment.id,order:'order_1'}
+   await processEvent(sql,review)
+   await processEvent(sql,review)
+   assert.equal((await checkout(sql,{link,op:'order'})).status,'review')
+   const [held]=await sql`select body from applepai_ops.records where kind='payments'`
+   assert.equal(held.body.eligible+held.body.partnerEligible,0)
+   const [invoice]=await sql`select body from applepai_ops.records where kind='invoices'`
+   assert.equal(invoice.body.gatewayEvents.length,1)
    const dev={role:'Developer',id:'dev'},actor=crypto.randomUUID()
    const run=(me,action,version,value='placeholder')=>vault(sql,{...me,userId:actor},{id:'work',action,value,version},async()=>{})
    const stage=status=>sql`update applepai_ops.records set body=jsonb_set(body,'{status}',to_jsonb(${status}::text)) where kind='projects' and id='work'`

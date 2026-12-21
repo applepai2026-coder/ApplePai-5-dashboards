@@ -127,16 +127,21 @@ export function VaultRequests({remote}){
  return <div className="pjActions"><button onClick={async()=>{try{set((await remote.vaultRequests()).requests)}catch(e){fail(e.message)}}}>Credential reset requests</button>
  {rows?.map(r=><span key={r.project}>{r.project} <VaultPanel remote={remote} id={r.project}/></span>)}{rows?.length===0&&'No pending resets'}{error}</div>
 }
-export function SharePayment({remote,sale,number}){
- const [link,set]=useState(''),[error,fail]=useState(''),[busy,wait]=useState(false)
+import OwnerActions from './OwnerActions'
+export function SharePayment(props){
+ return props.sale.ownerRequired?<OwnerActions key={props.sale.id} {...props}/>:<LegacyPayment {...props}/>
+}
+function LegacyPayment({remote,sale,number}){
+ const [test,setTest]=useState(false),[link,set]=useState(''),[error,fail]=useState(''),[busy,wait]=useState(false)
  if(remote?.practice&&!sale.paidAt)return <small>Test project · Payments disabled</small>
  if(!remote?.link||sale.paidAt)return null
+ if(sale.paymentHold)return <strong>Payment under review · Contact Admin</strong>
  if(sale.captured)return <strong>Payment received · Admin confirmation pending</strong>
 
- return <div className="pjActions">{link?<><a href={link} target="_blank" rel="noreferrer">Open payment page</a>
- <a href={'https://wa.me/'+number+'?text='+encodeURIComponent('ApplePai Salon CRM · ₹60,000. View payment details and status: '+link)} target="_blank" rel="noreferrer">Send via WhatsApp</a>
+ return <div className="pjActions">{link?<><a href={link} target="_blank" rel="noreferrer">{test?'Open test checkout':'Open payment page'}</a>
+ {!test&&<a href={'https://wa.me/'+number+'?text='+encodeURIComponent('ApplePai Salon CRM · ₹60,000. View payment details and status: '+link)} target="_blank" rel="noreferrer">Send via WhatsApp</a>}
  <button onClick={async()=>{try{await navigator.clipboard.writeText(link);fail('Link copied')}catch{fail(link)}}}>Copy link</button></>:
- <button className="pjPrimary" disabled={busy} onClick={async()=>{wait(true);try{const r=await remote.link(sale.id);if(r.disabled)fail('Online payments are not enabled yet.');else set(appUrl('/pay')+'#'+r.link)}catch(e){fail(e.message)}finally{wait(false)}}}>Payment link · ₹60,000</button>}
+ <button className="pjPrimary" disabled={busy} onClick={async()=>{wait(true);try{const r=await remote.link(sale.id);if(r.disabled)fail('Online payments are not enabled yet.');else {setTest(!!r.test);set((r.test?location.origin+'/pay':appUrl('/pay'))+'#'+r.link)}}catch(e){fail(e.message)}finally{wait(false)}}}>Payment link · ₹60,000</button>}
  {error&&<small role="status">{error}</small>}</div>
 }
 export function ProjectBoard({db,remote,role,extra,openTask,trigger=0,initialLead=null}){
@@ -206,8 +211,8 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0,initialLea
  <div className="pjLine pjOwner"><span><b>{l.owner}</b><small>{l.phone}</small></span>{number&&<div className="pjActions"><a aria-label={'Call '+l.owner} href={'tel:+'+number}><Phone/></a><a aria-label={'WhatsApp '+l.owner} href={'https://wa.me/'+number} target="_blank" rel="noreferrer"><MessageCircle/></a></div>}</div>
  {admin?<dl className="pjPeople">{[['Admin',remote?.me?.name||'ApplePai'],['Distributor',distributor?.name],['Partner',rep?.name],['Developer',project&&!project.selfDevelopment&&db.a.users.find(u=>u.id===project.developer)?.name]].filter(x=>x[1]).map(([label,name])=><div key={label}><dt>{label}</dt><dd>{name}</dd></div>)}</dl>:dist&&<p>{rep?'You and '+rep.name:'Self-assigned'}</p>}
  {row.meeting&&<p>Meeting · {row.meeting.date} {row.meeting.time}</p>}
- {sale?.status==='Pending'&&<p>Admin approval will unlock the payment link.</p>}
- {row.stage===6&&!remote?.checkoutEnabled&&<small>Share payment details · Manual transfer only. Admin confirms payment.</small>}
+ {sale?.status==='Pending'&&<p>Admin approval will unlock owner registration.</p>}
+ {row.stage===6&&!sale?.ownerRequired&&!remote?.checkoutEnabled&&<small>Share payment details · Manual transfer only. Admin confirms payment.</small>}
  {row.stage===7&&<strong>Customer payment confirmed</strong>}
  {!admin&&<b className="pjAmount">{!r||r.lockReason?'Awaiting payment · '+money(dist&&!rep?10000:dist?3000:7000):pending>0?'Pending · '+money(pending):'Paid · '+money(dist?r.paid:r.partnerPaid)}</b>}
  <div className="pjActions">

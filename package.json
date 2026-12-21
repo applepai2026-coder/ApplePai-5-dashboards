@@ -4,11 +4,12 @@
   "type": "module",
   "scripts": {
     "postinstall": "npm ci --prefix crm-preview --no-audit --no-fund",
+    "payments:test": "vite build --outDir .vercel/payment-build && node scripts/payment-sandbox.mjs",
     "dev": "npm run build:crm && vite",
     "build:crm": "npm run build --prefix crm-preview",
     "watch:crm": "npm run watch --prefix crm-preview",
     "build": "npm run build:crm && vite build",
-    "check:release": "node scripts/check-release.js && node --test --test-concurrency=2 scripts/access.test.js scripts/security.test.js scripts/operations04.test.js scripts/routing.test.js scripts/business-lifecycle.test.js scripts/finance84.test.js scripts/businessAsset.test.js scripts/sync.test.js scripts/crm-preview.test.js",
+    "check:release": "node scripts/check-release.js && node --test --test-concurrency=2 scripts/access.test.js scripts/security.test.js scripts/operations04.test.js scripts/routing.test.js scripts/business-lifecycle.test.js scripts/payment.test.js scripts/owner.test.js scripts/sales83.test.js scripts/finance84.test.js scripts/businessAsset.test.js scripts/sync.test.js scripts/crm-preview.test.js",
     "preview": "vite preview",
     "verify:crm": "npm run typecheck --prefix crm-preview && npm run build && node --test crm-preview/demo.test.js scripts/routing.test.js scripts/crm-preview.test.js"
   },

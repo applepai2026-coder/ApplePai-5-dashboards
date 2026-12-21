@@ -28,13 +28,14 @@ export default defineConfig({
         const handler=await server.ssrLoadModule('/api/checkout.js')
         await handler.default(req,res)
       })
-      for(const route of ['business','public'])server.middlewares.use('/api/'+route,async(req,res)=>{
+      for(const route of ['business','public','owner'])server.middlewares.use('/api/'+route,async(req,res)=>{
         try{
           let body=''
           req.setEncoding('utf8')
           for await(const chunk of req){body+=chunk;if(body.length>4400000)throw Error()}
           req.body=JSON.parse(body)
           const handler=await server.ssrLoadModule('/api/'+route+'.js')
+          if(route==='owner'){res.status=n=>{res.statusCode=n;return res};res.json=v=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(v))}}
           await handler.default(req,res)
         }catch{res.statusCode=400;res.end('{}')}
       })
