@@ -1,3 +1,4 @@
+import {projectBase} from '../src/features/businessSnapshot.js'
 import {isDeepStrictEqual as same} from 'node:util'
 import {randomUUID} from 'node:crypto'
 import {fieldsFor,preferencesFor} from '../src/features/businessChanges.js'
@@ -5,6 +6,13 @@ import {check} from './domain.js'
 
 // Compare under the workspace write lock, then pass the reconstructed view to
 // the normal permissions, commission and media checks in the same transaction.
+export function checkProjectRevision(view,body,revision){
+  if(body.revision===revision)return
+  check(Number.isSafeInteger(body.revision)&&body.revision>=0&&body.revision<revision&&body.base,409)
+  const expected=projectBase(view,body.action,body.id)
+  check(expected&&same(expected,body.base),409)
+}
+
 export function applyChanges(role,view,changes){
   check(Array.isArray(changes))
   const allowed=fieldsFor(role)

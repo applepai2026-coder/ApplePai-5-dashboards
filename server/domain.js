@@ -13,8 +13,10 @@ export function check(ok,status=422){
 }
 export function assemble(rows,prefs){
   const db={a:{settings:{company:'ApplePai',approval:'Manual review',currency:'INR',timezone:'Asia/Kolkata',site:'ApplePai',support:'',...prefs.settings},content:[],sessions:[],rules:[CRM]},s:{profile:{}},d:{read:[],profiles:prefs.profiles||{},profile:{}}}
+  const buckets=new Map()
   for(const [section,keys] of Object.entries(groups))
-    for(const key of keys) db[section][key]=rows.filter(r=>r.kind===key).map(r=>r.body)
+    for(const key of keys)buckets.set(key,db[section][key]=[])
+  for(const r of rows)buckets.get(r.kind)?.push(r.body)
   return db
 }
 export function members(db){

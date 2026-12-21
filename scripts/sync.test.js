@@ -103,6 +103,11 @@ test('signals coalesce, reconnect refreshes and unmount removes listeners',async
     assert.equal(reads,2)
     status('CHANNEL_ERROR');status('SUBSCRIBED');await settle()
     assert.equal(reads,3)
+    signal();env.navigator.onLine=false;await settle()
+    signal();await settle()
+    assert.equal(reads,3)
+    env.navigator.onLine=true;env.dispatchEvent(new Event('online'));await settle()
+    assert.equal(reads,4)
   }finally{stop()}
   assert.equal(removed,true)
 })

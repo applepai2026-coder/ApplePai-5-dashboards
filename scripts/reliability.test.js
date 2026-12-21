@@ -34,7 +34,7 @@ test('rejected Admin save restores references captured by payment forms',()=>{
   assert.equal(db.a.receipts[0],receipt)
 })
 test('dropped response retries identical payload only for reads and protected writes',async()=>{
-  for(const op of ['save','upload','load','reset','endSessions','purgePreview','changePassword']){
+  for(const op of ['save','upload','load','project','expense','bug','reset','endSessions','purgePreview','changePassword']){
     const seen=[]
     const send=async(url,opts)=>{
       seen.push(opts.body)
@@ -42,7 +42,7 @@ test('dropped response retries identical payload only for reads and protected wr
       return Response.json({replayed:true})
     }
     const req=sendBusiness({op,requestId:randomUUID()},'test',()=>true,send,async()=>{})
-    if(['save','upload','load'].includes(op)){
+    if(['save','upload','load','project','expense','bug'].includes(op)){
       assert((await req).result.replayed)
       assert.equal(seen.length,2)
       assert.equal(seen[0],seen[1])

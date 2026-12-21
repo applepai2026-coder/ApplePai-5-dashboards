@@ -1,3 +1,4 @@
+import {assemblePages,knownParts,projectBase} from './businessSnapshot'
 import {useLocation} from 'react-router-dom'
 import {ShieldCheck,X} from 'lucide-react'
 import {watchBusiness} from './liveBusiness'
@@ -56,10 +57,23 @@ export default function Business({role,children}){
     return dirty.current.size>0||!!document.querySelector('dialog[open],[role="dialog"] form')
   }
   useEffect(()=>{
-    function mark(e){if(e.target.form)dirty.current.add(e.target.form)}
+    function mark(e){
+      const form=e.target.form
+      if(form&&snapshot&&!e.target.matches('input[type=search]'))dirty.current.add(form)
+    }
+    function protect(event){
+      if([...dirty.current].some(form=>form.isConnected)){
+        event.preventDefault()
+        event.returnValue=''
+      }
+    }
+    window.addEventListener('beforeunload',protect)
     document.addEventListener('input',mark,true)
-    return ()=>document.removeEventListener('input',mark,true)
-  },[])
+    return ()=>{
+      document.removeEventListener('input',mark,true)
+      window.removeEventListener('beforeunload',protect)
+    }
+  },[!!snapshot])
   useEffect(()=>{
     if(!deferred)return
     const tick=setInterval(()=>{
@@ -85,8 +99,11 @@ export default function Business({role,children}){
   },[])
   async function request(body,background=false){
     if(lock.current){
-      if(background)return
+      if(background){if(latest.current)latest.current.missed=true;return}
       throw Error('Please wait for the current operation.')
+    }
+    if(!background&&navigator.onLine===false&&body.op!=='load'){
+      throw Error('You are offline. Reconnect and submit again.')
     }
     if(!background){lock.current=true;wait(true);say('');sequence.current++}
     const seq=sequence.current
@@ -96,10 +113,22 @@ export default function Business({role,children}){
       if(!data.session||data.session.user.id!==session.user.id)throw Error('Please sign in again.')
       const valid=()=>generation.current===current&&seq===sequence.current
       const expires=Date.now()+600000
+      const base=background?(deferred||snapshot):snapshot
+      const paged=!body.inspectId&&['load','project','save','expense','bug'].includes(body.op)
+      const send=payload=>sendBusiness({...payload,role,practice:practice.current&&body.op!=='changePassword'},data.session.access_token,valid)
+      const payload=paged?{...body,syncFormat:1,known:knownParts(base)}:body
       let response
       while(!response){
         try{
-          response=await sendBusiness({...body,role,practice:practice.current&&body.op!=='changePassword'},data.session.access_token,valid)
+          const first=await send(payload)
+          try{
+            response=await assemblePages(first,base,send,valid)
+          }catch(error){
+            // A later page may have failed after a protected write committed.
+            // Reuse its receipt rather than submitting a second mutation.
+            if(body.requestId&&first.res.ok)error.uncertain=true
+            throw error
+          }
         }catch(e){
           if(!valid()||!e.uncertain||!body.requestId||!retryDialog.current||Date.now()>expires)throw e
           retryDialog.current.showModal()
@@ -117,7 +146,7 @@ export default function Business({role,children}){
         if([401,410].includes(res.status)||(res.status===403&&body.op==='load')){
           set(null);inspect(null);defer(null);requireChange(false);verify(null);say(result.error)
         }
-        if(res.status===409)note('Newer changes available')
+        if(res.status===409)note('Newer changes available · review before retrying')
         throw Object.assign(Error(result.error),{status:res.status})
       }
       if(result.data&&body.inspectId)inspect(previous=>previous?.me.id===body.inspectId?result.inspection:previous)
@@ -125,7 +154,8 @@ export default function Business({role,children}){
         verify(null);requireChange(false)
         const lostAccess=role==='Developer'&&snapshot?.data.projects.some(old=>
           old.status==='Submitted'&&!result.data.projects.some(p=>p.id===old.id&&p.status==='Submitted'))
-        if(background&&editing()&&!lostAccess){
+        const reassigned=role==='Partner'&&snapshot?.me.team!==result.me.team
+        if(background&&editing()&&!lostAccess&&!reassigned){
           defer(result);note('Updates waiting · finish editing')
         }else{
           set(result);defer(null);note('');dirty.current.clear()
@@ -141,7 +171,10 @@ export default function Business({role,children}){
     }finally{
       if(!background&&generation.current===current){
         lock.current=false;wait(false)
-        if(body.op!=='changePassword'&&body.op!=='load')latest.current?.schedule?.()
+        if(latest.current&&body.op!=='changePassword'&&(body.op!=='load'||latest.current.missed)){
+          latest.current.missed=false
+          latest.current.schedule?.()
+        }
       }
     }
   }
@@ -188,7 +221,7 @@ export default function Business({role,children}){
     account:<button className="pjBtn" type="button" onClick={()=>account.current.showModal()}><ShieldCheck aria-hidden="true"/>Account & security</button>,
     bug:args=>request({...args,op:'bug',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     expense:args=>request({...args,op:'expense'}),
-    project:args=>request({...args,op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
+    project:args=>request({...args,base:snapshot.practice?undefined:projectBase(snapshot.data,args.action,args.id),op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     link:id=>request({op:'link',id}),
     vault:(id,action,value,version)=>request({op:'vault',id,action,value,version}),
     proof:async mediaId=>(await request({op:'download',mediaId,preview:true})).url,
@@ -242,6 +275,7 @@ export default function Business({role,children}){
   if(inspection)return <InspectDashboard inspection={inspection} exit={()=>{inspect(null);refresh()}}/>
   const changeMode=()=>{
     if(editing()&&!window.confirm('Switch dashboards and discard unsaved edits?'))return
+    dirty.current.clear()
     location.assign('/'+role.toLowerCase()+(snapshot.practice?'':'?test=1'))
   }
   const blocked=async()=>{throw Error('Switch to live data to use this feature.')}

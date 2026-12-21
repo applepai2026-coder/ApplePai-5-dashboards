@@ -8,7 +8,7 @@ export function watchBusiness(client,userId,refresh,environment=window){
     if(running||timer||doc.hidden||environment.navigator.onLine===false)return
     timer=environment.setTimeout(async()=>{
       timer=null
-      if(stopped||doc.hidden)return
+      if(stopped||doc.hidden||environment.navigator.onLine===false)return
       running=true
       pending=false
       try{await refresh()}finally{
@@ -28,7 +28,7 @@ export function watchBusiness(client,userId,refresh,environment=window){
       if(stopped)return
       const connected=status==='SUBSCRIBED'
       cadence(connected?60000:12000)
-      if(connected)schedule() // also close the initial fetch/subscription gap
+      schedule() // close the subscription gap and check once on disconnect
     })
   environment.addEventListener('online',schedule)
   environment.addEventListener('focus',schedule)

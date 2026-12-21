@@ -14,8 +14,21 @@ export async function readRecords(sql,me){
   }
   return [...scoped,...personal]
 }
+// Only use within a repeatable-read snapshot or under the workspace lock.
+export async function readWorkspace(sql){
+  const rows=[]
+  let page=await sql`select * from applepai_ops.records order by position,id,kind limit 1000`
+  for(;;){
+    rows.push(...page)
+    if(page.length<1000)return rows
+    const last=page.at(-1)
+    page=await sql`select * from applepai_ops.records
+      where (position,id,kind)>(${last.position},${last.id},${last.kind})
+      order by position,id,kind limit 1000`
+  }
+}
 async function readBusiness(sql,me){
-  if(me.role==='Admin')return sql`select * from applepai_ops.records order by position,id`
+  if(me.role==='Admin')return readWorkspace(sql)
   if(me.role==='Developer')return sql`select * from applepai_ops.records
     where (kind in ('projects','notices') and body->>'developer'=${me.id})
        or (kind='users' and body->>'role'='Admin' and body->>'status'='Active') order by position,id`
@@ -70,8 +83,19 @@ export function recordDiff(db,previous){
   return {deletions,writes}
 }
 
+export function audienceFor(rows){
+  let sales=false,development=false
+  for(const {kind} of rows){
+    if(['logs','enquiries','messages','invoices','receipts','requests','adjustments'].includes(kind))continue
+    if(['projects','notices'].includes(kind))development=true
+    else if(['leads','tasks','meetings','visits','deals','history','alerts','payments'].includes(kind))sales=true
+    else return 'all'
+  }
+  return sales&&development?'all':sales?'sales':development?'development':'admin'
+}
 export async function sync(sql,db,previous){
   const {deletions,writes}=recordDiff(db,previous)
+  const audience=audienceFor([...deletions,...writes])
   if(deletions.length)await sql`delete from applepai_ops.records r using
     jsonb_to_recordset(${JSON.stringify(deletions)}::text::jsonb) as d(kind text,id text)
     where r.kind=d.kind and r.id=d.id`
@@ -85,4 +109,5 @@ export async function sync(sql,db,previous){
       as x(kind text,id text,body jsonb,position integer)
       on conflict(kind,id) do update set body=excluded.body,position=excluded.position`
   }
+  return audience
 }

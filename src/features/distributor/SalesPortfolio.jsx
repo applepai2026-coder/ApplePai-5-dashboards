@@ -1,3 +1,4 @@
+import ProjectBatch from '../ProjectBatch'
 import {periodOffset} from '../tabOffsets'
 import {useState,useEffect,useRef,useCallback} from 'react'
 import {ArrowUpRight,Phone,MessageCircle,MapPin,ChevronRight,ChevronLeft,Plus,Store,CalendarDays,Pause,Play} from 'lucide-react'
@@ -119,7 +120,7 @@ function Card({r,act,remote,db,partner}){
  </article>
 }
 export function Cards({rows,act,...props}){
- return rows.length?<div className="dsGrid">{rows.map(r=><Card key={r.lead.id} r={r} act={act} {...props}/>)}</div>:<div className="dsEmpty"><Store size={22}/>No projects in this view</div>
+ return rows.length?<ProjectBatch rows={rows} className="dsGrid">{r=><Card key={r.lead.id} r={r} act={act} {...props}/>}</ProjectBatch>:<div className="dsEmpty"><Store size={22}/>No projects in this view</div>
 }
 
 const prompts={details:'Salon details',create:'Add new project',partner:'Assign to partner',meeting:'Schedule meeting',stage:'Mark visited',reject:'Reject project',quote:'Ready for payment'}
@@ -185,7 +186,7 @@ export function SalesPortfolio({overview=false,create=false,db,remote,go,partner
  </div>
  <input type="search" aria-label="Find project" placeholder={partner?"Search salon, owner, mobile or area":"Search salon, owner, mobile or partner"} value={query} onChange={e=>find(e.target.value)}/>
  {error&&!dialog&&<p role="alert">{error}</p>}
- <div inert={busy||undefined}><Cards rows={matches} act={act} {...{db,remote,partner}}/></div>
+ <div inert={busy||undefined}><Cards key={JSON.stringify([bucket,side,query])} rows={matches} act={act} {...{db,remote,partner}}/></div>
  </section>
  <dialog className="apDialog" ref={ref} onClose={()=>open(null)} onCancel={e=>busy&&e.preventDefault()} aria-label={prompts[mode]}>
  {mode==='details'?<div className="pjForm"><strong>{dialog.row.lead.name}</strong>

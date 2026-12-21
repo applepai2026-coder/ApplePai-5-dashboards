@@ -1,3 +1,4 @@
+import ProjectBatch from '../ProjectBatch'
 import {exportRows} from '../financeRules'
 import { headerOffset } from '../tabOffsets'
 import { load } from '../admin/model'
@@ -277,12 +278,10 @@ export default function Developer({ preview, remote }) {
   )
   list.sort(projectOrder)
   const shortcut = { assets: 'Assets', milestones: 'Milestones', submission: 'Submission' }[route]
-  const cards = (rows) => (
-    <div className="dvGrid">
-      {rows.map((p) => (
-        <ProjectCard adminPhone={db.adminPhone} key={p.id} {...{ p, accept, shortcut }} />
-      ))}
-    </div>
+  const cards = rows => (
+    <ProjectBatch key={JSON.stringify([active,paid,query])} rows={rows} className="dvGrid">
+      {p=><ProjectCard adminPhone={db.adminPhone} key={p.id} {...{ p, accept, shortcut }} />}
+    </ProjectBatch>
   )
   const board=<>
     <div className="dvSticky">

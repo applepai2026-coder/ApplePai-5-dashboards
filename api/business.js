@@ -1,10 +1,11 @@
+import {snapshotPage} from '../server/snapshot.js'
 import {practiceAction} from '../server/practice.js'
 import {claimExpense} from '../server/finance.js'
 import {businessAsset} from '../server/businessAsset.js'
 import {projectAction,handover,bugAction} from '../server/projects.js'
 import {shareLink,enabled} from '../server/checkout.js'
 import {vault} from '../server/vault.js'
-import {applyChanges} from '../server/changes.js'
+import {applyChanges,checkProjectRevision} from '../server/changes.js'
 import {summary,purge} from '../server/preview.js'
 import postgres from 'postgres'
 import {createClient} from '@supabase/supabase-js'
@@ -15,7 +16,7 @@ import {assemble,scope,merge,check} from '../server/domain.js'
 import {managedMember,issuePassword,changePassword} from '../server/access.js'
 import {loginAlias} from '../src/features/mobile.js'
 import {sessionState,recordAccess,recordSignIn,accountInfo,accessHistory,accessChanges} from '../server/security.js'
-import {readRecords,sync} from '../server/records.js'
+import {readRecords,readWorkspace,sync} from '../server/records.js'
 import {writeKey,receipt,acknowledge} from '../server/receipts.js'
 let pool
 const env=process.env
@@ -69,7 +70,7 @@ export default async function business(req,res){
       if(step!=='ready'&&body.op==='load')return step==='password'?{changeRequired:true}:{mfa:step}
       check(step==='ready'||(step==='password'&&body.op==='changePassword'),403)
       let version=Number(revision)
-      if(reading&&body.revision===version)return {unchanged:true}
+      if(reading&&!body.inspectId&&body.revision===version&&!body.offset)return {unchanged:true}
       const expense=body.op==='expense'
       const bug=body.op==='bug'
       const workflow=body.op==='project'||expense||bug
@@ -108,7 +109,7 @@ export default async function business(req,res){
       const prefs=needsView?(await sql`select preferences from applepai_ops.workspace where singleton`)[0].preferences:{}
       const full=(body.op==='save'||workflow)&&!replay
       const directory=['accountInfo','endSessions','reset','inspect'].includes(body.op)||(body.op==='load'&&!!body.inspectId)
-      const rows=full?await sql`select * from applepai_ops.records order by position,id`
+      const rows=full?await readWorkspace(sql)
         :directory?await sql`select * from applepai_ops.records where kind in ('users','partners','teams') order by position,id`
         :needsView?await readRecords(sql,me):[]
       let db=assemble(rows,prefs)
@@ -214,7 +215,7 @@ export default async function business(req,res){
         }
         claimExpense(db,view,me,body)
       }else if(workflow){
-        check(body.revision===version,409)
+        checkProjectRevision(view,body,version)
         const next=structuredClone(db)
         if(body.action==='handover')handover(next,me,body)
         else {
@@ -273,7 +274,8 @@ export default async function business(req,res){
           await recordAccess(sql,me.id,id,action,end)
       }else check(body.op==='load',400)
       if(body.op==='save'||workflow){
-        await sync(sql,db,rows)
+        const audience=await sync(sql,db,rows)
+        await sql`select set_config('applepai.audience',${audience},true)`
         await acknowledge(sql,key,version+1)
         version++
         await sql`update applepai_ops.workspace set preferences=${sql.json(prefs)},revision=${version} where singleton`
@@ -281,7 +283,7 @@ export default async function business(req,res){
       }
       return {revision:version,me,canPractice,checkoutEnabled:enabled(),data:scope(db,me,prefs)}
     })
-    send(200,result)
+    send(200,snapshotPage(result,body))
   }catch(e){
     const status=e.status|| (e.code==='23505'?409:500)
     send(status,{error:({401:'Sign in again.',403:'No active access for this account and dashboard.',409:'This record changed or already exists. Review the latest version before retrying.',410:'Temporary password expired. Request a replacement from your account manager.',422:'Check the mobile number, assignment, payment eligibility and required fields.',502:'Supabase could not provision this account.',503:'Server configuration is incomplete.',504:'Upload interrupted. Please retry.'})[status]||'Could not complete the operation.'})

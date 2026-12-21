@@ -1,7 +1,7 @@
 // Retry only reads or writes protected by a server-side receipt. Never
 // replay a password, access change or destructive maintenance request.
 export async function sendBusiness(body,token,current,transport=fetch,delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
-  const safe=body.op==='load'||(['upload','save','project','expense'].includes(body.op)&&!!body.requestId)
+  const safe=body.op==='load'||(['upload','save','project','expense','bug'].includes(body.op)&&!!body.requestId)
   const payload=JSON.stringify(body)
   for(let attempt=0;;attempt++){
     if(!current())throw Error('Session changed.')
