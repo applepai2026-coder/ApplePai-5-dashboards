@@ -24,6 +24,7 @@
 :is(.desk,.partner) .dsDots{justify-content:center;margin:-10px 0 3px;gap:0}
 :is(.desk,.partner) .dsHero button{color:white;display:flex;justify-content:center;align-items:center;min-width:32px;min-height:36px;background:transparent;border:0}
 .dsDots i{display:block;width:7px;height:7px;border-radius:10px;background:#ffffff70;transition:width .25s}
+.dsDots .dsAutoplay{position:absolute;right:12px}
 .dsDots [aria-pressed=true] i{width:24px;background:white}
 :is(.desk,.partner) .dsCounts button{border-top:1px solid #ffffff38;justify-content:flex-start;gap:8px;font-weight:550}
 .dsCounts b{margin-left:auto;font-size:22px}

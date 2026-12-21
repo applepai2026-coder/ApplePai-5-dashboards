@@ -1,5 +1,5 @@
-import {useState,useEffect,useRef} from 'react'
-import {ArrowUpRight,Phone,MessageCircle,MapPin,ChevronRight,ChevronLeft,Plus,Store,CalendarDays} from 'lucide-react'
+import {useState,useEffect,useRef,useCallback} from 'react'
+import {ArrowUpRight,Phone,MessageCircle,MapPin,ChevronRight,ChevronLeft,Plus,Store,CalendarDays,Pause,Play} from 'lucide-react'
 import {useReducedMotion} from 'motion/react'
 import {Tabs,SharePayment} from '../ProjectUI'
 import {day,money} from './data'
@@ -33,13 +33,43 @@ export function Summary({rows,period,onSelect,personal}){
  const reduce=useReducedMotion()
  const names=personal?['My earnings','Pending','Paid']:labels
  const sums=personal?[personal.earned,personal.pending,personal.received]:totals(earnings(rows,period))
- function go(i){rail.current.scrollTo({left:rail.current.clientWidth*((i+3)%3),behavior:reduce?'instant':'smooth'})}
+ const [paused,pause]=useState(false)
+ const slides=!!onSelect
+ const go=useCallback(i=>{
+   const el=rail.current
+   el.scrollTo({left:el.clientWidth*((i+3)%3),behavior:reduce?'instant':'smooth'})
+ },[reduce])
+ useEffect(()=>{
+   if(!slides||paused||reduce)return
+   const el=rail.current,card=el.parentElement
+   let timer
+   const stop=()=>clearInterval(timer)
+   function restart(){
+     stop()
+     if(document.hidden)return
+     timer=setInterval(()=>{
+       if(!el.clientWidth||card.matches(':active')||card.querySelector(':focus-visible'))return
+       go(Math.round(el.scrollLeft/el.clientWidth)+1)
+     },4000)
+   }
+   const events=['pointerup','pointercancel','click','wheel','focusout']
+   events.forEach(event=>card.addEventListener(event,restart))
+   document.addEventListener('visibilitychange',restart)
+   restart()
+   return ()=>{
+     stop()
+     events.forEach(event=>card.removeEventListener(event,restart))
+     document.removeEventListener('visibilitychange',restart)
+   }
+ },[slides,paused,reduce,go])
  return <section className="dsHero" aria-label={personal?'My summary':'Distributor summary'}>
  <div className="dsRail" ref={rail} onScroll={e=>set(Math.round(e.currentTarget.scrollLeft/e.currentTarget.clientWidth))}>
  <div className={personal?'dsNumbers dsPersonal':'dsNumbers'}>{(personal?[0,1,2]:[0,1,3,2,4]).map(i=><div key={i}><small>{names[i]}</small><strong>{money(sums[i])}</strong></div>)}</div>
  {onSelect&&<><Chart rows={rows} period={period}/><div className="dsCounts"><strong>Project activity</strong>{[1,2,6].map(k=><button key={k} onClick={()=>onSelect(k)}>{buckets[k]}<b>{rows.filter(x=>homeBucket(x.bucket)===k).length}</b><ArrowUpRight size={17}/></button>)}</div></>}
  </div>
- {onSelect&&<div className="dsDots"><button aria-label="Previous slide" onClick={()=>go(index-1)}><ChevronLeft size={17}/></button>{['Earnings','Performance','Projects'].map((s,i)=><button key={s} aria-label={s+' slide'} aria-pressed={index===i} onClick={()=>go(i)}><i/></button>)}<button aria-label="Next slide" onClick={()=>go(index+1)}><ChevronRight size={17}/></button></div>}
+ {onSelect&&<div className="dsDots"><button aria-label="Previous slide" onClick={()=>go(index-1)}><ChevronLeft size={17}/></button>{['Earnings','Performance','Projects'].map((s,i)=><button key={s} aria-label={s+' slide'} aria-pressed={index===i} onClick={()=>go(i)}><i/></button>)}<button aria-label="Next slide" onClick={()=>go(index+1)}><ChevronRight size={17}/></button>
+ {!reduce&&<button className="dsAutoplay" aria-label={paused?'Resume slideshow':'Pause slideshow'} onClick={()=>pause(v=>!v)}>{paused?<Play size={15}/>:<Pause size={15}/>}</button>}
+ </div>}
  </section>
 }
 export function Contacts({person}){
