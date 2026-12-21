@@ -58,27 +58,66 @@ export function downloadStatement(rows,leads,period){
  exportRows('Partner-'+period,[['Salon','Date','Earned INR','Paid INR','Pending INR','Reference'],...rows.map(r=>[leads.find(l=>l.id===r.lead)?.name,r.earnedAt||r.created,r.partnerEligible,r.partnerPaid,Math.max(0,r.partnerEligible-r.partnerPaid),r.partnerReference])])
 }
 export function VaultPanel({remote,id}){
- const box=useRef(null),[data,set]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false)
+ const box=useRef(null), sequence=useRef(0)
+ const [data,set]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false),[message,tell]=useState('')
+ const admin=remote?.me.role==='Admin'
+ function clear(){
+   sequence.current++
+   set(null);fail('');tell('');wait(false)
+ }
+ useEffect(()=>{
+   if(!data?.value)return
+   const hide=()=>box.current?.close()
+   const timeout=setTimeout(hide,120000)
+   const visibility=()=>{if(document.hidden)hide()}
+   document.addEventListener('visibilitychange',visibility)
+   return ()=>{clearTimeout(timeout);document.removeEventListener('visibilitychange',visibility)}
+ },[data?.value])
  if(!remote?.vault)return null
- const admin=remote.me.role==='Admin'
  async function run(action,value){
-   if(busy)return
-   wait(true);fail('')
-   try{const result=await remote.vault(id,action,value,data?.version);if(box.current?.open)set(action==='read'?{...data,...result}:result);return true}
-   catch(e){fail(e.message)}finally{wait(false)}
+   const ticket=++sequence.current
+   wait(true);fail('');tell('')
+   try{
+     const result=await remote.vault(id,action,value,data?.version??null)
+     if(ticket!==sequence.current||!box.current?.open)return
+     if(result.disabled){set(result);return}
+     if(action==='write'||action==='request'){
+       set(null)
+       tell(action==='write'?'Credentials saved':'Reset requested')
+       const status=await remote.vault(id,'status')
+       if(ticket===sequence.current)set(status)
+     }else set(action==='read'?{...data,...result}:result)
+   }catch(e){if(ticket===sequence.current)fail(e.message)}
+   finally{if(ticket===sequence.current)wait(false)}
  }
  return <><button className="pjBtn" type="button" onClick={()=>{box.current.showModal();run('status')}}><LockKeyhole/>Project credentials</button>
- <dialog ref={box} className="apDialog" aria-label="Project credentials" onClose={()=>{set(null);fail('');box.current.querySelector('form')?.reset()}}>
- <strong>Project credentials</strong>
- {data?.disabled?<p>Secure storage is not configured. Do not enter passwords here.</p>:data&&<>
- {data.exists&&<p>{data.requested?'Reset requested · awaiting Admin':'Credentials submitted'}</p>}
+ <dialog ref={box} className="apDialog" aria-label="Project credentials" onClose={clear}>
+ <strong>Project credentials · {id}</strong>
+ {data?.disabled?<p>Secure storage is unavailable. Do not enter passwords here.</p>:data&&<>
+ {data.exists&&<p>{data.requested?'Reset requested · awaiting Admin':'Credentials stored'} {data.changed&&' · '+new Date(data.changed).toLocaleDateString('en-IN')}</p>}
  {data.exists&&!data.value&&<button disabled={busy} onClick={()=>run('read')}>{admin?'Reveal credentials':'View and edit credentials'}</button>}
- {admin&&data.value&&<pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{data.value}</pre>}
- {(admin||!data.exists||data.value)&&<form className="pjForm" onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;if(await run('write',f.secret.value))f.reset()}}>
- <label>Provider, username and project credentials<textarea autoComplete="off" name="secret" defaultValue={admin?undefined:data.value} required maxLength={6000}/></label>
- <small>{admin?'Saving replaces the entire entry.':'Access ends when this project leaves Submitted.'}</small>
- <button disabled={busy}>{data.exists?'Save changes':'Submit credentials'}</button></form>}</>}
- {error&&<p role="alert">{error}</p>}<button type="button" disabled={busy} onClick={()=>box.current.close()}>Close</button></dialog></>
+ {!admin&&data.exists&&!data.requested&&<button disabled={busy} onClick={()=>run('request')}>Request reset</button>}
+ {(!data.exists||data.value)&&<form className="pjForm" onSubmit={e=>{e.preventDefault();run('write',e.currentTarget.elements.secret.value)}}>
+ <label>Provider, username and project credentials<textarea autoComplete="off" spellCheck={false} name="secret" defaultValue={data.value} required maxLength={6000} rows={7}/></label>
+ <select aria-label="Add provider" value="" onChange={e=>{
+   const field=e.target.form.elements.secret
+   field.value+=(field.value?'\n\n':'')+e.target.value+'\nUsername · \nPassword · '
+   field.focus();field.setSelectionRange(field.value.length,field.value.length)
+ }}>
+ <option value="" disabled>Add provider…</option>
+ {['Supabase','Cloudinary','GitHub','Vercel','Hostinger','Gmail','Chrome','Domain','Other'].map(name=><option key={name}>{name}</option>)}
+ </select>
+ <small>{admin?'Saving replaces this project’s entry.':'Access ends when this project leaves Submitted.'} {data.value&&'Closes after two minutes or when hidden.'}</small>
+ {data.value&&<button type="button" onClick={async e=>{
+   try{await navigator.clipboard.writeText(e.currentTarget.form.elements.secret.value);tell('Copied to clipboard')}
+   catch{fail('Copy unavailable. Select the text to copy it manually.')}
+ }}>Copy credentials</button>}
+ <button disabled={busy}>{data.exists?'Save changes':'Submit credentials'}</button></form>}
+ {admin&&data.history?.length>0&&<details><summary>Access history</summary>
+ {data.history.map((item,i)=><p key={i}>{item.action.split(' · ')[0]} · {new Date(item.at).toLocaleString('en-IN')}</p>)}</details>}
+ </>}
+ {message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}
+ <button type="button" onClick={()=>box.current.close()}>Close</button></dialog></>
 }
 export function VaultRequests({remote}){
  const [rows,set]=useState(null),[error,fail]=useState('')

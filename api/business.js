@@ -19,7 +19,7 @@ import {readRecords,sync} from '../server/records.js'
 import {writeKey,receipt,acknowledge} from '../server/receipts.js'
 let pool
 const env=process.env
-const folders={Admin:'expenses payouts',Partner:'visits quotes expenses',Developer:'projects expenses',Distributor:'expenses'}
+const folders={Admin:'expenses payouts projects',Partner:'visits quotes expenses',Developer:'projects expenses',Distributor:'expenses'}
 function validate(value){
   if(typeof value==='string')check(value.length<=16000&&!/data:[^,]{0,128},|blob:https?:|[A-Za-z0-9+/]{512}/i.test(value))
   if(value&&typeof value==='object')for(const [key,item] of Object.entries(value)){
@@ -123,7 +123,8 @@ export default async function business(req,res){
       if(body.op==='vault')return vault(sql,{...me,userId:user.id},body,log)
       if(body.op==='vaultRequests'){
         check(me.role==='Admin',403)
-        return {requests:await sql`select project from applepai_ops.project_vault where requested`}
+        const entries=await sql`select project,changed,requested from applepai_ops.project_vault`
+        return {entries,requests:entries.filter(e=>e.requested)}
       }
       if(body.op==='changePassword'){
         check(step==='password'||(step==='ready'&&me.role==='Partner'),403)
@@ -198,6 +199,10 @@ export default async function business(req,res){
       }
       if(bug){
         check(key,400)
+        if(body.mediaId){
+          const [attachment]=await sql`select id from applepai_ops.media where id=${body.mediaId} and owner_id=${user.id} and folder='projects'`
+          check(attachment,403)
+        }
         bugAction(db,me,body)
       }else if(expense){
         check(key,400)
@@ -249,6 +254,10 @@ export default async function business(req,res){
           }
         }
         const previous=db
+        if(me.role==='Admin'){
+          const prior=new Map(db.d.projects.map(p=>[p.id,p.handover]))
+          for(const p of body.data.d.projects)if(p.handover)check(prior.get(p.id),403)
+        }
         try{db=merge(db,me,prefs,body.data)}catch(e){check(false,e.status||422)}
         if(me.role==='Admin'){
           const prior=new Set(previous.s.payments.map(r=>r.id))

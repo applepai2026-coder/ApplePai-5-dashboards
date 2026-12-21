@@ -1,15 +1,15 @@
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
-import { Plus, Bug, LockKeyhole, Inbox, ChevronRight, ChevronLeft, Pause, Play, Wallet, Settings, TrendingUp, Bell, History, Users, FolderOpen } from 'lucide-react'
+import { Plus, Bug, LockKeyhole, Inbox, ChevronRight, ChevronLeft, Pause, Play, Wallet, Settings, TrendingUp, Bell, History, Users } from 'lucide-react'
 import { money, day, dateText } from '../distributor/data'
 import { by, queues } from './model'
 import { Info, List, RecordLink, useAdmin } from './ui'
-import { VaultPanel, VaultRequests } from '../ProjectUI'
+export {ProjectTools} from './Delivery'
 import { InstallButton } from '../../components/Install'
 import { workQueues, periodStats } from './home'
 
-const bugCount = p => (p.bugs || []).filter(b=>!b.fixedAt).length
+const bugCount = p => (p.bugs || []).filter(b=>!b.closedAt).length
 const names = ['Financial overview','Project overview','Business analytics']
 const colors = ['#fff','#ffc579','#62f3da']
 
@@ -131,22 +131,6 @@ export function Overview(){
 export function More(){
   const {count}=useAdmin()
   return <><Shortcuts items={[['Approvals',Inbox,'approvals',count],['Sales records',TrendingUp,'sales'],['Enquiries',Users,'leads'],['Bugs',Bug,'bugs'],['Credentials',LockKeyhole,'credentials'],['Messages',Bell,'notifications'],['Logs',History,'logs'],['Settings',Settings,'settings']]}/><InstallButton/></>
-}
-
-export function ProjectTools(){
-  const {db,go,page,remote,match}=useAdmin()
-  const bugs=page==='bugs'
-  const [query,search]=useState('')
-  const rows=db.d.projects.filter(p=>match(p)&&p.name.toLowerCase().includes(query.toLowerCase())&&(!bugs||p.bugs?.length||(!p.selfDevelopment&&['Submitted','Completed'].includes(p.status))))
-    .sort((a,b)=>bugs?bugCount(b)-bugCount(a):a.name.localeCompare(b.name))
-  return <>
-    {!bugs&&<VaultRequests remote={remote}/>}
-    <input type="search" placeholder="Search projects" aria-label="Search projects" value={query} onChange={e=>search(e.target.value)}/>
-    <List rows={rows} render={p=><Info title={p.name} sub={p.status} status={bugs?bugCount(p)+' open':null}>
-      {!bugs&&<VaultPanel remote={remote} id={p.id}/>}
-      <button onClick={()=>go('projects',p.id)}><FolderOpen/>Open project</button>
-    </Info>}/>
-  </>
 }
 
 export function Approvals() {

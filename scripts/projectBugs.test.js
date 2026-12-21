@@ -53,3 +53,33 @@ test('bug reporting requires Admin, a submitted or completed project and the cur
   db.d.projects[0].selfDevelopment=true
   assert.throws(()=>bugAction(db,admin,report),{status:403})
 })
+
+test('Admin verifies and reopens a fix with retained history and scoped notices',()=>{
+  const db=fixture('Completed')
+  assert.throws(()=>bugAction(db,admin,{...report,due:'2026-02-30'}))
+  bugAction(db,admin,{...report,priority:'Critical',due:'2027-01-01'})
+  const issue=()=>db.d.projects[0].bugs[0]
+  const args={id:'work',bugId:issue().id}
+  assert.equal(scope(db,dev,{}).notices.length,1)
+  assert.equal(scope(db,{...dev,id:'other'},{}).notices.length,0)
+  bugAction(db,dev,{...args,action:'fix',resolution:'Fixed calendar'})
+  const review={...args,action:'verify',fixedAt:issue().fixedAt}
+  assert.throws(()=>bugAction(db,dev,review),{status:403})
+  assert.throws(()=>bugAction(db,admin,{...review,fixedAt:1}),{status:409})
+  bugAction(db,admin,review)
+  assert.equal(issue().closedBy,admin.id)
+  assert.throws(()=>bugAction(db,admin,review),{status:409})
+  bugAction(db,admin,{...review,action:'reopen',reason:'Still fails on mobile'})
+  assert.equal(issue().history[0].resolution,'Fixed calendar')
+  assert.equal(issue().fixedAt,undefined)
+  assert.equal(scope(db,dev,{}).notices.length,2)
+})
+test('Admin handles own development without creating a developer fee',()=>{
+  const db=fixture('Submitted')
+  const p=db.d.projects[0]
+  Object.assign(p,{selfDevelopment:true,developer:admin.id,fee:0})
+  bugAction(db,admin,{...report,developer:admin.id})
+  bugAction(db,admin,{action:'fix',id:p.id,bugId:db.d.projects[0].bugs[0].id,resolution:'Fixed'})
+  assert.equal(db.d.projects[0].fee,0)
+  assert.equal(db.d.projects[0].bugs[0].fixedBy,admin.id)
+})

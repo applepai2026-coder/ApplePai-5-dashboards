@@ -22,7 +22,13 @@ export async function vault(sql,me,body,log){
  if(key.length!==32)return {disabled:true}
  const [row]=await sql`select *,changed::text as version from applepai_ops.project_vault where project=${body.id} for update`
  switch(body.action){
- case 'status':return {exists:!!row,requested:!!row?.requested}
+ case 'status':{
+   const history=admin?await sql`select at,action from applepai_ops.audit where action in (
+     ${'Project credentials submitted · '+body.id},${'Credential reset requested · '+body.id},
+     ${'Admin opened credentials · '+body.id},${'Developer opened credentials · '+body.id}
+   ) order by at desc limit 20`:[]
+   return {exists:!!row,requested:!!row?.requested,changed:row?.changed,history}
+ }
  case 'read':
    check(row,403)
    await log(me.role+' opened credentials · '+body.id)
@@ -33,7 +39,7 @@ export async function vault(sql,me,body,log){
    await log('Credential reset requested · '+body.id)
    return {exists:true,requested:true}
  case 'write':
-   if(!admin&&row)check(typeof body.version==='string'&&body.version===row.version,409)
+   check(row?body.version===row.version:body.version==null,409)
    check(typeof body.value==='string'&&body.value.trim()&&body.value.length<=6000)
    await sql`insert into applepai_ops.project_vault(project,payload,author)
    values(${body.id},${seal(body.value,body.id,key)},${me.userId})

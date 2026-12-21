@@ -501,7 +501,7 @@ export default function Workspace({ remote, p, tab, detail, commit, accept, file
         {p.feedback && <p className="dvRed">Admin feedback · {p.feedback}</p>}
         {tab === 'Overview' && (
           <>
-            <h3>{p.scope}</h3>
+            <h3>{p.scope}</h3>{p.instructions&&<p>{p.instructions}</p>}{p.domain&&<p>Domain · {p.domain}</p>}
             <p>{p.city} · {p.branches} {Number(p.branches) === 1 ? 'branch' : 'branches'} · Contact through the ApplePai coordinator.</p>
             <Progress p={p} />
             {p.status !== 'Cancelled' && (

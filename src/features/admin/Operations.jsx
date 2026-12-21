@@ -1,4 +1,4 @@
-import {VaultPanel} from '../ProjectUI'
+import {mobile} from '../mobile'
 import ProjectWorkspace from './ProjectWorkspace'
 import {plusWorkdays} from '../projectRules'
 import {ResetAccess} from '../ManageAccess'
@@ -557,20 +557,6 @@ export function Sales() {
   )
 }
 
-function HandoverCodes({record}){
- const [error,fail]=useState('')
- async function download({link,role}){
-   try{
-     const qr=(await import('qrcode')).default
-     const a=document.createElement('a')
-     a.download='ApplePai-'+role+'.png'
-     a.href=await qr.toDataURL(link,{width:1024,margin:4})
-     a.click()
-   }catch{fail('Unable to generate the code. Please retry.')}
- }
- return <div className="pjActions"><span>Handed over · {record.owner} · {record.date}</span>
- {record.links.map(r=><button key={r.role} type="button" onClick={()=>download(r)}>Download {r.role} QR</button>)}{error&&<small role="alert">{error}</small>}</div>
-}
 export function Projects() {
   const {remote}=useAdmin()
   const {
@@ -590,6 +576,11 @@ export function Projects() {
     const fields = [
       ['developer', 'Assigned developer', developers, p?.developer],
       ['due', 'Delivery deadline', 'date', p?.due || plusWorkdays(day())],
+      ['priority','Priority',['Low','Medium','High','Urgent'],p?.priority||'High'],
+      ['scope','Project requirements','textarea',p?.scope||by(s.deals,saleId)?.scope,{maxLength:3000}],
+      ['instructions','Customisations & instructions','textarea',p?.instructions,{required:false,maxLength:2000,placeholder:'Leave out credentials and customer contact details.'}],
+      ['domain','Preferred domain','text',p?.domain,{required:false,maxLength:200}],
+      ...(remote?.upload?[['attachment','Project brief or screenshot','file','',{required:false,accept:'image/jpeg,image/png,image/webp,application/pdf'}]]:[]),
 
       [
         'steps',
@@ -603,7 +594,7 @@ export function Projects() {
     form(
       p ? 'Edit project' : 'Create project',
       p ? fields : [['sale', 'Approved sale', options, saleId || focus || options[0]?.[0]], ...fields],
-      (v) => {
+      async ({attachment,...v},data) => {
         const titles = v.steps
           .split('\n')
           .map((t) => t.trim())
@@ -637,7 +628,10 @@ export function Projects() {
           blockers: [],
           status: 'New assignment',
         }
+        const file=data.get('attachment')
+        const asset=attachment?{id:uid(),type:file.type,name:file.name,mediaId:await remote.upload(file,'projects')}:null
         commit('Project assigned · ' + project.name, () => {
+          if(asset)project.assets.unshift(asset)
           if (p && p.developer !== v.developer) p.status = 'New assignment'
           Object.assign(project, { ...v, steps, assignedAt:p?.assignedAt&&p.developer===v.developer?p.assignedAt:day(),selfDevelopment:v.developer===self,fee:v.developer===self?0:CRM.developer })
           logProject(project, 'Assigned to ' + (by(people, v.developer)?.name || 'Admin'))
@@ -656,45 +650,54 @@ export function Projects() {
         if (status === 'Revision requested') p.feedback = reason
 
       })
-    if (status === 'Completed') submit()
+    if (status === 'Completed') form('Approve delivery · '+p.name,[],submit,'Approve delivery')
     else form(status === 'Cancelled' ? 'Cancel project' : 'Request revision', [note], submit)
   }
   function delivery(p) {
+    const developer=by(people,p.developer)
+    const phone=mobile(developer?.phone||'')
+    const submission=p.deliveries[0]
+    function release(v){
+      return <div className="adBlock">
+        <strong>Submitted · {dateText(v.date)}</strong>
+        <p>{v.notes} {v.proof}</p>
+        <div className="axButtons">{['live','demo'].map(k=>/^https:\/\//i.test(v[k])&&
+          <a key={k} href={v[k]} target="_blank" rel="noreferrer">{k==='live'?'Open live project':'View demo'}</a>)}</div>
+      </div>
+    }
     return (
-          <>
-            <Info
-              avatar
-              title={p.name}
-              sub={
-                p.id +
-                ' · ' +
-                (by(people, p.developer)?.name || 'Admin') +
-                ' · ' +
-                money(p.fee) +
-                ' · Due ' +
-                dateText(p.due) +
-                (p.sale ? (p.customerPaidAt ? ' · Project paid' : ' · Payment unconfirmed') : '')
-              }
-              status={(late(p) ? 'Overdue · ' : '') + p.status}
-            >
-              {remote?.bug&&!p.selfDevelopment&&['Submitted','Completed'].includes(p.status)&&
-                <button onClick={()=>form('Report bug · '+p.name,[
-                  ['title','Bug title','text','',{maxLength:120}],
-                  ['description','What happened and how to reproduce it','textarea','',{maxLength:2000,placeholder:'Include the screen, steps and expected result. Leave out passwords and customer contact details.'}]
-                ],values=>remote.bug({...values,action:'report',id:p.id,developer:p.developer}),
-                  'Send to '+(by(people,p.developer)?.name||'developer'))}>Report bug</button>}
-              <VaultPanel remote={remote} id={p.id}/>
-              {p.selfDevelopment&&['New assignment','In progress','Revision requested'].includes(p.status)&&
+      <section className="adDelivery">
+        <div className="adProgress">
+          <div className="acLine"><b>{p.status}</b><strong>{progress(p)}%</strong></div>
+          <progress max="100" value={progress(p)} aria-label={p.name+' progress'}/>
+          <div className="acLine"><span>{p.selfDevelopment?'Admin':developer?.name} · {money(p.fee)}</span>
+            <b>{late(p)?'Overdue':'Due'} · {dateText(p.due)}</b></div>
+        </div>
+        <div className="axButtons">
+          {!p.selfDevelopment&&phone&&<a href={'tel:+91'+phone}>Call developer</a>}
+          {active(p)&&p.status!=='Submitted'&&<button onClick={()=>edit(p)}>Edit project</button>}
+        </div>
+        <div className="adBlock"><strong>Project brief · {p.priority}</strong><p>{p.scope}</p>
+          {p.instructions&&<p>{p.instructions}</p>}{p.domain&&<small>Domain · {p.domain}</small>}
+          {p.feedback&&<p>Revision · {p.feedback}</p>}
+          {p.assets.map(x=><div key={x.id}>{x.name} {remote&&x.mediaId&&<button onClick={()=>remote.download(x.mediaId)}>Download</button>}</div>)}
+        </div>
+        {submission&&release(submission)}
+        {p.deliveries.length>1&&<details><summary>Earlier submissions · {p.deliveries.length-1}</summary>
+          {p.deliveries.slice(1).map((v,i)=><div key={i}>{release(v)}</div>)}</details>}
+        <div className="axButtons">
+          {p.selfDevelopment&&p.status==='New assignment'&&<button className="acPrimary" onClick={()=>commit('Development started',()=>{
+            p.status='In progress'
+            logProject(p,'Development started')
+          })}>Start development</button>}
+          {p.selfDevelopment&&['In progress','Revision requested'].includes(p.status)&&
               <button onClick={()=>form('Submit my development', [['live','Live URL','url'],['notes','Completion notes','textarea']],v=>commit('Self development submitted',()=>{
                 check(v.live.startsWith('https://'),'Use a secure project URL.')
                 p.steps.forEach(t=>t.done=true)
                 p.deliveries.unshift({...v,date:day()})
                 p.status='Submitted'
+                logProject(p,'Self development submitted')
               }))}>Submit my delivery</button>}
-              {p.handover?<HandoverCodes record={p.handover}/>:
-              p.status==='Completed'&&p.customerPaidAt&&remote?.project&&<button onClick={()=>form('Confirm customer handover',[
-                ['owner','Received by'],...['admin','manager','staff','client'].map(k=>[k,k+' app URL','url'])
-              ],v=>remote.project({...v,id:p.id,action:'handover'}),'Confirm on-site setup & delivery')}>Confirm handover</button>}
               {p.sale && !p.customerPaidAt && (
                 fullyPaid(a, by(a.invoices, p.sale)) ?
                   <button onClick={() => commit('Project marked paid · ' + p.name, () =>
@@ -702,39 +705,23 @@ export function Projects() {
                   )}>Mark project paid</button> :
                   <RecordLink page="invoices" id={p.sale}>Review payments</RecordLink>
               )}
-              {active(p) && (
-                <>
-                  {p.status === 'Submitted' ? (
-                    <>
-                      <button onClick={() => change(p, 'Completed')}>Approve delivery</button>
-                      <button onClick={() => change(p, 'Revision requested')}>Request revision</button>
-                    </>
-                  ) : (
-                    <button onClick={() => edit(p)}>Edit project</button>
-                  )}
-                  <button onClick={() => change(p, 'Cancelled')}>Cancel</button>
-                </>
-              )}
-            </Info>
-            {!!p.bugs?.length&&<details>
-              <summary>Bugs · {p.bugs.filter(b=>!b.fixedAt).length} new · {p.bugs.filter(b=>b.fixedAt).length} fixed</summary>
-              {p.bugs.map(b=><div key={b.id}>
-                <Info title={b.title} sub={dateText(b.date)+' · '+b.stage+' project'} status={b.fixedAt?'Fixed':'New'}/>
-                <p style={{whiteSpace:'pre-wrap'}}>{b.description}</p>
-                {b.fixedAt&&<p style={{whiteSpace:'pre-wrap'}}>Fixed {dateText(b.fixedDate)} · {b.resolution}</p>}
-              </div>)}
-            </details>}
-            <progress max="100" value={progress(p)} aria-label={p.name + ' progress'} />
-            <details open={!!focus && (p.status === 'Submitted' || p.blockers.some(b => !b.closed))}>
-              <summary>
-                {progress(p)}% · Milestones, blockers & delivery ({p.deliveries.length})
-              </summary>
-              <p>{p.scope}</p>
-              {p.steps.map((t) => (
-                <p key={t.title}>
-                  {t.done ? '✓' : '○'} {t.title} · {t.due} · {t.evidence}
-                </p>
-              ))}
+          {p.status==='Submitted'&&<>
+            <button className="acPrimary" onClick={()=>change(p,'Completed')}>Approve delivery</button>
+            <button onClick={()=>change(p,'Revision requested')}>Request revision</button>
+          </>}
+        </div>
+        <details open={active(p)}>
+          <summary>Milestones · {p.steps.filter(t=>t.done).length} of {p.steps.length}</summary>
+          {p.steps.map(t=><div className="adStep" key={t.title}>
+            <b>{t.done?'✓':'○'} {t.title}</b><small>{dateText(t.due)}</small>
+            {t.evidence&&<p>{t.evidence}</p>}
+            {p.selfDevelopment&&active(p)&&p.status!=='Submitted'&&!t.done&&
+              <button onClick={()=>form('Complete milestone',[['evidence','Completion notes','textarea']],v=>commit('Milestone completed',()=>{
+                t.done=true;t.evidence=v.evidence;p.status='In progress';logProject(p,t.title+' completed')
+              }))}>Complete milestone</button>}
+          </div>)}
+        </details>
+        {!!p.blockers.length&&<h3>Blockers · {p.blockers.filter(b=>!b.closed).length} open</h3>}
               {p.blockers.map((b, i) => (
                 <Info key={i} title={b.text} sub={b.feedback} status={b.closed ? 'Resolved' : 'Open'}>
                   {!b.closed && (
@@ -753,25 +740,9 @@ export function Projects() {
                   )}
                 </Info>
               ))}
-              {p.assets.map((x) => (
-                <p key={x.id}>{x.name} {remote&&x.mediaId&&<button onClick={()=>remote.download(x.mediaId)}>Download</button>}</p>
-              ))}
-              {p.deliveries.map((v, i) => (
-                <div key={i}>
-                  <p>
-                    {v.date} · {v.notes} · {v.proof}
-                  </p>
-                  <a target="_blank" rel="noreferrer" href={v.live}>
-                    Live project
-                  </a>{' '}
-                  {v.demo&&<a target="_blank" rel="noreferrer" href={v.demo}>
-                    Demo
-                  </a>}
-                </div>
-              ))}
-            </details>
-          </>
-
+        {active(p)&&<details><summary>Project settings</summary>
+          <button onClick={()=>change(p,'Cancelled')}>Cancel project</button></details>}
+      </section>
     )
   }
   return <ProjectWorkspace assign={sale=>edit(null,sale.id)} delivery={delivery}/>

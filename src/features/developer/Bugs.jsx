@@ -86,7 +86,11 @@ export function Bugs({reports,remote}){
             <small>Bug #{i+1} · {dateText(bug.date)}</small>
             <span className={'dvTag '+(bug.fixedAt?'Completed':'Submitted')}>{bug.fixedAt?'Fixed':'New'}</span>
           </div>
+          <small>{bug.priority||'Normal'} priority {bug.due&&' · Due '+dateText(bug.due)}</small>
           <h3>{bug.title}</h3><p>{bug.description}</p>
+          {bug.history?.length>0&&<p>Reopened · {bug.history.at(-1).reason}</p>}
+          {bug.mediaId&&remote?.download&&<button className="dvBtn" onClick={()=>remote.download(bug.mediaId)}>View screenshot</button>}
+          {bug.closedAt&&<strong>Verified by Admin</strong>}
           {bug.fixedAt?<div role="status"><b>Fixed · {dateText(bug.fixedDate)}</b><p>{bug.resolution}</p></div>
             :<Resolution project={project} bug={bug} remote={remote}/>}
         </section>)}

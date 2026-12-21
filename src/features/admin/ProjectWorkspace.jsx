@@ -1,3 +1,4 @@
+import {Delivery,Issues} from './Delivery'
 import {useEffect, useRef, useState} from 'react'
 import {useSearchParams} from 'react-router-dom'
 import {ArrowLeft, ArrowUpRight, CalendarDays, ChevronRight, MapPin, MessageCircle, Phone, Plus, Search, SlidersHorizontal, Store} from 'lucide-react'
@@ -51,13 +52,16 @@ function Record({row:r,group,open,assign,openAssigned}){
       ['Meeting',r.meeting&&dateText(r.meeting.date)+' · '+r.meeting.time],
       ['Deadline',group==='Development'&&p?.due?dateText(p.due):null],
       ['Handover',p?.handover&&dateText(p.handover.date)],
+      ['Support ends',p?.handover&&dateText(supportEnd(p.handover.date))],
+      ['Development fee',group==='Development'&&p?money(p.fee):null],
+      ['Milestones',group==='Development'&&p?.steps?.length?p.steps.filter(t=>t.done).length+' of '+p.steps.length:null],
       ['Customer',r.sale?.status==='Approved'?(r.sale.paidAt?'Paid':r.sale.captured?'Confirm receipt':'Awaiting payment')+' · '+money(r.sale.price):null],
       ['Reason',r.lead.rejection||r.sale?.reason||r.enquiry?.reason]
     ]}/>
     <div className="axButtons">
       {group==='Sales'&&<SaleActions row={r} openAssigned={openAssigned}/>}
       {group==='Development'&&!p&&<button className="acPrimary" onClick={()=>assign(r.sale)}>Assign development</button>}
-      <button onClick={open}>Open project <ChevronRight/></button>
+      <button onClick={open}>{group==='Delivered'?'View handover':group==='Development'&&p?.status==='Submitted'?'Review submission':'Open project'} <ChevronRight/></button>
     </div>
   </article>
 }
@@ -113,20 +117,13 @@ function Details({row:r,back,choose,panel,delivery,assign,openAssigned}){
         <ProjectPay sale={sale} project={p}/>
         {sale.paidAt&&<button onClick={()=>go('invoices',sale.id)}>Payment history</button>}
       </>}
-      {current==='Credentials'&&<VaultPanel remote={remote} id={p.id}/>}
-      {current==='Delivery'&&<>
-        <h3>{p.handover?'Handed over':'Customer handover'}</h3>
-        {p.handover?<><Facts items={[['Received by',p.handover.owner],['Delivered',p.handover.date],['Support ends',supportEnd(p.handover.date)]]}/>
-          <div className="axButtons">{p.handover.links.map(x=><a key={x.role} href={x.link} target="_blank" rel="noreferrer">{x.role} <ArrowUpRight/></a>)}</div></>:
-          <p>{!p.customerPaidAt?'Confirm full customer payment first.':p.status==='Completed'?'Ready for on-site setup.':'Delivery approval pending.'}</p>}
-        {delivery(p)}
+      {current==='Credentials'&&<>
+        <h3>Secure project vault</h3>
+        <p>Opening credentials is logged. The assigned developer can only access this vault while the project is submitted.</p>
+        <VaultPanel key={p.id} remote={remote} id={p.id}/>
       </>}
-      {current==='Bugs'&&<>
-        <h3>Reported bugs</h3>
-        {!p.bugs?.length&&<p>No bugs reported.</p>}
-        {p.bugs?.map(b=><div key={b.id}><strong>{b.title} · {b.fixedAt?'Fixed':'Open'}</strong><p>{b.description}</p>{b.resolution&&<p>{b.resolution}</p>}</div>)}
-        <button onClick={()=>choose('Development')}>Open development controls</button>
-      </>}
+      {current==='Delivery'&&<Delivery p={p} sale={sale} lead={l} choose={choose}/>}
+      {current==='Bugs'&&<Issues p={p}/>}
       {current==='Activity'&&<><h3>Project history</h3>
         <ol className="axTimeline">{events.map((e,i)=><li key={i}><small>{dateText(e.date)}</small>{e.text}</li>)}</ol>
         {!events.length&&<p>No dated activity yet.</p>}</>}

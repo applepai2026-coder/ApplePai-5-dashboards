@@ -91,6 +91,9 @@ test('Handover requires paid sale, admin and completed delivery',()=>{
  assert.throws(()=>handover(db,admin,args))
  db.s.deals[0].paidAt=businessDate()
  assert.throws(()=>handover(db,dist,args))
+ for(const link of ['https://','https://name:pass@example.com','http://example.com']){
+   assert.throws(()=>handover(db,admin,{...args,client:link}),{status:422})
+ }
  handover(db,admin,args)
  assert.equal(db.d.projects[0].handover.links.length,4)
  assert.throws(()=>handover(db,admin,args))
@@ -189,11 +192,13 @@ test('PostgreSQL checkout, gateway reconciliation, replay and submitted-project 
    await run(dev,'request')
    assert.equal((await run(admin,'status')).requested,true)
    assert.equal((await run(admin,'read')).value,'updated')
+   await assert.rejects(run(admin,'write',first.version),{status:409})
    for(const state of ['Completed','Cancelled','Revision requested']){
      await stage(state)
      for(const action of ['read','status','write'])await assert.rejects(run(dev,action),{status:403})
    }
-   await run(admin,'write')
+   await assert.rejects(run(admin,'write'),{status:409})
+   await run(admin,'write',(await run(admin,'read')).version)
    assert.equal((await run(admin,'status')).requested,false)
  }finally{
    for(const k of Object.keys(settings))if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k]

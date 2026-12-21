@@ -169,11 +169,13 @@ export function handover(db,me,body){
   check(deal?.paidAt&&project.status==='Completed'&&!project.handover,409)
   const links=['admin','manager','staff','client'].map(role=>{
     const link=field(body[role],500)
-    check(/^https:\/\//.test(link)&&!new URL(link).username&&!new URL(link).password)
+    let url
+    try{url=new URL(link)}catch{check(false,422)}
+    check(url.protocol==='https:'&&!url.username&&!url.password&&link.startsWith('https://'))
     return {role,link}
   })
   project.handover={links,owner:field(body.owner),date:businessDate(),by:me.id}
-  project.events.unshift({date:businessDate(),time:Date.now(),text:'On-site setup and handover confirmed · '+project.handover.owner})
+  project.events.unshift({date:businessDate(),time:Date.now(),text:'On-site setup and handover confirmed'})
 }
 
 /** Stored with the project so assignment, access and updates stay in sync. */
@@ -181,7 +183,8 @@ export function bugAction(db,me,body){
   // assemble shares row bodies with sync's comparison snapshot.
   const index=db.d.projects.findIndex(project=>project.id===body.id)
   const p=structuredClone(db.d.projects[index])
-  check(p&&!p.selfDevelopment,403)
+  const self=p?.selfDevelopment&&me.role==='Admin'&&me.id===p.developer
+  check(p&&(!p.selfDevelopment||self),403)
   const date=businessDate()
   const time=Date.now()
   let text
@@ -189,19 +192,41 @@ export function bugAction(db,me,body){
     check(me.role==='Admin',403)
     check(['Submitted','Completed'].includes(p.status),409)
     const developer=by(db.a.users,p.developer)
-    check(developer?.role==='Developer'&&developer.status==='Active'&&body.developer===p.developer,409)
+    check((self||developer?.role==='Developer'&&developer.status==='Active')&&body.developer===p.developer,409)
+    const {priority='Normal',due='',mediaId}=body
+    check(['Normal','High','Critical'].includes(priority))
+    check(due===''||typeof due==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(due)&&Number.isFinite(Date.parse(due))&&new Date(due).toISOString().slice(0,10)===due)
+    if(mediaId)check(typeof mediaId==='string'&&mediaId.length<=64)
     const title=field(body.title,120),description=field(body.description,2000)
     const bugs=p.bugs??=[]
     check(!bugs.some(b=>!b.fixedAt&&b.title===title&&b.description===description),409)
-    bugs.unshift({id:randomUUID(),title,description,reportedAt:time,date,stage:p.status,reportedBy:me.id})
+    bugs.unshift({id:randomUUID(),title,description,priority,due,...(mediaId?{mediaId}:{}),reportedAt:time,date,stage:p.status,reportedBy:me.id})
     text='Bug reported · '+title
+  }else if(['verify','reopen'].includes(body.action)){
+    check(me.role==='Admin',403)
+    const bug=by(p.bugs||[],body.bugId)
+    check(bug?.fixedAt&&bug.fixedAt===body.fixedAt&&p.status!=='Cancelled',409)
+    if(body.action==='verify'){
+      check(!bug.closedAt,409)
+      Object.assign(bug,{closedAt:time,closedBy:me.id})
+      text='Fix verified · '+bug.title
+    }else{
+      const reason=field(body.reason,1000)
+      const {resolution,fixedAt,fixedBy,closedAt,closedBy}=bug
+      ;(bug.history??=[]).push({resolution,fixedAt,fixedBy,closedAt,closedBy,reason,date,by:me.id})
+      for(const key of ['resolution','fixedAt','fixedBy','fixedDate','closedAt','closedBy'])delete bug[key]
+      text='Bug reopened · '+bug.title
+    }
   }else{
-    check(body.action==='fix'&&me.role==='Developer'&&me.id===p.developer,403)
+    check(body.action==='fix'&&(self||me.role==='Developer'&&me.id===p.developer),403)
     const bug=by(p.bugs||[],body.bugId)
     check(bug&&!bug.fixedAt&&p.status!=='Cancelled',409)
     Object.assign(bug,{resolution:field(body.resolution,1000),fixedAt:time,fixedDate:date,fixedBy:me.id})
     text='Bug fixed · '+bug.title
   }
   p.events.unshift({date,time,text})
+  if(!self&&['report','reopen'].includes(body.action)){
+    db.d.notices.unshift({id:randomUUID(),developer:p.developer,date,text:p.name+' · '+text})
+  }
   db.d.projects[index]=p
 }
