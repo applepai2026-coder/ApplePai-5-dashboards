@@ -94,3 +94,40 @@ test('Partner paid status depends only on personal payout and proof',()=>{
  db.a.payouts.push({item:'splitDistributor',amount:3000,mediaId:'other'})
  assert.deepEqual(scope(db,rep,{}).finance.proofTotals,{splitPartner:700000})
 })
+
+test('Partner meeting decisions update both project boards once and preserve assignment boundaries',()=>{
+ for(const [status,bucket] of [['Negotiation',7],['Interested',8],['Not interested',9],['Rejected',6]]){
+  const db=fixture()
+  act(db,dist,'assign',{seller:'p',team:'t',date:today})
+  act(db,rep,'start')
+  act(db,rep,'meeting',{date:today,time:'12:30'})
+  const meetingId=db.s.meetings[0].id
+  const action=status==='Rejected'?'reject':'stage'
+  const payload={meetingId,status,reason:'Closed'}
+  assert.throws(()=>act(db,dist,action,payload))
+  assert.throws(()=>act(db,rep,action,{...payload,meetingId:'other'}))
+  assert.throws(()=>act(db,rep,'stage',{meetingId,status:'No show'}))
+  act(db,rep,action,payload)
+  assert.equal(cards(db)[0].bucket,bucket)
+  assert.equal(portfolio(scope(db,rep,{}),true)[0].bucket,bucket)
+  assert.equal(db.s.meetings[0].status,bucket===6?'Cancelled':'Held')
+  assert.throws(()=>act(db,rep,action,payload))
+  if(bucket===7){
+    act(db,rep,'stage',{status:'Interested'})
+    assert.equal(cards(db)[0].bucket,8)
+    assert.equal(db.s.visits.length,1)
+  }
+ }
+})
+test('A distributor can negotiate a visited self project before recording interest',()=>{
+ const db=fixture()
+ act(db,dist,'assign',{seller:'self',team:'t'})
+ act(db,dist,'start')
+ act(db,dist,'meeting',{date:today,time:'12:30'})
+ act(db,dist,'stage',{status:'Visited',notes:'Visited salon'})
+ for(const [status,bucket] of [['Negotiation',7],['Not interested',9],['Interested',8]]){
+  act(db,dist,'stage',{status})
+  assert.equal(cards(db)[0].bucket,bucket)
+ }
+ assert.equal(db.s.visits.length,1)
+})

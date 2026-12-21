@@ -1,16 +1,16 @@
-import {PersonalFinance} from '../PersonalFinance'
+import {appUrl} from '../../pwa'
 import {SharePayment,SiteActions,Tabs,downloadStatement} from '../ProjectUI'
 import {SalesPortfolio,Period,Summary,Chart} from '../distributor/SalesPortfolio'
 import {portfolio,inPeriod} from '../distributor/portfolio.js'
 import '../distributor/portfolio.css'
 import { Segmented } from '../../components/Controls'
-import { taskGroup, taskList, salesStage, statement } from './fieldWork'
+import { taskGroup, salesStage, statement } from './fieldWork'
 
 import { MotionConfig, motion } from 'motion/react'
 import '@fontsource-variable/inter'
 import '../../components/adl.css'
 import { ThemeSwitch } from '../../components/ui'
-import { Sheet, SwipeTask, DateStrip, Lifecycle, Refresh } from './FieldUI'
+import { Sheet, DateStrip, Lifecycle, Refresh } from './FieldUI'
 import { Evidence, Report } from './Report'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -107,8 +107,8 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
   const [meetingView, setMeetingView] = useState('Scheduled')
   const [modal, show] = useState(null),
     [toast, tell] = useState(''),
-    [filter, setFilter] = useState('Open'),
-    [area, setArea] = useState(''),
+    [saving,setSaving]=useState(false),
+    [outcomeError,setOutcomeError]=useState(''),
     [period, setPeriod] = useState(day().slice(0, 7)),
     [selected, select] = useState(''),
     [documentFile, attach] = useState(null)
@@ -147,6 +147,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
     )
   }
   const open = (title, row = {}) => {
+    setOutcomeError('')
     attach(null)
     show({ title, row })
   }
@@ -166,13 +167,13 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
   }, [toast])
   const go = (page, f) => {
     if (page === 'Opportunities') setStage(f || 'Ready')
-    if (page === 'Projects') setFilter(f || 'Open')
+
     if (page === 'Meetings') {
       select('')
       setMeetingView('Scheduled')
     }
     if (page === 'Earnings') {setAnalytics(false);chooseEarn(0)}
-    setArea('')
+
     navigate('/partner/' + page.toLowerCase())
   }
   const mine = (rows) => rows.filter((r) => r.partner === me.id)
@@ -190,11 +191,11 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
   const schedulable = leads.filter(l=>!l.rejectedAt&&!deals.some(d=>d.lead===l.id&&d.status!=='Rejected'))
   const available = leads.filter(
     (l) =>
-      !l.rejectedAt && ['Interested', 'Negotiation'].includes(l.status) &&
+      !l.rejectedAt && l.status==='Interested' &&
       !db.deals.some((d) => d.lead === l.id && d.status !== 'Rejected'),
   )
   const upcoming = meetings
-    .filter((m) => ['Proposed', 'Confirmed'].includes(m.status))
+    .filter((m) => ['Proposed', 'Confirmed', 'Scheduled'].includes(m.status))
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
   const personal = {...db,leads,tasks,meetings,payments,deals,visits:mine(db.visits)}
   const partner = {
@@ -316,18 +317,23 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
       )
       if(ok!==false)setStage('Pending')
       return ok
-    } else if (title === 'Meeting outcome') {
-      const held = { ...row, ...f, status: f.outcome === 'No show' ? 'No show' : 'Held' }
-      save(
-        {
-          meetings: replace(db.meetings, held),
-          leads: ['Interested', 'Not interested', 'Negotiation'].includes(f.outcome)
-            ? replace(db.leads, { ...lead, status: f.outcome })
-            : db.leads,
-        },
-        'Meeting recorded · ' + f.outcome + ' · ' + f.notes,
-        'Meetings',
-      )
+    } else if (title === 'Confirm outcome') {
+      if(saving)return
+      const reject=row.choice==='Reject project'
+      const status=row.choice==='Negotiating'?'Negotiation':row.choice
+      setSaving(true)
+      setOutcomeError('')
+      try {
+        if(!remote?.project)throw Error('Sign in as a partner to record an outcome.')
+        await remote.project({id:row.lead,meetingId:row.id,...(reject
+          ? {action:'reject',reason:f.reason}
+          : {action:'stage',status,notes:f.notes})})
+        show(null)
+        tell(reject?'Project rejected':'Meeting recorded · '+row.choice)
+      } catch(error) {
+        setOutcomeError(error.status===409?'The project changed. Refresh and review the latest status.':error.message)
+      } finally { setSaving(false) }
+      return
     } else {
       if (f.date + 'T' + f.time < now()) {
         e.currentTarget.elements.time.setCustomValidity('Choose a future meeting time')
@@ -374,60 +380,6 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
       </div>
     )
   }
-  function task(t) {
-    const l = salon(t.lead),
-      action = ['Accept task', 'Start task', 'Report visit'][states.indexOf(t.status)]
-    const days = Math.round((Date.parse(t.date) - Date.parse(day())) / 86400000)
-    return (
-      <SwipeTask details={() => open('Salon details', t)}>
-        <div className="pLine">
-          <span
-            className={
-              'pTag ' +
-              (overdue(t) || (t.priority === 'High' && action) ? 'urgent' : action ? '' : 'done')
-            }
-          >
-            {overdue(t) ? 'Overdue' : action ? t.priority + ' priority' : t.status}
-          </span>
-          <small>
-            {overdue(t) && t.priority + ' · '}
-            {action
-              ? days === 0
-                ? 'Due today'
-                : days < 0
-                  ? -days + 'd late · ' + dateText(t.date)
-                  : 'In ' + days + 'd · ' + dateText(t.date)
-              : dateText(t.date)}
-          </small>
-        </div>
-        <button className="pName" onClick={() => open('Salon details', t)}>
-          {l.name}
-          <ArrowRight />
-        </button>
-        <p>
-          {l.area} · {t.status}
-        </p>
-        {action && (
-          <>
-            <details>
-              <summary>Assignment instructions</summary>
-              <p>{t.notes || t.instructions || l.notes || 'No instructions'}</p>
-            </details>
-            {contact(l)}
-            <motion.button
-              key={t.status}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="pMain"
-              onClick={() => advance(t)}
-            >
-              {action} <ArrowRight />
-            </motion.button>
-          </>
-        )}
-      </SwipeTask>
-    )
-  }
   function meeting(m) {
     return (
       <>
@@ -444,13 +396,13 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
           <ArrowRight />
         </button>
         <p>
-          {[m.mode, m.location || salon(m.lead).area, m.outcome, m.notes].filter(Boolean).join(' · ')}
+          {[m.mode, m.location || salon(m.lead).area, m.outcome==='Negotiation'?'Negotiating':m.outcome, m.notes].filter(Boolean).join(' · ')}
         </p>
         {m.previous && <small>Previously {m.previous}</small>}
         {upcoming.includes(m) && (
-          <div className="pLine">
-            <button onClick={() => open('Reschedule', m)}>Reschedule</button>
-            <button onClick={() => open('Meeting outcome', m)}>Record outcome</button>
+          <div className="pOutcomes">
+            {['Interested','Not interested','Negotiating','Reject project'].map(choice=>
+              <button key={choice} onClick={()=>open('Confirm outcome',{...m,choice})}>{choice}</button>)}
           </div>
         )}
       </>
@@ -461,7 +413,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
       Schedule demo
     </button>
   )
-  const stats = ['Today', 'Upcoming', 'Overdue', 'Completed']
+
   const { rows: periodRows, earned, received, pending, transfers } = statement(payments, period)
   const meetingRows = (meetingView === 'Scheduled' ? upcoming :
     meetings.filter(m => !upcoming.includes(m)).sort((a,b) => b.date.localeCompare(a.date)))
@@ -530,32 +482,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
               <>
                 <h1>Projects</h1>
                 <SalesPortfolio db={personal} partner={partner} remote={remote} go={go}/>
-                <details open={filter!=='Open'}><summary>Assignment history and filters</summary>
-                <small>Tap a salon or swipe a card for details and actions.</small>
-                <div className="pFilters">
-                  <select
-                    aria-label="Task status"
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                  >
-                    {['Open', ...stats, 'Cancelled'].map((f) => (
-                      <option key={f}>{f}</option>
-                    ))}
-                  </select>
-                  <select aria-label="Location" value={area} onChange={(e) => setArea(e.target.value)}>
-                    <option value="">All locations</option>
-                    {[...new Set(tasks.map((t) => salon(t.lead).area))].map((a) => (
-                      <option key={a}>{a}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="pGrid">
-                  <Cards
-                    rows={taskList(tasks, filter, day()).filter(t => !area || salon(t.lead).area === area)}
-                    render={task}
-                  />
-                </div>
-              </details></>
+              </>
             ) : section === 'meetings' ? (
               <>
                 <h1>Meetings</h1>
@@ -709,13 +636,12 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                     <HelpCircle />Contact distributor <ArrowRight />
                   </button>
                 </div>
-                {remote&&<details className="pCard"><summary>Expense claims and payment history</summary><PersonalFinance remote={remote}/></details>}
               </>
             )}
           </main>
           <p className="pNote">Times in IST</p>
           {modal && (
-            <Sheet key={title} title={title} close={() => show(null)}>
+            <Sheet key={title} title={title} close={() => !saving&&show(null)}>
               {title === 'Visit report' ? (
                 <Report task={row} {...{ lead, now, submit, files }} />
               ) : title === 'Salon details' ? (
@@ -757,7 +683,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                     .filter((m) => m.lead === lead.id)
                     .map((m) => (
                       <p className="pEvent" key={m.id}>
-                        {m.date} · {m.type} · {m.outcome || m.status} {m.notes}
+                        {m.date} · {m.type} · {m.outcome==='Negotiation'?'Negotiating':m.outcome || m.status} {m.notes}
                       </p>
                     ))}
                   {tasks.includes(row) && states.slice(0, 3).includes(row.status) && (
@@ -825,14 +751,13 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                         defaultChecked={me.reminders !== false}
                       />
                     </>
-                  ) : title === 'Meeting outcome' ? (
+                  ) : title === 'Confirm outcome' ? (
                     <>
-                      <Field
-                        name="outcome"
-                        label="Outcome"
-                        options={['Interested', 'Negotiation', 'Follow-up', 'Not interested', 'No show']}
-                      />
-                      <Field name="notes" label="Meeting notes" type="textarea" />
+                      <p>{row.choice==='Reject project'?'Reject this project and close its open meetings?':'Mark this meeting as '+row.choice+' and update the project?'}</p>
+                      {row.choice==='Reject project'
+                        ? <Field name="reason" label="Rejection reason" type="textarea" maxLength={600}/>
+                        : <Field name="notes" label="Meeting notes (optional)" type="textarea" optional maxLength={1500}/>}
+                      {outcomeError&&<p role="alert">{outcomeError}</p>}
                     </>
                   ) : (
                     <>
@@ -871,8 +796,9 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                     </>
                   )}
                   {title === 'Conversion request' && <Evidence file={documentFile} change={attach} />}
-                  <button className="pMain">
-                    {title === 'Conversion request' ? 'Submit request' : 'Save'}
+                  {title==='Confirm outcome'&&<button type="button" className="pRow" disabled={saving} onClick={()=>show(null)}>Cancel</button>}
+                  <button className="pMain" disabled={saving}>
+                    {saving?'Saving…':title==='Confirm outcome'?'Confirm':title === 'Conversion request' ? 'Submit request' : 'Save'}
                   </button>
                 </form>
               )}

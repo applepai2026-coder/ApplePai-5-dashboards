@@ -902,3 +902,8 @@ body:has(.partner:not([inert] *)) {
 .partner .dsPortfolio .dsHero .dsBars{height:132px}
 .partner .dsPortfolio .dsHero .dsBars>div>div{height:88px}
 .partner .dsPortfolio .dsDots{margin-top:-4px}
+
+.partner .pOutcomes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.partner .pOutcomes button{min-height:44px;border-radius:14px;background:var(--tint);color:var(--accent);padding:8px;font-weight:600;font-size:13px}
+.partner .pOutcomes button:first-child{background:linear-gradient(125deg,#6843e9,#5030bd);color:white}
+.partner .pOutcomes button:last-child{background:color-mix(in srgb,#dc3545 10%,var(--surface));color:color-mix(in srgb,#dc3545 65%,var(--ink))}

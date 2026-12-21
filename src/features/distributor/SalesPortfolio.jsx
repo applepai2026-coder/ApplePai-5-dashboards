@@ -4,7 +4,7 @@ import {useReducedMotion} from 'motion/react'
 import {Tabs,SharePayment} from '../ProjectUI'
 import {day,money} from './data'
 import {mobile} from '../mobile'
-import {portfolio,buckets,inPeriod,earnings,labels,totals} from './portfolio.js'
+import {portfolio,buckets,projectOrder,inPeriod,earnings,labels,totals} from './portfolio.js'
 
 
 export function Period({value,set}){
@@ -59,7 +59,9 @@ function Card({r,act,remote,db,partner}){
  return <article className="dsCard">
  <div className="dsBetween"><h3>{l.name}</h3><span className="dsBadge">{status}</span></div>
  <div className="dsBetween"><div>{l.owner}<small>{l.phone}</small></div><Contacts person={l}/></div>
- <a className="dsMap" href={map} target="_blank" rel="noreferrer"><MapPin size={15}/>{location||'Map location'} <ArrowUpRight size={14}/></a>
+ <div className="dsBetween dsLocation"><a className="dsMap" href={map} target="_blank" rel="noreferrer"><MapPin size={15}/>{location||'Map location'} <ArrowUpRight size={14}/></a>
+ {partner?<button className="dBtn" onClick={()=>partner.details(r)}>Salon details</button>:act&&<button className="dBtn" onClick={()=>act('details',r)}>Salon details</button>}
+ </div>
  {!partner&&rep&&<strong className="dsBy">{rep.name} · {team?.name}</strong>}
  {meeting&&<small>Meeting · {meeting.date} · {meeting.time}</small>}
  {visitNotes(r)}
@@ -70,17 +72,18 @@ function Card({r,act,remote,db,partner}){
  {!sale.paidAt&&<small>Awaiting Admin payment confirmation</small>}</div>}
  {act&&<div className="dsButtons">
  {k===0&&<>{action('self','Assign to self',true)}{action('partner','Assign to partner')}</>}
- {partner&&<button className="dBtn" onClick={()=>partner.details(r)}>Salon details</button>}
+
  {own&&(k===1||needsStart)&&action('start','Start project',true)}
- {own&&k===2&&!needsStart&&!sale&&<>
+ {own&&[2,7,8,9].includes(k)&&!needsStart&&!sale&&<>
  {stage===1&&action('meeting','Schedule meeting',true)}
  {meeting&&<>{action('stage','Mark visited',true)}{action('meeting','Reschedule')}</>}
- {!meeting&&stage>1&&(stage===4?action('quote','Ready for payment',true):action('Interested','Interested',true))}
+ {!meeting&&stage===3&&action('Negotiation','Negotiating')}
+ {!meeting&&stage>1&&(k===8?action('quote','Ready for payment',true):action('Interested','Interested',true))}
  {!meeting&&[3,4].includes(stage)&&action('Not interested','Not interested')}
  </>}
  {k===3&&sale.status==='Pending'&&<button disabled className="dBtn">Payment link · Awaiting approval</button>}
  {k===3&&sale.status==='Approved'&&!sale.paidAt&&<SharePayment remote={remote} sale={sale} number={'91'+mobile(l.phone)}/>}
- {own&&[2,3].includes(k)&&!sale?.paidAt&&action('reject','Reject project')}
+ {own&&[2,3,7,8,9].includes(k)&&!sale?.paidAt&&action('reject','Reject project')}
  </div>}
  </article>
 }
@@ -88,10 +91,10 @@ export function Cards({rows,act,...props}){
  return rows.length?<div className="dsGrid">{rows.map(r=><Card key={r.lead.id} r={r} act={act} {...props}/>)}</div>:<div className="dsEmpty"><Store size={22}/>No projects in this view</div>
 }
 
-const prompts={create:'Add new project',partner:'Assign to partner',meeting:'Schedule meeting',stage:'Mark visited',reject:'Reject project',quote:'Ready for payment'}
+const prompts={details:'Salon details',create:'Add new project',partner:'Assign to partner',meeting:'Schedule meeting',stage:'Mark visited',reject:'Reject project',quote:'Ready for payment'}
 const subnames={1:['Partner assigned','Self assigned'],2:['Partner projects','Self projects'],3:['Partner projects','Self projects'],4:['Partner completed','Self completed'],5:['Partner paid','Self paid'],6:['Partner rejected','Self rejected']}
 export function SalesPortfolio({overview=false,create=false,db,remote,go,partner}){
- const offset=partner?1:0
+ const offset=partner?1:0,order=projectOrder.slice(offset)
  const [period,set]=useState(day().slice(0,7)),[bucket,pick]=useState(offset),[side,select]=useState(0)
  const [dialog,open]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false),[query,find]=useState('')
  const ref=useRef(null),section=useRef(null),lock=useRef(false),reduce=useReducedMotion()
@@ -115,7 +118,7 @@ export function SalesPortfolio({overview=false,create=false,db,remote,go,partner
      args.seller=data.seller||'self'
      args.team=db.partners.find(r=>r.id===args.seller)?.team||row.lead.team
    }
-   if(['Interested','Not interested','stage'].includes(mode)){args.action='stage';args.status=mode==='stage'?'Visited':mode}
+   if(['Negotiation','Interested','Not interested','stage'].includes(mode)){args.action='stage';args.status=mode==='stage'?'Visited':mode}
    if(!remote?.project)throw Error('Sign in to change projects.')
    const result=await remote.project(args)
    const next=portfolio(result.data,!!partner)
@@ -144,14 +147,16 @@ export function SalesPortfolio({overview=false,create=false,db,remote,go,partner
  </>}
  <section ref={section} className="dsQueue">
  <div className="dsBetween"><h2>{overview?'Projects':'Project status'}</h2>{partner?<button className="dBtn" onClick={()=>go('Opportunities')}>My sales</button>:<button className="dBtn primaryD" onClick={()=>act('create')}><Plus size={16}/>Add new project</button>}</div>
- <Tabs value={bucket-offset} options={buckets.map((s,i)=>s+' · '+rows.filter(r=>r.bucket===i).length).slice(offset)} onChange={k=>jump(k+offset)}/>
- {!partner&&bucket>0&&<div className="dsSub"><Tabs value={side} onChange={select} options={subnames[bucket].map((s,i)=>s+' · '+visible.filter(r=>+!r.rep===i).length)}/></div>}
+ <Tabs value={order.indexOf(bucket)} options={order.map(i=>buckets[i]+' · '+rows.filter(r=>r.bucket===i).length)} onChange={k=>jump(order[k])}/>
+ {!partner&&bucket>0&&<div className="dsSub"><Tabs value={side} onChange={select} options={(subnames[bucket]||subnames[2]).map((s,i)=>s+' · '+visible.filter(r=>+!r.rep===i).length)}/></div>}
  <input type="search" aria-label="Find project" placeholder={partner?"Search salon, owner, mobile or area":"Search salon, owner, mobile or partner"} value={query} onChange={e=>find(e.target.value)}/>
  {error&&!dialog&&<p role="alert">{error}</p>}
  <div inert={busy||undefined}><Cards rows={matches} act={act} {...{db,remote,partner}}/></div>
  </section>
  <dialog className="apDialog" ref={ref} onClose={()=>open(null)} onCancel={e=>busy&&e.preventDefault()} aria-label={prompts[mode]}>
- {dialog&&<form className="pjForm" onSubmit={e=>{e.preventDefault();run(mode,dialog.row,Object.fromEntries(new FormData(e.currentTarget)))}}>
+ {mode==='details'?<div className="pjForm"><strong>{dialog.row.lead.name}</strong>
+ {['owner','phone','address','area','city','branches','notes'].map(key=>dialog.row.lead[key]&&<div key={key}>{key[0].toUpperCase()+key.slice(1)} · {dialog.row.lead[key]}</div>)}
+ <button onClick={()=>ref.current.close()}>Close</button></div>:dialog&&<form className="pjForm" onSubmit={e=>{e.preventDefault();run(mode,dialog.row,Object.fromEntries(new FormData(e.currentTarget)))}}>
  <strong>{prompts[mode]}</strong>{dialog.row?.lead.name}
  {mode==='create'&&<>{[['name','Salon name'],['owner','Owner'],['phone','Mobile number'],['city','City'],['area','Area'],['map','Google Maps link (optional)'],['branches','Branches']].map(([k,label])=><label key={k}>{label}<input name={k} type={k==='map'?'url':k==='phone'?'tel':k==='branches'?'number':'text'} pattern={k==='phone'?'[6-9][0-9]{9}':undefined} maxLength={k==='map'?500:140} min="1" defaultValue={k==='branches'?1:''} required={k!=='map'}/></label>)}</>}
  {mode==='partner'&&<>{partners.length?<label>Partner<select name="seller" defaultValue="" required><option value="" disabled>Choose partner</option>{partners.map(p=><option value={p.id} key={p.id}>{p.name} · {db.teams.find(t=>t.id===p.team)?.name}</option>)}</select></label>:<button type="button" onClick={()=>go('Partners')}>Add an active partner first</button>}</>}

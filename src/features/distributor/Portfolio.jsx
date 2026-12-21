@@ -112,8 +112,8 @@ export function TeamDetail({row,type}){
  const team=type==='teams'
  const rows=portfolio(db).filter(r=>team?r.lead.team===row.id:r.rep?.id===row.id)
  const monthly=inPeriod(rows,period)
- const groups=['Started projects','Scheduled meeting','Visited','Interested','Not interested','Ready for payment','Completed projects','Paid projects','Rejected projects']
- const subsets=groups.map((_,i)=>rows.filter(r=>i===0?r.bucket===2:i<5?r.bucket===2&&r.stage===i+1:r.bucket===i-2))
+ const groups=['Started projects','Scheduled meeting','Visited','Negotiating','Interested','Not interested','Ready for payment','Completed projects','Paid projects','Rejected projects']
+ const subsets=[2,2,2,7,8,9,3,4,5,6].map((bucket,i)=>rows.filter(r=>r.bucket===bucket&&(!(i===1||i===2)||r.stage===i+1)))
  return <div className="dsPortfolio">
  <div className="dsButtons"><button className="dBtn primaryD" onClick={()=>show(type,row,true)}>{team?'Edit team':'Edit partner'}</button>
  {team?<button className="dBtn" onClick={()=>show('partners',{team:row.id},true)}>Add partner</button>:remote&&!remote.readOnly&&row.status==='Active'&&<>

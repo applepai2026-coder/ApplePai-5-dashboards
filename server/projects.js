@@ -39,9 +39,14 @@ export function projectAction(db,me,body,prefs){
   check(lead,403)
   check(!lead.rejectedAt,409)
   const active=s.tasks.find(t=>t.lead===lead.id&&!['Completed','Cancelled'].includes(t.status))
-  const meeting=s.meetings.find(r=>r.lead===lead.id&&['Proposed','Confirmed','Scheduled'].includes(r.status))
+  const meeting=s.meetings.find(r=>r.lead===lead.id&&(body.meetingId===undefined||r.id===body.meetingId)&&['Proposed','Confirmed','Scheduled'].includes(r.status))
   const visit=s.visits.find(r=>r.lead===lead.id)
   const deal=s.deals.find(r=>r.lead===lead.id&&r.status!=='Rejected')
+  const outcome=body.meetingId!==undefined
+  if(outcome){
+    check(partner&&meeting&&meeting.partner===me.id&&meeting.team===me.team&&lead.team===me.team,403)
+    check(!deal&&(action==='reject'||action==='stage'&&['Interested','Not interested','Negotiation'].includes(body.status)),409)
+  }
   if(action==='reject'){
     const rep=active?.partner||deal?.partner||lead.seller
     check(partner?rep===me.id&&lead.team===me.team:dist&&!active&&lead.seller===me.id&&(!deal||deal.marketing==='distributor'),403)
@@ -50,7 +55,7 @@ export function projectAction(db,me,body,prefs){
     lead.rejectedAt=today
     lead.rejection=field(body.reason,600)
     if(active)active.status='Completed'
-    if(meeting)meeting.status='Cancelled'
+    for(const m of s.meetings)if(m.lead===lead.id&&['Confirmed','Proposed','Scheduled'].includes(m.status))Object.assign(m,{status:'Cancelled',outcome:'Rejected'})
     if(deal){
       if(deal.status==='Approved'){
         const allocation=s.payments.find(r=>r.sale===deal.id)
@@ -104,7 +109,7 @@ export function projectAction(db,me,body,prefs){
     const assignment=active||s.tasks.find(t=>t.lead===lead.id&&t.status==='Completed')
     check(assignment?.partner===me.id&&assignment.team===me.team&&lead.team===me.team,403)
     check(!meeting||meeting.partner===me.id,403)
-    if(!active)check(visit?.partner===me.id,403)
+    if(!active&&!outcome)check(visit?.partner===me.id,403)
   }else check(!active&&lead.seller===me.id,403)
   if(action==='start'){
     check(!dist||!lead.awaitingAssignment,409)
@@ -114,7 +119,7 @@ export function projectAction(db,me,body,prefs){
     lead.saleStarted=today
     return
   }
-  if(partner&&active)check(active.status==='In progress',409)
+  if(partner&&active&&!outcome)check(active.status==='In progress',409)
   if(dist&&lead.awaitingAssignment)check(false,409)
   if(action==='meeting'){
     const date=field(body.date,10),time=field(body.time,5)
@@ -126,18 +131,19 @@ export function projectAction(db,me,body,prefs){
     return
   }
   if(action==='stage'){
-    check(['Visited','Interested','Not interested'].includes(body.status))
+    check(['Visited','Interested','Not interested','Negotiation'].includes(body.status))
     if(body.status!=='Visited'&&visit&&!meeting&&!active){
       lead.status=body.status
       visit.interest=body.status
       return
     }
-    if(partner)check(meeting&&body.status==='Visited',409)
+    if(partner&&!outcome)check(meeting&&body.status==='Visited',409)
+    if(outcome)lead.saleStarted ||= today
     lead.status=body.status
     if(meeting)Object.assign(meeting,{status:'Held',outcome:lead.status})
     if(active)active.status='Completed'
     s.visits.unshift({id:randomUUID(),...(active?{task:active.id}:{}),created:today,actual:new Date().toISOString(),lead:lead.id,team:lead.team,partner:me.id,
-      interest:lead.status,notes:field(body.notes,1500),outcome:'Met owner',branches:lead.branches})
+      interest:lead.status,notes:outcome&&!body.notes?.trim()?('Meeting · '+lead.status):field(body.notes,1500),outcome:'Met owner',branches:lead.branches})
     return
   }
   check(action==='quote'&&['Interested','Negotiation'].includes(lead.status)&&!active)

@@ -89,3 +89,6 @@
 :is(.desk,.partner) .dsPortfolio .dsContact{flex-shrink:0}
 :is(.desk,.partner) .dsPeriod .pjTabs button{font-size:12px}
 @container(max-width:310px){:is(.desk,.partner) .dsPeriod label{padding:0 4px}:is(.desk,.partner) .dsPeriod input{font-size:12px;width:116px}:is(.desk,.partner) .dsPeriod .pjTabs button{font-size:11px}:is(.desk,.partner) .dsHead h1{font-size:23px}:is(.desk,.partner) .dsReady{padding-inline:7px}}
+
+:is(.desk,.partner) .dsLocation .dsMap{flex:1;justify-content:flex-start;min-width:0}
+:is(.desk,.partner) .dsLocation .dBtn{flex:none;font-size:12px;padding:6px 11px;min-height:38px;border-radius:13px}
