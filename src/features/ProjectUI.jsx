@@ -66,13 +66,14 @@ export function VaultPanel({remote,id}){
    set(null);fail('');tell('');wait(false)
  }
  useEffect(()=>{
-   if(!data?.value)return
+   if(!data||data.disabled||data.exists&&!data.value)return
    const hide=()=>box.current?.close()
    const timeout=setTimeout(hide,120000)
    const visibility=()=>{if(document.hidden)hide()}
    document.addEventListener('visibilitychange',visibility)
    return ()=>{clearTimeout(timeout);document.removeEventListener('visibilitychange',visibility)}
- },[data?.value])
+ },[data?.value,data?.exists,id])
+ useEffect(()=>{box.current?.close();clear()},[id])
  if(!remote?.vault)return null
  async function run(action,value){
    const ticket=++sequence.current
@@ -80,6 +81,7 @@ export function VaultPanel({remote,id}){
    try{
      const result=await remote.vault(id,action,value,data?.version??null)
      if(ticket!==sequence.current||!box.current?.open)return
+     if(document.hidden){box.current.close();return}
      if(result.disabled){set(result);return}
      if(action==='write'||action==='request'){
        set(null)

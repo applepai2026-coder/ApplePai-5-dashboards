@@ -8,7 +8,7 @@ export function managedMember(db,actor,id){
   check(actor.status==='Active'&&target?.status==='Active'&&id!==actor.id,403)
   const managesTeam=actor.role==='Distributor'&&target.role==='Partner'&&
     db.s.teams.some(t=>t.id===target.team&&t.distributor===actor.id)
-  check(actor.role==='Admin'||managesTeam,403)
+  check(['Partner','Developer','Distributor'].includes(target.role)&&(actor.role==='Admin'||managesTeam),403)
   return target
 }
 export function serviceAuth(){
@@ -43,4 +43,16 @@ export async function changePassword(user,password){
     ...user.app_metadata,change_required:false,temporary_until:null,password_version:randomUUID()
   }})
   check(!error)
+}
+
+export async function guardSensitiveAction(sql,sessionId,actor,operation,target){
+  const [session]=await sql`select created_at>now()-interval '15 minutes' as recent
+    from auth.sessions where id=${sessionId}`
+  check(session?.recent,428)
+  if(operation==='reset'){
+    const [rate]=await sql`select count(*) filter(where subject=${target}) as resets,
+      count(*) filter(where actor=${actor}) as issued from applepai_ops.access_events
+      where action='Temporary password issued' and at>now()-interval '1 hour'`
+    check(Number(rate.resets)<3&&Number(rate.issued)<20,429)
+  }
 }

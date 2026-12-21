@@ -25,7 +25,7 @@ export default function AccessScreen({role,change,submit,busy,message,session,co
         <div className="apRole"><Icon size={16}/>{title}</div>
         {children||<>
         <h1>{change?'Set a new password':session?'Workspace access':'Welcome back'}</h1>
-        <p>{change?'Choose at least 12 characters, then sign in again.':session?'Refresh your access or sign out to switch accounts.':'Sign in to your '+title.toLowerCase()+' dashboard.'}</p>
+        <p>{change?'Choose at least 12 characters. For a voluntary change, sign in within the last 15 minutes.':session?'Refresh your access or sign out to switch accounts.':'Sign in to your '+title.toLowerCase()+' dashboard.'}</p>
         {!configured?<p role="alert">Sign-in needs server configuration.</p>:session&&!change?controls:
           <form onSubmit={submit}>
             {!change&&<label>Mobile number

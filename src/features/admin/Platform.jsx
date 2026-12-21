@@ -118,6 +118,24 @@ export function CMS() {
     </>
   )
 }
+function OperationsStatus({remote}){
+  const [report,set]=useState(null),[busy,wait]=useState(false),[error,fail]=useState('')
+  if(!remote?.operations)return null
+  async function refresh(){
+    wait(true);fail('')
+    try{set(await remote.operations())}catch{fail('Status unavailable. Check the Supabase dashboard.')}
+    finally{wait(false)}
+  }
+  const when=v=>v?new Date(v).toLocaleString('en-IN'):'No run recorded'
+  return <details onToggle={e=>{if(e.currentTarget.open&&!busy)refresh()}}>
+    <summary>Backups and scheduled jobs</summary>
+    {report&&<><p>{report.backup.points} recovery points · Latest {when(report.backup.latest)}</p>
+      {report.jobs.map(j=><p key={j.name}>{j.name.replace('applepai-','').replaceAll('-',' ')} · {j.active?j.status||'Waiting':'Paused'} · {when(j.checked)}</p>)}
+      {report.jobs.length!==4&&<p role="alert">Check for missing scheduled jobs.</p>}</>}
+    {error&&<p role="alert">{error}</p>}
+    <button className="acBtn" disabled={busy} onClick={refresh}>{busy?'Checking…':'Refresh status'}</button>
+  </details>
+}
 export function Messages() {
   const {
     db: { s, a },
@@ -167,6 +185,7 @@ export function Messages() {
           </button>
         ))}
       </div>
+      <OperationsStatus remote={remote}/>
       <p>{remote&&!remote.practice?'Scheduled messages post automatically, even when this dashboard is closed.':'Preview messages post while this dashboard is open.'} Delivered means posted to the inbox.</p>
       {s.alerts.some(r=>r.recipient===(remote?.me.id||'admin')&&r.date)&&<details>
         <summary>My messages and reminders</summary>

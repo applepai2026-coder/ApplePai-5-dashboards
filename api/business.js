@@ -13,7 +13,7 @@ import {v2 as cloudinary} from 'cloudinary'
 import {randomUUID} from 'node:crypto'
 import {assemble,scope,merge,check} from '../server/domain.js'
 
-import {managedMember,issuePassword,changePassword} from '../server/access.js'
+import {guardSensitiveAction,managedMember,issuePassword,changePassword} from '../server/access.js'
 import {loginAlias} from '../src/features/mobile.js'
 import {sessionState,recordAccess,recordSignIn,accountInfo,accessHistory,accessChanges} from '../server/security.js'
 import {readRecords,readWorkspace,sync} from '../server/records.js'
@@ -50,7 +50,7 @@ export default async function business(req,res){
     check(body&&typeof body==='object',400)
     pool??=postgres(env.DATABASE_URL,{prepare:false,ssl:'require',max:2,idle_timeout:10})
     const reading=body.op==='load'&&!body.start
-    const shared=['load','download','previewUsage','accountInfo','accessHistory'].includes(body.op)
+    const shared=['operations','load','download','previewUsage','accountInfo','accessHistory'].includes(body.op)
     const mode=shared?'isolation level repeatable read '+(body.op==='load'&&body.start?'read write':'read only'):'read write'
     const result=await pool.begin(mode,async sql=>{
       // Writes with cross-record invariants serialize. File uploads only
@@ -80,6 +80,15 @@ export default async function business(req,res){
         await sql`select pg_advisory_xact_lock(hashtextextended(${user.id+key.id},0))`
       const replay=await receipt(sql,key)
       if(replay&&body.op==='upload')return {mediaId:replay.media_id}
+      if(body.op==='operations'){
+        check(me.role==='Admin',403)
+        const [backup]=await sql`select max(captured) as latest,count(*)::int as points from applepai_ops.recovery_points`
+        const jobs=await sql`select j.jobname as name,j.active,last.status,last.start_time as checked
+          from cron.job j left join lateral (select status,start_time from cron.job_run_details
+          where jobid=j.jobid order by runid desc limit 1) last on true
+          where j.jobname in ('applepai-monitor','applepai-business-backup','applepai-business-dispatch','applepai-preview-cleanup') order by j.jobname`
+        return {backup,jobs}
+      }
       const practice=body.practice===true
       if(practice && !['load','project','bug','save'].includes(body.op))check(false,403)
       const canPractice=(practice||['save','project','expense','load','bug'].includes(body.op))&&['Developer','Partner','Distributor'].includes(me.role) &&
@@ -122,14 +131,17 @@ export default async function business(req,res){
       }
       if(body.op==='link')return shareLink(sql,scope(db,me,prefs),me,body.id)
       if(body.op==='accessHistory')return accessHistory(sql,me,body.before)
-      if(body.op==='vault')return vault(sql,{...me,userId:user.id},body,log)
+      if(body.op==='vault'){
+        if(['read','write'].includes(body.action))await guardSensitiveAction(sql,claims.session_id,me.id,'vault')
+        return vault(sql,{...me,userId:user.id},body,log)
+      }
       if(body.op==='vaultRequests'){
         check(me.role==='Admin',403)
         const entries=await sql`select project,changed,requested from applepai_ops.project_vault`
         return {entries,requests:entries.filter(e=>e.requested)}
       }
       if(body.op==='changePassword'){
-        check(step==='password'||(step==='ready'&&me.role==='Partner'),403)
+        if(step==='ready')await guardSensitiveAction(sql,claims.session_id,me.id,'changePassword')
         await changePassword(user,body.password)
         await recordAccess(sql,me.id,me.id,'Password changed',true)
         await log('Password changed')
@@ -155,6 +167,7 @@ export default async function business(req,res){
         const target=managedMember(db,me,body.target)
         if(body.op==='reset'){
           check(body.revision===version,409)
+          await guardSensitiveAction(sql,claims.session_id,me.id,'reset',target.id)
           const temporary=await issuePassword(sql,db,target)
           await recordAccess(sql,me.id,target.id,'Temporary password issued',true)
           await log('Reset password for '+target.id)
@@ -285,7 +298,8 @@ export default async function business(req,res){
     })
     send(200,snapshotPage(result,body))
   }catch(e){
+    if(!e.status||e.status>=500)console.error('ApplePai business request failed',{status:e.status||500,operation:['load','save','upload','vault','project','reset'].includes(req.body?.op)?req.body.op:'other'})
     const status=e.status|| (e.code==='23505'?409:500)
-    send(status,{error:({401:'Sign in again.',403:'No active access for this account and dashboard.',409:'This record changed or already exists. Review the latest version before retrying.',410:'Temporary password expired. Request a replacement from your account manager.',422:'Check the mobile number, assignment, payment eligibility and required fields.',502:'Supabase could not provision this account.',503:'Server configuration is incomplete.',504:'Upload interrupted. Please retry.'})[status]||'Could not complete the operation.'})
+    send(status,{error:({428:'For this action, sign out and sign back in. Continue within 15 minutes.',429:'Password reset limit reached. Try again in an hour.',401:'Sign in again.',403:'No active access for this account and dashboard.',409:'This record changed or already exists. Review the latest version before retrying.',410:'Temporary password expired. Request a replacement from your account manager.',422:'Check the mobile number, assignment, payment eligibility and required fields.',502:'Supabase could not provision this account.',503:'Server configuration is incomplete.',504:'Upload interrupted. Please retry.'})[status]||'Could not complete the operation.'})
   }
 }

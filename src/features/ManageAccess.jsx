@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {ShieldCheck} from 'lucide-react'
 
 export function ResetAccess({remote,user,self=false}){
@@ -8,7 +8,6 @@ export function ResetAccess({remote,user,self=false}){
   const [busy,wait]=useState(false)
   const [info,show]=useState(null)
   const [action,confirm]=useState('')
-  if(!remote||remote.readOnly||user.status!=='Active'||(remote.me.id===user.id)!==self)return null
   async function run(task){
     if(busy)return
     wait(true);fail('')
@@ -31,13 +30,21 @@ export function ResetAccess({remote,user,self=false}){
       confirm('')
     })
   }
+  useEffect(()=>{
+    if(!temporary)return
+    const clear=()=>{if(document.hidden)dialog.current?.close()}
+    const timer=setTimeout(()=>dialog.current?.close(),60000)
+    document.addEventListener('visibilitychange',clear)
+    return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',clear)}
+  },[temporary])
+  if(!remote||remote.readOnly||user.status!=='Active'||(remote.me.id===user.id)!==self||(!self&&user.role==='Admin'))return null
   const first=info?.status==='Awaiting first password'
   return <>
     <button type="button" onClick={open}>{self?'Security & sessions':remote.me.role==='Distributor'?'Generate or reset password':'Manage access'}</button>
     <dialog className="apDialog" ref={dialog} onClose={()=>{set('');show(null)}} onCancel={e=>{if(busy)e.preventDefault()}} aria-label="Account security">
       <div className="apSecurityTitle"><ShieldCheck size={21}/><strong>{user.name}</strong></div>
       <p>{user.phone||'Mobile number required'} · {user.role||'Partner'}</p>
-      {temporary?<><p>Share privately after verifying identity. This password expires in 24 hours and must be changed at first sign-in. Closing hides it permanently.</p><code>{temporary}</code></>:
+      {temporary?<><p>Share privately after verifying identity. This password expires in 24 hours and must be changed at first sign-in. This view closes after 60 seconds or when you leave the tab.</p><code>{temporary}</code></>:
         action?<><p>{action==='reset'?'Issue a new temporary password? This replaces the previous password and ends earlier dashboard sessions.':'End dashboard access on every device? Unsaved work may be lost. A fresh sign-in will be required.'}</p>
           <button type="button" disabled={busy} onClick={apply}>{busy?'Working…':action==='reset'?'Issue password':'Sign out all devices'}</button>
           <button className="apQuiet" type="button" disabled={busy} onClick={()=>{confirm('');fail('')}}>Cancel</button></>:

@@ -227,6 +227,7 @@ export default function Business({role,children}){
     proof:async mediaId=>(await request({op:'download',mediaId,preview:true})).url,
     vaultRequests:()=>request({op:'vaultRequests'}),
     accessHistory:before=>request({op:'accessHistory',before}),
+    operations:()=>request({op:'operations'}),
     accountInfo:target=>request({op:'accountInfo',target}),
     endSessions:async target=>{
       await request({op:'endSessions',target})
@@ -299,7 +300,7 @@ export default function Business({role,children}){
     <dialog ref={account} className="apDialog pjAccount" aria-label="Account and security">
       <strong>{snapshot.me.name}</strong>
       <ResetAccess user={snapshot.me} remote={remote} self/>
-      {role==='Partner'&&<button onClick={()=>{account.current.close();set(null);requireChange(true)}}>Change password</button>}
+      {!snapshot.practice&&<button onClick={()=>{account.current.close();set(null);requireChange(true)}}>Change password</button>}
       {controls}
       <button className="apQuiet" onClick={()=>account.current.close()}>Close</button>
     </dialog>

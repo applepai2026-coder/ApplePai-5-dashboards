@@ -17,7 +17,7 @@ export function reveal(payload,id,key){
 export async function vault(sql,me,body,log){
  const admin=me.role==='Admin'
  const [record]=await sql`select body from applepai_ops.records where kind='projects' and id=${body.id} for update`
- check(record&&(admin||me.role==='Developer'&&record.body.developer===me.id&&record.body.status==='Submitted'&&!record.body.handover),403)
+ check(record&&(admin||me.role==='Developer'&&!record.body.selfDevelopment&&record.body.developer===me.id&&record.body.status==='Submitted'&&!record.body.handover),403)
  const key=Buffer.from(process.env.APPLEPAI_VAULT_KEY||'','base64')
  if(key.length!==32)return {disabled:true}
  const [row]=await sql`select *,changed::text as version from applepai_ops.project_vault where project=${body.id} for update`

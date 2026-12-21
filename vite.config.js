@@ -16,6 +16,11 @@ function mountCRM(server) {
 
 export default defineConfig({
   plugins: [
+    {name:'version-offline-worker', apply:'build', async writeBundle({dir},bundle){
+      const {appendFile}=await import('node:fs/promises')
+      const entry=Object.values(bundle).find(file=>file.type==='chunk'&&file.isEntry)
+      if(entry&&dir)await appendFile(dir+'/sw.js','\n// Release '+entry.fileName+'\n')
+    }},
     {name:'business-api',configureServer(server){
       const env=loadEnv(server.config.mode,server.config.root,'')
       for(const key of ['VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY','DATABASE_URL','CLOUDINARY_URL','SUPABASE_SECRET_KEY','SUPABASE_SERVICE_ROLE_KEY','APPLEPAI_ADMIN_EMAIL','APPLEPAI_VAULT_KEY']) if(env[key])process.env[key]=env[key]
