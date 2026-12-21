@@ -1,3 +1,4 @@
+import {periodOffset} from '../tabOffsets'
 import {useState,useEffect,useRef,useCallback} from 'react'
 import {ArrowUpRight,Phone,MessageCircle,MapPin,ChevronRight,ChevronLeft,Plus,Store,CalendarDays,Pause,Play} from 'lucide-react'
 import {useReducedMotion} from 'motion/react'
@@ -9,7 +10,7 @@ import {portfolio,buckets,projectOrder,homeBucket,homeOrder,inPeriod,earnings,la
 
 export function Period({value,set}){
  const year=value.length===4
- return <div className="dsPeriod"><Tabs value={+year} options={['Monthly','Yearly']} onChange={i=>set(i?value.slice(0,4):year?value+day().slice(4,7):value)}/>
+ return <div className="dsPeriod" ref={periodOffset}><Tabs value={+year} options={['Monthly','Yearly']} onChange={i=>set(i?value.slice(0,4):year?value+day().slice(4,7):value)}/>
  <label><CalendarDays size={16}/>{year?<select aria-label="Select year" value={value} onChange={e=>set(e.target.value)}>{Array.from({length:15},(_,i)=><option key={i}>{+day().slice(0,4)-i}</option>)}</select>:<input aria-label="Select month" type="month" value={value} onChange={e=>e.target.value&&set(e.target.value)}/>}</label></div>
 }
 export function Chart({rows,period}){
@@ -178,8 +179,10 @@ export function SalesPortfolio({overview=false,create=false,db,remote,go,partner
  </>}
  <section ref={section} className="dsQueue">
  <div className="dsBetween"><h2>{overview?'Projects':'Project status'}</h2>{partner?<button className="dBtn" onClick={()=>go('Opportunities')}>My sales</button>:<button className="dBtn primaryD" onClick={()=>act('create')}><Plus size={16}/>Add new project</button>}</div>
+ <div className="dsTabStack">
  <Tabs value={order.indexOf(bucket)} options={order.map(i=>buckets[i]+' · '+rows.filter(r=>group(r)===i).length)} onChange={k=>jump(order[k])}/>
  {!partner&&bucket>0&&<div className="dsSub"><Tabs value={side} onChange={select} options={(subnames[bucket]||subnames[2]).map((s,i)=>s+' · '+visible.filter(r=>+!r.rep===i).length)}/></div>}
+ </div>
  <input type="search" aria-label="Find project" placeholder={partner?"Search salon, owner, mobile or area":"Search salon, owner, mobile or partner"} value={query} onChange={e=>find(e.target.value)}/>
  {error&&!dialog&&<p role="alert">{error}</p>}
  <div inert={busy||undefined}><Cards rows={matches} act={act} {...{db,remote,partner}}/></div>

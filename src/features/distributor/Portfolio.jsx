@@ -1,3 +1,4 @@
+import {modesOffset} from '../tabOffsets'
 import {useState} from 'react'
 import {ChevronRight,Users,Wallet,ChartNoAxesCombined} from 'lucide-react'
 
@@ -30,7 +31,7 @@ export function Earnings(){
  const rows=inPeriod(portfolio(db),period),items=earnings(rows,period).filter(i=>i.values[index]>0)
  return <div className="dsPortfolio">
  <Period value={period} set={set}/><Summary rows={rows} period={period}/>
- <div className="dsModes">{[Wallet,ChartNoAxesCombined].map((Icon,i)=><button key={i} aria-pressed={view===i} onClick={()=>show(i)}><Icon size={19}/>{i?'Analytics':'Earnings'}</button>)}</div>
+ <div className="dsModes" ref={modesOffset}>{[Wallet,ChartNoAxesCombined].map((Icon,i)=><button key={i} aria-pressed={view===i} onClick={()=>show(i)}><Icon size={19}/>{i?'Analytics':'Earnings'}</button>)}</div>
  {view?<Analytics rows={rows} period={period}/>:<>
  <Tabs value={index} onChange={pick} options={labels}/>
  <div className="dsBetween"><small>By earning date · {items.length} projects</small><button className="dLink" disabled={!items.length} onClick={()=>exportRows('Earnings-'+period,[['Date','Salon',...labels],...items.map(r=>[r.payment.earnedAt,r.lead.name,...r.values])])}>Download CSV</button></div>
@@ -118,9 +119,10 @@ export function TeamDetail({row,type}){
  <div className="dsButtons"><button className="dBtn primaryD" onClick={()=>show(type,row,true)}>{team?'Edit team':'Edit partner'}</button>
  {team?<button className="dBtn" onClick={()=>show('partners',{team:row.id},true)}>Add partner</button>:remote&&!remote.readOnly&&row.status==='Active'&&<>
  <button className="dBtn" onClick={()=>remote.inspect(row.id)}>View dashboard</button><ResetAccess remote={remote} user={row}/></>}</div>
- {team?<><Tabs value={tab} options={['Members','Sales analytics','Project status']} onChange={set}/>
+ {team?<><div className="dsTabStack"><Tabs value={tab} options={['Members','Sales analytics','Project status']} onChange={set}/>
+ {tab===2&&<Tabs value={filter} options={groups.map((g,i)=>g+' · '+subsets[i].length)} onChange={pick}/>}</div>
  {tab===0?<Members members={db.partners.filter(p=>p.team===row.id&&p.status!=='Inactive')}/>:tab===1?<><Period value={period} set={change}/><Analytics rows={monthly} period={period}/></>:<>
- <Tabs value={filter} options={groups.map((g,i)=>g+' · '+subsets[i].length)} onChange={pick}/><Cards rows={subsets[filter]}/></>}</>:
+ <Cards rows={subsets[filter]}/></>}</>:
  <><Period value={period} set={change}/><Analytics rows={monthly} period={period}/><h3>Project activity</h3><Cards rows={monthly}/>
  <PartnerActivity partner={row} period={period}/></>}
  </div>

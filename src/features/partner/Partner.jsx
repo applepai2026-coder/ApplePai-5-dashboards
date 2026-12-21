@@ -3,6 +3,7 @@ import {SharePayment,SiteActions,Tabs,downloadStatement} from '../ProjectUI'
 import {SalesPortfolio,Period,Summary,Chart} from '../distributor/SalesPortfolio'
 import {portfolio,inPeriod} from '../distributor/portfolio.js'
 import '../distributor/portfolio.css'
+import {headerOffset,modesOffset} from '../tabOffsets'
 import { Segmented } from '../../components/Controls'
 import { taskGroup, salesStage, statement } from './fieldWork'
 
@@ -454,7 +455,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                 .slice(0, 2)}
             </button>
           </div>
-          <nav aria-label="Partner navigation">
+          <nav ref={headerOffset} aria-label="Partner navigation">
             {tabs.map(([label, Icon]) => (
               <button
                 key={label}
@@ -567,7 +568,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                 <div className="dsPortfolio"><h1>My earnings</h1>
                 <Period value={period} set={setPeriod}/>
                 <Summary period={period} personal={{earned,pending,received}}/>
-                <div className="dsModes">
+                <div className="dsModes" ref={modesOffset}>
                   <button aria-pressed={!analytics} onClick={()=>setAnalytics(false)}><Wallet size={19}/>Earnings</button>
                   <button aria-pressed={analytics} onClick={()=>setAnalytics(true)}><ChartNoAxesCombined size={19}/>Analytics</button>
                 </div>

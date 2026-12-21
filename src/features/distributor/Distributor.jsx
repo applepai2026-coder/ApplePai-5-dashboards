@@ -2,6 +2,7 @@ import {PersonalFinance} from '../PersonalFinance'
 import { load } from '../admin/model'
 import { successful } from '../business'
 import { appUrl } from '../../pwa'
+import {headerOffset} from '../tabOffsets'
 import { Segmented } from '../../components/Controls'
 import {InstallButton} from '../../components/Install'
 import {SiteActions} from '../ProjectUI'
@@ -264,7 +265,7 @@ export default function Distributor({ preview, remote }) {
               </div>
             </aside>
             <div className="deskMain" inert={mobile || undefined}>
-              <div className="dTop">
+              <div className="dTop" ref={headerOffset}>
                 <button
                   className="dIcon desktopToggle"
                   aria-label="Toggle sidebar"

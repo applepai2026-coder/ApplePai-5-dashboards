@@ -93,3 +93,50 @@
 
 :is(.desk,.partner) .dsLocation .dsMap{flex:1;justify-content:flex-start;min-width:0}
 :is(.desk,.partner) .dsLocation .dBtn{flex:none;font-size:12px;padding:6px 11px;min-height:38px;border-radius:13px}
+
+/* Keep the tab rows in flow until they reach the dashboard header. */
+@media screen {
+  :is(.deskMain,.pWrap,.desk.dDialog) {
+    --tabs-start: 0px;
+  }
+  .dsTabStack {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 5px;
+    min-width: 0;
+  }
+  :is(.deskMain,.pWrap) .dsPortfolio {
+    --below-period: calc(var(--tabs-start) + var(--period-height, 0px));
+  }
+  :is(.deskMain,.pWrap) :is(.dsPeriod,.dsModes,.dsTabStack,.salesTabs),
+  :is(.deskMain,.pWrap) .dsPortfolio > .pjTabs,
+  .partner .pWrap main > .adlSegments,
+  .deskMain .fpPanel > .pjTabs,
+  .desk.dDialog .dsTabStack {
+    position: sticky;
+    top: var(--tabs-start);
+    z-index: 3;
+    align-self: start;
+    background-color: var(--adl-paper);
+    background-color: color-mix(in srgb, var(--adl-paper) 94%, transparent);
+    backdrop-filter: blur(18px) saturate(130%);
+    border-radius: 18px;
+    box-shadow: 0 4px 12px #28145908;
+  }
+  .deskMain .salesTabs {width:100%}
+  :is(.deskMain,.pWrap) .dsPortfolio :is(.dsTabStack,.dsModes) {
+    top: var(--below-period);
+  }
+  :is(.deskMain,.pWrap) .dsPortfolio > .pjTabs {
+    top: calc(var(--below-period) + var(--modes-height, 0px));
+  }
+  :is(.deskMain,.pWrap) .dsQueue {
+    scroll-margin-top: calc(var(--below-period) + 8px);
+  }
+  :is(.deskMain,.pWrap) .dsQueue :is(input,button,a,summary) {
+    scroll-margin-top: calc(var(--below-period) + 115px);
+  }
+  @media (max-height: 480px) {
+    :is(.deskMain,.pWrap) .dsPortfolio .dsPeriod {position:static}
+  }
+}
