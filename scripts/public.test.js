@@ -4,6 +4,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {readFileSync} from 'node:fs'
 import {operate} from '../api/public.js'
 import {purge,summary} from '../server/preview.js'
+import {cleanup} from '../api/preview-cleanup.js'
 import {seed} from '../crm-preview/src/demo/seed.js'
 
 test('Website enquiries, isolated preview sessions and month cleanup',async()=>{
@@ -22,7 +23,10 @@ test('Website enquiries, isolated preview sessions and month cleanup',async()=>{
     await assert.rejects(call('purgePreview'),{status:422})
     await assert.rejects(call('enquiry',{values:{consent:false}}),{status:422})
     const values={name:'Jane',salon:'Sample',email:'test@example.org',phone:'9999999999',branches:1,locality:'Mumbai',topic:'Product demo',time:'Any time',message:'',consent:true}
-    const {id}=await call('enquiry',{values})
+    const requestId=crypto.randomUUID()
+    const {id}=await call('enquiry',{values,requestId})
+    assert.equal((await call('enquiry',{values,requestId})).id,id)
+    assert.equal((await pg.query("select id from applepai_ops.records where kind='enquiries'")).rows.length,1)
     const session=await call('open')
     const state=Object.fromEntries(Object.keys(seed()).map(k=>[k,[]]))
     state.shops=[{id:1,name:'Example'}]
@@ -35,6 +39,14 @@ test('Website enquiries, isolated preview sessions and month cleanup',async()=>{
     await call('reset',latest)
     assert.equal((await call('open')).revision,0)
     const [{month}]=await summary(sql)
+    await pg.exec("insert into applepai_preview.sessions(month,visitor) values('2001-01','test')")
+    await pg.exec("create table applepai_preview.cleanup_jobs(token uuid primary key,expires timestamptz)")
+    const token=crypto.randomUUID()
+    await pg.query("insert into applepai_preview.cleanup_jobs values ($1,now()+interval '5 minutes')",[token])
+    assert.equal(await cleanup(sql,crypto.randomUUID()),403)
+    assert.equal(await cleanup(sql,token),204)
+    assert.equal(await cleanup(sql,token),403)
+    assert.deepEqual((await summary(sql)).map(m=>m.month),[month])
     await pg.exec("insert into applepai_preview.sessions(month,visitor) values('2001-01','test')")
     await purge(sql,month)
     assert.deepEqual((await summary(sql)).map(m=>m.month),['2001-01'])

@@ -1,4 +1,4 @@
-import {gallery,online,cloudTransaction,loadCloud} from './cloud.js'
+import {gallery,online,cloudTransaction,loadCloud,refreshCloud} from './cloud.js'
 import { day, seed } from './seed.js'
 
 const name = gallery?'applepai-gallery-v2':'applepai-salon-preview-v2'
@@ -12,11 +12,30 @@ export function subscribe(fn) {
 function deliver(event) {
   for (const fn of listeners) fn(event)
 }
-if (bus) bus.onmessage = (e) => { if(online && e.data.tables)location.reload();else deliver(e.data) }
-if (typeof window !== 'undefined' && !bus)
-  window.addEventListener('storage', (e) => {
-    if (e.key === name && e.newValue) deliver(JSON.parse(e.newValue))
-  })
+let pending
+function syncCloud(){
+  if(!online||document.hidden||navigator.onLine===false)return
+  clearTimeout(pending)
+  pending=setTimeout(async()=>{
+    try{
+      const event=await refreshCloud()
+      if(event)deliver(event)
+    }catch{ /* Retry on the next signal, focus or reconnect. */ }
+  },160)
+}
+function receive(event){
+  if(online&&event.tables)syncCloud()
+  else deliver(event)
+}
+if(bus)bus.onmessage=e=>receive(e.data)
+if(typeof window!=='undefined'&&!bus)window.addEventListener('storage',e=>{
+  if(e.key===name&&e.newValue)receive(JSON.parse(e.newValue))
+})
+if(online){
+  window.addEventListener('online',syncCloud)
+  window.addEventListener('pageshow',syncCloud)
+  document.addEventListener('visibilitychange',syncCloud)
+}
 function publish(event) {
   if (bus) bus.postMessage(event)
   else if (typeof window !== 'undefined')

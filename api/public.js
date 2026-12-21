@@ -39,8 +39,14 @@ export async function operate(sql,body,req){
     const result=enquiry.safeParse(body.values)
     check(result.success)
     validate(result.data)
-    const id='AP-'+randomUUID().slice(0,12).toUpperCase()
+    const request=body.requestId
+    check(!request||z.string().uuid().safeParse(request).success)
+    const id='AP-'+(request?hash(request+JSON.stringify(result.data)).slice(0,24):randomUUID().slice(0,12)).toUpperCase()
+    await sql`select pg_advisory_xact_lock(hashtext(${id}))`
+    if((await sql`select 1 from applepai_ops.records where kind='enquiries' and id=${id}`).length)return {id}
+    result.data.phone=result.data.phone.replace(/[ ()-]/g,'').slice(-10)
     const row={...result.data,id,status:'New',created:new Date().toISOString()}
+    await sql`select set_config('applepai.audience','admin',true)`
     await sql`update applepai_ops.workspace set revision=revision+1 where singleton`
     await sql`insert into applepai_ops.records(kind,id,body,position) values('enquiries',${id},${sql.json(row)},-1)`
     return {id}
@@ -63,9 +69,13 @@ export async function operate(sql,body,req){
   }
   if(op==='upload'){
     check(typeof body.file==='string'&&body.file.length<4050000&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(body.file))
-    const id=randomUUID()
+    const digest=hash(visitor+row.generation+body.file)
+    const id=[digest.slice(0,8),digest.slice(8,12),'4'+digest.slice(13,16),'8'+digest.slice(17,20),digest.slice(20,32)].join('-')
+    const [prior]=await sql`select url from applepai_preview.media where id=${id} and visitor=${visitor}`
+    if(prior)return {secureUrl:prior.url,publicId:mediaPath(month,id),assetId:id}
     const asset=await images().uploader.upload(body.file,{public_id:mediaPath(month,id),asset_folder:'applepai/crm-preview/'+month,
-      overwrite:false,allowed_formats:['jpg','jpeg','png','webp'],transformation:[{width:1920,height:1920,crop:'limit'}]})
+      timeout:20000,overwrite:false,allowed_formats:['jpg','jpeg','png','webp'],transformation:[{width:1920,height:1920,crop:'limit'}]})
+    check(asset.public_id===mediaPath(month,id)&&asset.secure_url?.startsWith('https://res.cloudinary.com/edrhskoy/'),502)
     await sql`insert into applepai_preview.media values(${id},${month},${visitor},${asset.secure_url})`
     return {secureUrl:asset.secure_url,publicId:asset.public_id,assetId:asset.asset_id}
   }
@@ -89,7 +99,7 @@ export default async function handler(req,res){
     const result=await pool.begin(sql=>operate(sql,req.body,req))
     res.end(JSON.stringify(result))
   }catch(e){
-    res.statusCode=[400,403,409,413,422,429,503].includes(e.status)?e.status:500
+    res.statusCode=[400,403,409,413,422,429,502,503].includes(e.status)?e.status:500
     res.end('{}')
   }
 }

@@ -8,7 +8,7 @@ import { Button, Field } from '../components/ui'
 
 
 // Preserve unfinished sample details during in-app navigation only.
-let draft = {}
+let draft = {}, attempt
 const topics = ['Product demo', 'Pricing quote', 'General enquiry']
 const required = z.string().trim().min(1, 'Please fill in this field').max(120)
 const schema = z.object({
@@ -57,17 +57,20 @@ export function Enquiry({ embedded = false }) {
     if (params.has('topic')) setValue('topic', topic)
   }, [topic, setValue, params])
   useEffect(() => {
-    if (reference) document.querySelector('.confirmation')?.scrollIntoView()
+    if (reference) document.querySelector('.confirmation')?.focus()
   }, [reference])
   function field(name, label, type = 'text', extra = {}) {
     return <Field {...register(name)} type={type} label={label} error={errors[name]} {...extra} />
   }
   async function submit(values) {
     try {
-      const response=await fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'enquiry',values})})
+      const form=JSON.stringify(values)
+      if(attempt?.form!==form)attempt={form,id:crypto.randomUUID()}
+      const response=await fetch('/api/public',{signal:AbortSignal.timeout(18000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'enquiry',values,requestId:attempt.id})})
       const {id}=await response.json()
       if(!response.ok||!id)throw Error()
       setStorageError(false)
+      attempt=null
       setReference(id)
     } catch {
       setStorageError(true)
@@ -78,7 +81,7 @@ export function Enquiry({ embedded = false }) {
   }
   if (reference)
     return (
-      <section className="wrap inner confirmation" role="status">
+      <section className="wrap inner confirmation" tabIndex={-1} role="status">
         <CheckCircle size={44} />
         <Heading>
           Enquiry <em>received.</em>
@@ -101,7 +104,7 @@ export function Enquiry({ embedded = false }) {
           Tell us about <em>your salon.</em>
         </Heading>
         <p>
-          Choose a walkthrough, a tailored quote or a general enquiry. All contact times are in India
+          Choose a walkthrough, a ₹60,000 product quote or a general enquiry. All contact times are in India
           Standard Time.
         </p>
         <p className="notice">

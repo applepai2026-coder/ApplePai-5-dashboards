@@ -10,5 +10,5 @@ export default function SiteImage({src,...props}){
     request.then(images=>{if(current)set(images[src]||'')})
     return ()=>{current=false}
   },[src])
-  return <img {...props} src={url||src} onError={()=>set('')}/>
+  return <img decoding="async" {...props} src={url||src} onError={()=>set('')}/>
 }

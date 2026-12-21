@@ -7,7 +7,7 @@ import { Preview, views } from './Previews'
 import { Enquiry } from './Enquiry'
 
 import Gallery from './Gallery'
-import { Play, Film } from 'lucide-react'
+
 
 function More({to,children}) {
   return <Link className="textLink" to={to}>{children}<ArrowRight size={17}/></Link>
@@ -44,27 +44,39 @@ function Products() {
   </section>
 }
 
-// Use the 11-character YouTube ID from each approved walkthrough.
+const recordings = {
+  "admin": {
+    "poster": "https://res.cloudinary.com/edrhskoy/image/upload/v1797867816/applepai/public/tours/v3/admin.jpg",
+    "video": "https://res.cloudinary.com/edrhskoy/video/upload/v1797867818/applepai/public/tours/v3/admin.mp4"
+  },
+  "manager": {
+    "poster": "https://res.cloudinary.com/edrhskoy/image/upload/v1797867819/applepai/public/tours/v3/manager.jpg",
+    "video": "https://res.cloudinary.com/edrhskoy/video/upload/v1797867820/applepai/public/tours/v3/manager.mp4"
+  },
+  "staff": {
+    "poster": "https://res.cloudinary.com/edrhskoy/image/upload/v1797867822/applepai/public/tours/v3/staff.jpg",
+    "video": "https://res.cloudinary.com/edrhskoy/video/upload/v1797867823/applepai/public/tours/v3/staff.mp4"
+  },
+  "client": {
+    "poster": "https://res.cloudinary.com/edrhskoy/image/upload/v1797867825/applepai/public/tours/v3/client.jpg",
+    "video": "https://res.cloudinary.com/edrhskoy/video/upload/v1797867826/applepai/public/tours/v3/client.mp4"
+  }
+}
 const tours = [
-  { role:'Admin', id:'', topic:'Branch performance', description:'Compare sales, bookings and team activity across locations.' },
-  { role:'Manager', id:'', topic:'Daily operations', description:'Manage the appointment calendar, assign stylists and close the register.' },
-  { role:'Staff', id:'', topic:'Stylist schedule', description:'Review upcoming appointments and check client preferences before a service.' },
-  { role:'Client', id:'', topic:'Online booking', description:'Choose a branch, service and appointment time from a phone.' }
+  ['Admin','Review branch performance and open the appointment book.'],
+  ['Manager','Check daily operations and browse services for a booking.'],
+  ['Staff','Explore the stylist workspace and service durations.'],
+  ['Client','Browse the salon homepage and service menu.']
 ]
-
-function VideoCard({tour}) {
-  const {role,id,topic,description} = tour
-  const title = role + ' dashboard'
+function VideoCard({tour:[role,description]}) {
+  const {poster,video}=recordings[role.toLowerCase()]
   return <article className="tour">
-    {id ? <a className="poster" href={'https://www.youtube.com/watch?v='+id}
-      target="_blank" rel="noopener noreferrer" aria-label={'Watch '+title+' on YouTube (new tab)'}>
-      <img loading="lazy" src={'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'} alt=""/>
-      <span className="play"><Play fill="currentColor" size={22}/></span>
-    </a> : <div className="poster">
-      <span className="tourLabel"><Film size={16}/>Coming soon</span>
-      <span className="tourTopic">{topic}</span>
-    </div>}
-    <h3>{title}</h3><p>{description}</p>
+    <video controls playsInline preload="none" width="1280" height="800" style={{width:'100%',height:'auto',borderRadius:16}} poster={poster} aria-label={role+' dashboard recording'} aria-describedby={'tour-'+role}>
+      <source src={video} type="video/mp4"/>
+      <a href={video}>Open recording</a>
+    </video>
+    <h3>{role} dashboard</h3><p id={'tour-'+role}>{description}</p>
+    <More to={'/crm-preview/'+role.toLowerCase()}>Try the {role} demo</More>
   </article>
 }
 
@@ -73,25 +85,26 @@ export function SalonCRM({embedded=false}) {
   return <section className="wrap inner" id="videos">
     <div className="eyebrow">Salon CRM · Video walkthroughs</div>
     <Heading>One salon. <em>Every view.</em></Heading>
-    <div className="tours">{tours.map(tour=><VideoCard key={tour.role} tour={tour}/>)}</div>
+    <p>Silent screen recordings from our working CRM with sample salon data.</p>
+    <div className="tours">{tours.map(tour=><VideoCard key={tour[0]} tour={tour}/>)}</div>
     {!embedded && <div className="gridList">
       <article><h3>Across branches</h3><p>Compare daily revenue, check capacity and follow returning clients across locations.</p></article>
       <article><h3>Inside each branch</h3><p>Plan shifts around upcoming services and review discounts before closing the register.</p></article>
       <article><h3>Public booking</h3><p>Clients choose their preferred branch, service and time. The team sees the booking in its calendar.</p></article>
     </div>}
-    <div className="quote"><h2>Pricing for <em>your setup.</em></h2>
-      <p>Tell us how many branches you run and what support you need for a tailored quote.</p>
+    <div className="quote"><h2>Salon CRM · <em>₹60,000</em></h2>
+      <p>One fixed price includes the Admin, Manager, Staff and Client web apps, four QR codes and on-site setup within three working days of full payment. We include one month of bug fixes from handover. Purchases are non-refundable.</p>
       <div className="buttons"><Button asChild><Link to="/#contact">Request a demo</Link></Button><Button asChild variant="outline"><Link to="/?topic=Pricing%20quote#contact">Request a quote</Link></Button></div>
     </div>
   </section>
 }
 
 const projects = [
-  {slug:'studio-bloom',name:'Studio Bloom',headline:'A familiar visit at any branch',image:'/studio.webp',alt:'Warm salon interior with a row of styling stations',screens:[4,2],
-    challenge:'A returning client visits Juhu after a colour appointment in Bandra. Her new stylist needs the exact shade before mixing the colour.',
-    approach:'The stylist opens the day’s appointment and checks the most recent service note, including the formula used at the previous branch.',
-    outcome:'The stylist can confirm the previous shade with the client before starting, without calling the other branch.'},
-  {slug:'sunday-studio',name:'Sunday Studio',headline:'A smoother Saturday schedule',image:'/salon.webp',alt:'Stylist finishing a client’s hair',screens:[3,1],
+  {slug:'studio-bloom',name:'Multi-branch operations',headline:'Compare appointment revenue by branch',image:recordings.admin.poster,alt:'ApplePai Admin branch dashboard',screens:[4,2],
+    challenge:'A salon owner needs to compare appointment income across branches.',
+    approach:'Choose a location and date in Admin, then compare appointment revenue with the weekly and monthly figures.',
+    outcome:'Open the transaction list to check the bookings behind the totals.'},
+  {slug:'sunday-studio',name:'Salon appointments',headline:'A smoother Saturday schedule',image:recordings.staff.poster,alt:'Appointment services in the Staff workspace',screens:[3,1],
     challenge:'A walk-in arrives while the front desk is checking online bookings for the afternoon. Two stylists share a single open time slot.',
     approach:'The booking calendar pairs each time with an available stylist. The receptionist checks the next open slot while online clients browse the same schedule.',
     outcome:'The receptionist can offer a specific time and stylist while keeping existing appointments in view.'}
@@ -100,14 +113,14 @@ const projects = [
 export function Portfolio({embedded=false}) {
   const Heading = embedded ? 'h2' : 'h1'
   return <section id="portfolio" className="wrap inner">
-    <div className="eyebrow">Portfolio</div><Heading>Salon stories <em>in practice.</em></Heading>
-    <p>Two fictional case studies show how the CRM fits into a working day.</p>
+    <div className="eyebrow">Portfolio</div><Heading>Our CRM <em>in action.</em></Heading>
+    <p>Explore two workflows in ApplePai Salon CRM using sample data.</p>
     {embedded ? <div className="tiles">{projects.map(project=>
       <article key={project.slug}>
         <SiteImage className="studio" loading="lazy" src={project.image} alt={project.alt}/>
         <h3 className="caption">{project.name}</h3>
         <p>{project.headline}</p>
-        <details><summary>View case study <ArrowRight size={18}/></summary>
+        <details><summary>Explore workflow <ArrowRight size={18}/></summary>
           <p>{project.challenge}</p><p>{project.approach}</p><p>{project.outcome}</p>
         </details>
       </article>)}</div> : <div className="tiles">{projects.map(project=><Link key={project.slug} to={'/portfolio/'+project.slug}>
@@ -119,7 +132,7 @@ export function Portfolio({embedded=false}) {
 
 function CaseStudy({project}) {
   return <section className="wrap inner">
-    <Link className="eyebrow" to="/#portfolio">Portfolio / Concept study</Link>
+    <Link className="eyebrow" to="/#portfolio">Portfolio / CRM workflow</Link>
     <h1>{project.name}</h1>
     <div className="pair">
       <SiteImage className="studio" src={project.image} alt={project.alt}/>
@@ -152,14 +165,14 @@ function Contact() {
 function Notice({privacy}) {
   const sections = privacy ? [
     ['Enquiry details','Your contact details, salon information and preferred time are stored in Supabase for our team to respond to your enquiry.'],
-    ['Browser storage','ApplePai saves your light or dark theme preference in local storage. Clearing site data removes that preference. The demo uses a browser key for a monthly workspace in Supabase. Photos are uploaded to Cloudinary and accessible by link. Use fictional data only. Clearing browser data disconnects the workspace.'],
-    ['Account previews','Login, invitation and verification screens simulate account actions. Use sample passwords and codes only.']
+    ['Browser storage','ApplePai saves your light or dark theme preference in local storage. Clearing site data removes that preference. The demo uses a browser key for a monthly workspace in Supabase. Photos are uploaded to Cloudinary and accessible by link. Use fictional data only. Clearing browser data disconnects the workspace. We schedule removal of demo records and images after the following calendar month.'],
+    ['CRM demo','The demo is separate from ApplePai business accounts. Never enter real passwords or client information.']
   ] : [
     ['Using this preview','Explore the public pages and sample software using fictional information. Submitting an enquiry contacts our team and does not create a booking or contract.'],
-    ['Example content','Portfolio stories, testimonials and dashboard figures are illustrative. The sample screens describe proposed product workflows.'],
-    ['Pricing and delivery','A tailored quote depends on branch count, features and support requirements. The preview does not accept payments or confirm a delivery date.']
+    ['Example content','The portfolio and recordings show ApplePai software using sample salons, customers and figures.'],
+    ['Pricing and delivery','Salon CRM costs ₹60,000 for four web apps and four QR codes. We deliver and set up the apps on site within three working days of full payment. Bug fixes are included for one month from handover. Purchases are non-refundable. The demo is free.']
   ]
-  return <section className="wrap inner reading"><div className="eyebrow">Website preview</div>
+  return <section className="wrap inner reading"><div className="eyebrow">ApplePai</div>
     <h1>{privacy?'Privacy notice':'Terms of use'}</h1>
     {sections.map(([heading,body])=><article key={heading}><h3>{heading}</h3><p>{body}</p></article>)}
     <More to="/contact">Contact ApplePai</More>

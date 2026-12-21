@@ -25,9 +25,17 @@ export default function Website() {
         (pathname === '/' ? 'Salon management software' : 'Page not found')) +
       ' | ' +
       (JSON.parse(sessionStorage.getItem('applepai-admin-v1') || '{}').settings?.site || 'ApplePai')
+    const tag=document.createElement('link')
+    const indexable=pathname==='/'||Object.hasOwn(pages,pathname)
+    tag.rel='canonical'
+    tag.href='https://applepai2026.vercel.app'+pathname
+    const robots=document.createElement('meta')
+    robots.name='robots'
+    robots.content='noindex, nofollow'
+    document.head.append(indexable?tag:robots)
     const remember = () => positions.set(key, window.scrollY)
     window.addEventListener('scroll', remember, { passive: true })
-    return () => window.removeEventListener('scroll', remember)
+    return () => {tag.remove();robots.remove();window.removeEventListener('scroll', remember)}
   }, [pathname, hash, key, navigation])
   return (
     <MotionConfig

@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /api/
+Sitemap: https://applepai2026.vercel.app/sitemap.xml

@@ -71,7 +71,7 @@ const faqs = [
   ],
   [
     'How much does ApplePai cost?',
-    'Pricing depends on your branch count, setup and support needs. Request a demo to discuss a quote for your salon.',
+    'Salon CRM costs ₹60,000. The price includes four web apps, four QR codes, on-site setup and one month of bug fixes.',
   ],
 ]
 
@@ -377,16 +377,7 @@ function Details() {
       </section>
       <About embedded />
       <Portfolio embedded />
-      {!published().some((x) => x.section === 'Testimonials') && (
-        <section className="wrap adlStory">
-          <div className="eyebrow">Illustrative testimonial</div>
-          <blockquote>
-            “When a regular visits our second branch, the stylist can see the exact shade we used last
-            time.”
-          </blockquote>
-          <p>Studio Bloom · Fictional salon story</p>
-        </section>
-      )}
+
       {published()
         .filter((r) => r.section !== 'Homepage')
         .map(({ id, live, section }) => (

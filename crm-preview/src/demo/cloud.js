@@ -9,10 +9,17 @@ function key(){
   return localStorage.getItem(name)
 }
 async function api(op,extra={}){
-  const response=await fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({op,key:key(),generation:snapshot?.generation,revision:snapshot?.revision,...extra})})
-  if(!response.ok)throw Error(({409:'Preview changed or expired. Reload this tab.',413:'Preview full. Reset the demo to continue.',429:'Too many demo requests. Please try again later.'})[response.status]||'Could not save the demo. Check your connection and retry.')
-  return response.json()
+  const body=JSON.stringify({op,key:key(),generation:snapshot?.generation,revision:snapshot?.revision,...extra})
+  for(let attempt=0;;attempt++){
+    try{
+      const response=await fetch('/api/public',{method:'POST',headers:{'Content-Type':'application/json'},body,signal:AbortSignal.timeout(28000)})
+      if(response.ok)return await response.json()
+      throw Object.assign(Error(({409:'Preview changed or expired. Reload this tab.',413:'Preview full. Reset the demo to continue.',429:'Too many demo requests. Please try again later.'})[response.status]||'Could not save the demo. Check your connection and retry.'),{status:response.status})
+    }catch(error){
+      if(attempt||!['open','upload'].includes(op)||error.status<500)throw error
+      await new Promise(resolve=>setTimeout(resolve,650))
+    }
+  }
 }
 export async function loadCloud(reset=false){
   snapshot=await api('open')
@@ -20,7 +27,22 @@ export async function loadCloud(reset=false){
   if(!snapshot.revision)snapshot.state=seed()
   return snapshot.generation
 }
-export const uploadCloud=file=>api('upload',{file})
+function enqueue(run){
+  const task=queue.then(run)
+  queue=task.catch(()=>{})
+  return task
+}
+export const uploadCloud=file=>enqueue(()=>api('upload',{file}))
+export function refreshCloud(){
+  return enqueue(async()=>{
+    if(!snapshot)return
+    const latest=await api('open')
+    if(latest.generation!==snapshot.generation)return {reset:latest.generation}
+    if(latest.revision<=snapshot.revision)return
+    snapshot=latest
+    return {generation:latest.generation,tables:Object.keys(latest.state)}
+  })
+}
 export async function cloudTransaction(keys,write,run,generation){
   const execute=async()=>{
     if(generation&&snapshot.generation!==generation)throw Error('Demo reset. Reload this tab.')
@@ -35,7 +57,5 @@ export async function cloudTransaction(keys,write,run,generation){
     }
     return result
   }
-  const task=queue.then(execute)
-  queue=task.catch(()=>{})
-  return task
+  return enqueue(execute)
 }

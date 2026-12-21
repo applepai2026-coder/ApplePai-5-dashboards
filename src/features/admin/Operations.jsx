@@ -183,7 +183,7 @@ export function Leads() {
           render={(r) => (
             <Info
               title={r.salon}
-              sub={[r.topic, r.name, r.locality, r.phone, r.email, r.time, r.message]
+              sub={[r.id, r.topic, r.name, r.locality, r.phone, r.email, r.time, r.message]
                 .filter(Boolean)
                 .join(' · ')}
               status={r.status}
