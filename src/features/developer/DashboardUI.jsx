@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { motion, animate, useReducedMotion } from 'motion/react'
-import { ArrowUpRight, ChevronRight, CircleAlert, Clock3, Inbox, Wallet, Check } from 'lucide-react'
-import { day, money, dateText } from '../distributor/data'
-import { late, progress, working, statuses } from './model'
-import { path, projectOrder } from './model'
+import { ArrowUpRight, Clock3, Check } from 'lucide-react'
+import { money } from '../distributor/data'
+import { progress, working, statuses } from './model'
 
 export function Counter({ value, currency = false }) {
   const ref = useRef(null),
@@ -33,41 +31,47 @@ const segments = [
   ['New projects', statuses[0], '#d9cbff'],
   ['In progress', 'Active', '#76e6d1'],
   ['Submitted', 'Submitted', '#ffcc8c'],
-  ['Completed', 'Completed', '#ffffff'],
+  ['Pending', 'Pending', '#ffb9dc'],
+  ['Paid', 'Paid', '#ffffff'],
   ['Cancelled', 'Cancelled', '#aa98dc'],
 ]
-export function OverviewStats({ projects, monthly, deadlines, visit, slide, slideTo, earningsCard }) {
+export function OverviewStats({ projects, visit, slide, slideTo, earningsCard }) {
   const [hover, focus] = useState(null)
   let offset = 0
   const parts = segments.map(([label, status, color]) => {
-    const count = projects.filter((p) => (status === 'Active' ? working(p) : p.status === status)).length
+    const count = projects.filter((p) => (status === 'Active' ? working(p) : p.status === 'Completed' ? status === (p.payment === 'Received' ? 'Paid' : 'Pending') : p.status === status)).length
     const length = (count * 100) / (projects.length || 1)
     const part = { label, status, color, count, length, offset }
     offset += length
     return part
   })
-  const due = deadlines.filter((s) => s.due === day()).length
-  const metrics = [
-    ['New assignments', Inbox, parts[0].count, 'Awaiting acceptance', () => visit('projects', statuses[0])],
-    [
-      'Overdue projects',
-      CircleAlert,
-      projects.filter(late).length,
-      'Past delivery date',
-      () => visit('projects', 'Overdue'),
-    ],
-    ['My milestones', Clock3, deadlines.length, due + ' due today', () => visit('deadlines')],
-    ['Earnings', Wallet, monthly, 'Approved in period', () => visit('earnings')],
-  ]
+  const rail = useRef(null)
+  const reduced = useReducedMotion()
+  const [paused, pause] = useState(false)
+  const [busy, hold] = useState(false)
+  function move(index) {
+    const el = rail.current
+    el.scrollTo({left:index*el.clientWidth, behavior:reduced?'instant':'smooth'})
+  }
+  useEffect(() => {
+    if (paused || reduced || busy) return
+    const timer = setInterval(() => {
+      const el = rail.current
+      if (!document.hidden && el.clientWidth && !el.contains(document.activeElement))
+        move((Math.round(el.scrollLeft / el.clientWidth)+1)%3)
+    },5000)
+    return () => clearInterval(timer)
+  },[paused,reduced,busy])
   return (
-    <section className="dvSummary">
+    <section className="dvSummary" aria-label="Developer highlights">
       <div className="pjDeck">
-      <div className="pjSlides" id="developer-slides" onScroll={e=>slideTo(Math.round(e.currentTarget.scrollLeft/e.currentTarget.clientWidth))}>
+      <div className="pjSlides" ref={rail} onPointerDown={()=>hold(true)} onPointerUp={()=>hold(false)} onPointerCancel={()=>hold(false)} onPointerLeave={()=>hold(false)}
+        onScroll={e=>slideTo(Math.round(e.currentTarget.scrollLeft/e.currentTarget.clientWidth))}>
       <div className="dvHero">
         <div className="dvLine">
           <h2>Project overview</h2>
           <button onClick={() => visit('projects')}>
-            All projects <ArrowUpRight />
+            My projects <ArrowUpRight />
           </button>
         </div>
         <div className="dvBreakdown">
@@ -120,23 +124,18 @@ export function OverviewStats({ projects, monthly, deadlines, visit, slide, slid
         </div>
       </div>
       <div className="pjFees">{earningsCard}<small>By delivery approval date</small></div>
+      <div className="dvHero dvAnalysis">
+        <h2>Project analytics</h2>
+        <p>{projects.length} assignments · {parts[3].count+parts[4].count} completed</p>
+        {parts.map(({label,status,color,count,length})=><button key={status} onClick={()=>visit('projects',status)}>
+          {label}<span><i style={{width:length+'%',background:color}}/></span><b>{count}</b>
+        </button>)}
       </div>
-      <div className="pjSwitcher">{['Projects','Earnings'].map((label,i)=><button key={label} aria-pressed={slide===i} onClick={e=>{
-        const el=e.currentTarget.parentElement.previousElementSibling
-        el.scrollTo({left:el.clientWidth*i,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})
-      }}>{label}</button>)}</div>
       </div>
-      <div className="dvMetrics">
-        {metrics.map(([label, Icon, value, hint, action], i) => (
-          <button key={label} className="dvBox" onClick={action}>
-            <span>
-              <Icon />
-              {label}
-            </span>
-            <Counter value={value} currency={i === 3} />
-            <small>{hint}</small>
-          </button>
-        ))}
+      <div className="dvDots">
+        {['Projects','Earnings','Analytics'].map((label,i)=><button key={label} aria-label={label+' slide'} aria-pressed={slide===i} onClick={()=>move(i)}><i/></button>)}
+        {!reduced&&<button aria-label={paused?'Play slides':'Pause slides'} onClick={()=>pause(!paused)}>{paused?'▶':'Ⅱ'}</button>}
+      </div>
       </div>
     </section>
   )
@@ -153,62 +152,6 @@ export function Emblem({ p }) {
         .join('')
         .toUpperCase()}
     </span>
-  )
-}
-export function Due({ due }) {
-  const n = Math.round((Date.parse(due) - Date.parse(day())) / 86400000)
-  return (
-    <small className={n < 0 ? 'dvRed' : ''}>
-      {n < 0
-        ? -n + 'd overdue'
-        : n === 0
-          ? 'Due today'
-          : n === 1
-            ? 'Tomorrow'
-            : n < 365
-              ? 'In ' + n + ' days'
-              : dateText(due)}
-    </small>
-  )
-}
-export function NextSteps({ projects }) {
-  const rows = projects.filter(working).sort(projectOrder).slice(0, 4)
-  return (
-    <div className="dvBox dvNext">
-      {rows.length === 0 && <p>No projects in progress.</p>}
-      {rows.map((p) => {
-        const blockers = p.blockers.filter((b) => !b.closed).length
-        const next = p.steps.find(s => !s.done && s.owner === 'You') || p.steps.find(s => !s.done)
-        return (
-          <Link
-            key={p.id}
-            to={path(p, next || blockers ? 'Milestones' : 'Submission')}
-            className="dvNextRow dvRule"
-          >
-            <Emblem p={p} />
-            <div>
-              <b>{p.name}</b>
-              <p>{blockers ? blockers + ' open blockers' : p.status === 'Revision requested' ? 'Revision requested' : next?.title || 'Ready for submission'}</p>
-            </div>
-            <div>
-              <b>{progress(p)}%</b>
-              <progress aria-label={p.name} max="100" value={progress(p)} />
-            </div>
-            <ChevronRight />
-          </Link>
-        )
-      })}
-    </div>
-  )
-}
-
-export function CalendarStamp({ date }) {
-  const d = new Date(date + 'T12:00')
-  return (
-    <time dateTime={date} aria-label={dateText(date)} className="dvStamp">
-      {d.toLocaleDateString('en-IN', { month: 'short' })}
-      <b>{d.getDate()}</b>
-    </time>
   )
 }
 export function Readiness({ p }) {

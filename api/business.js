@@ -158,7 +158,7 @@ export default async function business(req,res){
           const asset=businessAsset(row.url,url.hostname)
           check(asset,404)
           const {type,id,format}=asset
-          return {url:cloudinary.utils.private_download_url(type==='raw'?id+'.'+format:id,type==='raw'?'':format,{resource_type:type,type:'authenticated',attachment:true,expires_at:Math.floor(Date.now()/1000)+60})}
+          return {url:cloudinary.utils.private_download_url(type==='raw'?id+'.'+format:id,type==='raw'?'':format,{resource_type:type,type:'authenticated',attachment:!(body.preview===true&&type==='image'&&me.role==='Developer'&&view.finance.transfers.some(t=>t.mediaId===body.mediaId)),expires_at:Math.floor(Date.now()/1000)+60})}
         }
         check(folders[me.role]?.split(' ').includes(body.folder),403)
         const {file,folder}=body
@@ -211,7 +211,7 @@ export default async function business(req,res){
           const proofs=new Set(db.a.payouts.map(p=>p.mediaId).filter(Boolean))
           const attached=new Map()
           for(const row of body.data.a.payouts){
-            if(old.has(row.id)||row.amount<0||db.d.projects.some(p=>p.id===row.item))continue
+            if(old.has(row.id)||row.amount<0)continue
             check(typeof row.mediaId==='string'&&!proofs.has(row.mediaId))
             const [proof]=await sql`select id from applepai_ops.media where id=${row.mediaId} and owner_id=${user.id} and folder='payouts'`
             check(proof,403)

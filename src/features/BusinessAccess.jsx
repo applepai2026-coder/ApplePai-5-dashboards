@@ -114,7 +114,9 @@ export default function Business({role,children}){
       if(result.data&&body.inspectId)inspect(previous=>previous?.me.id===body.inspectId?result.inspection:previous)
       if(result.data){
         verify(null);requireChange(false)
-        if(background&&editing()){
+        const lostAccess=role==='Developer'&&snapshot?.data.projects.some(old=>
+          old.status==='Submitted'&&!result.data.projects.some(p=>p.id===old.id&&p.status==='Submitted'))
+        if(background&&editing()&&!lostAccess){
           defer(result);note('Updates waiting · finish editing')
         }else{
           set(result);defer(null);note('');dirty.current.clear()
@@ -178,7 +180,8 @@ export default function Business({role,children}){
     expense:args=>request({...args,op:'expense'}),
     project:args=>request({...args,op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     link:id=>request({op:'link',id}),
-    vault:(id,action,value)=>request({op:'vault',id,action,value}),
+    vault:(id,action,value,version)=>request({op:'vault',id,action,value,version}),
+    proof:async mediaId=>(await request({op:'download',mediaId,preview:true})).url,
     vaultRequests:()=>request({op:'vaultRequests'}),
     accountInfo:target=>request({op:'accountInfo',target}),
     endSessions:async target=>{

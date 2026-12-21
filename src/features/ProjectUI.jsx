@@ -64,7 +64,7 @@ export function VaultPanel({remote,id}){
  async function run(action,value){
    if(busy)return
    wait(true);fail('')
-   try{const result=await remote.vault(id,action,value);if(box.current?.open)set(action==='read'?{...data,...result}:result);return true}
+   try{const result=await remote.vault(id,action,value,data?.version);if(box.current?.open)set(action==='read'?{...data,...result}:result);return true}
    catch(e){fail(e.message)}finally{wait(false)}
  }
  return <><button className="pjBtn" type="button" onClick={()=>{box.current.showModal();run('status')}}><LockKeyhole/>Project credentials</button>
@@ -72,13 +72,12 @@ export function VaultPanel({remote,id}){
  <strong>Project credentials</strong>
  {data?.disabled?<p>Secure storage is not configured. Do not enter passwords here.</p>:data&&<>
  {data.exists&&<p>{data.requested?'Reset requested · awaiting Admin':'Credentials submitted'}</p>}
- {admin&&data.exists&&<button disabled={busy} onClick={()=>run('read')}>Reveal credentials</button>}
+ {data.exists&&!data.value&&<button disabled={busy} onClick={()=>run('read')}>{admin?'Reveal credentials':'View and edit credentials'}</button>}
  {admin&&data.value&&<pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{data.value}</pre>}
- {!admin&&data.exists&&!data.requested&&<button disabled={busy} onClick={()=>run('request')}>Request reset creds</button>}
- {(admin||!data.exists)&&<form className="pjForm" onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;if(await run('write',f.secret.value))f.reset()}}>
- <label>Provider, username and project credentials<textarea autoComplete="off" name="secret" required maxLength={6000}/></label>
- <small>{admin?'Saving replaces the entire entry.':'Only Admin can access this after submission.'}</small>
- <button disabled={busy}>{admin&&data.exists?'Replace credentials':'Submit once'}</button></form>}</>}
+ {(admin||!data.exists||data.value)&&<form className="pjForm" onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;if(await run('write',f.secret.value))f.reset()}}>
+ <label>Provider, username and project credentials<textarea autoComplete="off" name="secret" defaultValue={admin?undefined:data.value} required maxLength={6000}/></label>
+ <small>{admin?'Saving replaces the entire entry.':'Access ends when this project leaves Submitted.'}</small>
+ <button disabled={busy}>{data.exists?'Save changes':'Submit credentials'}</button></form>}</>}
  {error&&<p role="alert">{error}</p>}<button type="button" disabled={busy} onClick={()=>box.current.close()}>Close</button></dialog></>
 }
 export function VaultRequests({remote}){

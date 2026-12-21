@@ -1536,3 +1536,39 @@ article.dvBox:hover {
     max-width: 100%;
   }
 }
+
+/* Developer overview and persistent section navigation */
+.devApp .dvSummary { display:block }
+.devApp .dvSummary .pjDeck {gap:0;position:relative}
+.devApp .dvSummary .pjSlides {box-shadow:0 9px 26px #452bb424;overflow-y:hidden}
+.devApp .dvSummary .pjSlides>div {padding-bottom:42px;border-radius:0;box-shadow:none}
+.devApp .dvLegend button {padding-block:5px;min-height:37px}
+.dvDots {position:absolute;bottom:0;left:50%;transform:translateX(-50%);display:flex;align-items:center;color:white}
+.dvDots button {height:42px;min-width:36px;display:grid;place-items:center;color:inherit}
+.dvDots i {height:7px;width:7px;border-radius:12px;background:#ffffff80;transition:width .22s}
+.dvDots [aria-pressed=true] i {width:25px;background:white}
+.devApp .dvAnalysis p {color:#eeeaff}
+.dvAnalysis button {display:grid;align-items:center;width:100%;grid-template-columns:95px 1fr 42px;text-align:left;min-height:37px;font-size:13px}
+.dvAnalysis button b {text-align:right}
+.dvAnalysis span,.dvAnalysis i {display:block;background:#ffffff24;border-radius:10px;height:10px}
+.dvSticky,.devApp .dvWorkspace .dvTabs {
+  position:sticky;top:var(--tabs-start,0px);z-index:4;align-self:start;
+  background:color-mix(in srgb,var(--surface) 89%,transparent);
+  backdrop-filter:blur(20px);border-radius:20px;box-shadow:0 4px 18px #2717600c;
+  margin:14px 0;min-width:0;max-width:100%;
+}
+.devApp .dvSticky .pjTabs {margin:0}
+.devApp .dvSticky .pjTabs + .pjTabs {margin-top:4px}
+.devApp .dvWorkspace .dvTabs {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.devApp .dvWorkspace .dvTabs a {flex:1 0 auto;padding-inline:12px}
+.devApp .dvContacts {margin:14px 0;flex-wrap:wrap}
+.devApp .dvGrid article .dvRule {flex-wrap:wrap}
+.devApp .dvGrid .dvPrimary {display:inline-flex;justify-content:center;align-items:center}
+.devApp .dvDeadline strong {display:block;color:var(--accent);font-size:20px;margin-top:10px;letter-spacing:-.03em}
+.devApp .dvDeadline b {display:block}
+.devApp .dvDeadline .dvGood {color:var(--adl-success,#198660)}
+.devApp .dvProof {display:block;width:100%;max-height:440px;object-fit:contain;border-radius:15px;margin-top:12px}
+@media(max-width:380px){
+ .devApp .dvLegend button {font-size:12px;gap:5px}
+ .devApp .dvBreakdown {grid-template-columns:.85fr 1.15fr}
+}

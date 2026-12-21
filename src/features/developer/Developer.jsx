@@ -1,14 +1,14 @@
 import {exportRows} from '../financeRules'
-import {PersonalFinance} from '../PersonalFinance'
+import { headerOffset } from '../tabOffsets'
 import { load } from '../admin/model'
 import { CRM } from '../business'
 import {InstallButton} from '../../components/Install'
-import {Period,Tabs,MoneyCard} from '../ProjectUI'
+import {Period,Tabs,MoneyCard,VaultPanel} from '../ProjectUI'
 import '@fontsource-variable/inter'
 import { MotionConfig, motion, LayoutGroup } from 'motion/react'
 import { ThemeSwitch } from '../../components/ui'
 import { Segmented } from '../../components/Controls'
-import { OverviewStats, NextSteps, Due, CalendarStamp, Counter, Emblem } from './DashboardUI'
+import { OverviewStats, Counter } from './DashboardUI'
 import '../../components/adl.css'
 import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -22,7 +22,6 @@ import {
   Menu,
   Search,
   PanelLeft,
-  ArrowRight,
   X,
 } from 'lucide-react'
 import { day, dateText, money } from '../distributor/data'
@@ -40,14 +39,55 @@ const menu = [
 const root = '/developer/'
 const byDate = (a, b) => b.date.localeCompare(a.date) || (b.time || 0) - (a.time || 0)
 const total = (rows) => rows.reduce((n, p) => n + p.fee, 0)
-function Earnings({ projects }) {
+function Proof({transfer,remote}) {
+  const [url,setUrl]=useState(''),[busy,wait]=useState(false),[error,fail]=useState(false)
+  async function show(){
+    wait(true)
+    fail(false)
+    try { setUrl(await remote.proof(transfer.mediaId)) }
+    catch { fail(true) }
+    finally { wait(false) }
+  }
+  return <div className="dvRule">
+    <div className="dvLine"><b>{money(transfer.amount)}</b>{dateText(transfer.date)}</div>
+    <p>{transfer.reference}</p>
+    {transfer.mediaId && remote?.proof ? <>
+      <button className="dvBtn" disabled={busy} onClick={()=>url?setUrl(''):show()}>{busy?'Loading screenshot':url?'Hide screenshot':'View payment screenshot'}</button>
+      {url&&<img className="dvProof" alt="Payment screenshot" src={url} referrerPolicy="no-referrer" onError={()=>{setUrl('');fail(true)}}/>}
+      {error&&<p role="alert">Preview unavailable. <button className="dvLink" onClick={()=>remote.download(transfer.mediaId)}>Download proof</button></p>}
+    </>:<small>No screenshot attached</small>}
+  </div>
+}
+
+function Deadlines({projects}){
+  const [tab,pick]=useState(0)
+  const rows=projects.filter(p=>tab?p.status==='Submitted':working(p)).sort((a,b)=>a.due.localeCompare(b.due))
+  return <>
+    <div className="dvSticky"><Tabs options={['In progress projects','Submitted projects']} value={tab} onChange={pick}/></div>
+    {!rows.length&&<p className="dvBox">No projects in this view.</p>}
+    <div className="dvGrid">{rows.map(p=>{
+      const submitted=p.deliveries[0]?.date
+      const days=(Date.parse(submitted?.slice(0,10))-Date.parse(p.due))/86400000
+      return <Link key={p.id} className="dvBox dvDeadline" to={path(p,tab?'Submission':'Milestones')}>
+        <small>{p.id}</small><h3>{p.name}</h3>
+        <strong className={late(p)?'dvRed':''}>Due {dateText(p.due)}</strong>
+        {tab===1&&<div className="dvRule">{submitted&&dateText(submitted)}
+          <b className={!Number.isFinite(days)?'':days>0?'dvRed':'dvGood'}>
+            {!Number.isFinite(days)?'Submission date unavailable':days>0?'Submitted '+days+' day'+(days===1?'':'s')+' late':days===0?'Submitted on deadline':'Submitted before deadline'}
+          </b></div>}
+      </Link>
+    })}</div>
+  </>
+}
+
+function Earnings({ projects, remote, transfers=[] }) {
   const [spot, select] = useState(4)
-  const [period,setPeriod]=useState(day().slice(0,7)),[all,toggle]=useState(true)
+  const [period,setPeriod]=useState(day().slice(0,7)),[tab,pick]=useState(0)
   const { approved } = feeSummary(projects)
   const date=p=>p.transactions.find(t=>t.status==='Approved')?.date||''
-  const rows=approved.filter(p=>all||date(p).startsWith(period))
+  const rows=approved.filter(p=>date(p).startsWith(period))
   const {earned,received,pending}=feeSummary(rows)
-  const download=()=>exportRows('Developer-'+(all?'All':period),[['Project','Approval date','INR','Received','Pending'],...rows.map(p=>{
+  const download=()=>exportRows('Developer-'+period,[['Project','Approval date','INR','Paid','Pending'],...rows.map(p=>{
     const balance=feeSummary([p])
     return [p.name,date(p),p.fee,balance.received,balance.pending]
   })])
@@ -60,14 +100,14 @@ function Earnings({ projects }) {
     ),
   }))
   return (
-    <><div className="pjActions"><button onClick={()=>toggle(!all)}>{all?'Filter by approval date':'All dates'}</button>
-      {!all&&<Period value={period} change={setPeriod}/>}<button disabled={!rows.length} onClick={download}>Download statement</button>
-    </div>
+    <>
+    <p>Complete project and earn {money(CRM.developer)} per project</p>
+    <Period value={period} change={setPeriod}/>
     <div className="dvBox dvFinance">
       <div className="dvWallet">
         <div className="dvLine">Approved earnings <IndianRupee /></div>
         <Counter currency value={earned} />
-        <div>{money(received)} received · {money(pending)} pending</div>
+        <div>{money(received)} Paid · {money(pending)} pending</div>
       </div>
       <section className="dvChart">
         <div className="dvLine">
@@ -94,7 +134,21 @@ function Earnings({ projects }) {
           ))}
         </div>
       </section>
-    </div></>
+    </div>
+    <div className="dvLine dvContacts"><small>By delivery approval date</small><button className="dvBtn" disabled={!rows.length} onClick={download}>Download statement</button></div>
+    <div className="dvSticky"><Tabs options={['Pending payments','Paid payments']} value={tab} onChange={pick}/></div>
+    {!(tab?received:pending)&&<p className="dvBox">No {tab?'paid':'pending'} payments for this period.</p>}
+    <div className="dvGrid">{rows.map(p=>{
+      const balance=feeSummary([p])
+      const amount=tab?balance.received:balance.pending
+      const receipts=transfers.filter(t=>t.item===p.id&&t.amount>0)
+      return amount>0&&<article key={p.id} className="dvBox dvDeadline">
+        <small>{p.id} · {dateText(date(p))}</small>
+        <h3><Link to={path(p,'Earnings')}>{p.name}</Link></h3>
+        <strong className={tab?'dvGood':''}>{money(amount)} {tab?'paid':'pending'}</strong>
+        {tab===1&&(receipts.length?receipts.map(t=><Proof key={t.id} transfer={t} remote={remote}/>):<p>No screenshot attached</p>)}
+      </article>
+    })}</div></>
   )
 }
 export default function Developer({ preview, remote }) {
@@ -155,7 +209,7 @@ export default function Developer({ preview, remote }) {
   const heading = menu.find(m => m[2] === section)?.[0] ||
     ({ settings: 'Profile', notifications: 'Notifications' }[section] || 'Overview')
   const project = projects.find((p) => p.id === id)
-  const current = projectTab(tab)
+  const current = projectTab(tab)==='Credentials' && project?.status!=='Submitted'?'Overview':projectTab(tab)
   useEffect(() => {
     if (!preview && !remote)
       try {
@@ -181,7 +235,7 @@ export default function Developer({ preview, remote }) {
       return () => clearTimeout(t)
     }
   }, [toast])
-  function commit(p, patch, text) {
+  async function commit(p, patch, text) {
     const event = { date: day(), time: Date.now(), text }
     const result=setDb((prev) => ({
       ...prev,
@@ -190,16 +244,20 @@ export default function Developer({ preview, remote }) {
       ),
     }))
     if(!remote)tell(text)
-    return result
+    const saved=await result
+    if(saved!==false&&patch.status==='Submitted')visit('projects','Submitted')
+    return saved
   }
   async function accept(p) {
     if(await commit(p, { status: 'In progress' }, 'Assignment acknowledged')===false)return
-    go(path(p))
+    if(id)go(path(p,'Milestones'))
+    else {choose('Active');search('')}
   }
   function visit(slug, f = 'All') {
     open(false)
     search('')
-    choose(f)
+    if(['Pending','Paid'].includes(f)){choose('Completed');payTab(Number(f==='Paid'))}
+    else choose(f)
 
     go(root + slug)
   }
@@ -207,20 +265,14 @@ export default function Developer({ preview, remote }) {
     .flatMap((p) => p.events.map((e, i) => ({ ...e, p, key: p.id + '-' + (p.events.length - i) })))
     .sort(byDate)
   const unread = events.filter((e) => !db.read.includes(e.key))
-  const deadlines = projects
-    .filter((p) => working(p) || p.status === statuses[0])
-    .flatMap((p) => p.steps.filter((s) => !s.done && s.owner === 'You').map((s) => ({ ...s, p })))
-    .sort((a, b) => a.due.localeCompare(b.due))
   const selectedProjects=projects.filter(p=>(p.assignedAt||p.created||p.due||'').startsWith(range))
   const earnings=feeSummary(projects.filter(p=>p.transactions.some(t=>t.status==='Approved'&&t.date.startsWith(range))))
   const filters=['New assignment','Active','Submitted','Completed','Cancelled']
-  const incoming = projects.filter((p) => p.status === statuses[0]).length
-  const list = projects.filter(
-    (p) =>
-      (filter === 'All' ||
-        filter === p.status ||
-        (filter === 'Active' && working(p)) ||
-        (filter === 'Overdue' && late(p))) &&
+  const [paid,payTab]=useState(()=>Number(!projects.some(p=>p.status==='Completed'&&p.payment!=='Received')))
+  const active=filter==='All'&&!query?(filters.find(f=>projects.some(p=>f==='Active'?working(p):p.status===f))||filters[0]):filter
+  const list = projects.filter(p=>
+      (active==='All'||active===p.status||(active==='Active'&&working(p))) &&
+      (active!=='Completed'||(p.payment==='Received')===Boolean(paid)) &&
       [p.id, p.name, p.scope, p.city, p.priority]
         .join(' ')
         .toLowerCase()
@@ -231,29 +283,18 @@ export default function Developer({ preview, remote }) {
   const cards = (rows) => (
     <div className="dvGrid">
       {rows.map((p) => (
-        <ProjectCard key={p.id} {...{ p, accept, shortcut }} />
+        <ProjectCard adminPhone={db.adminPhone} key={p.id} {...{ p, accept, shortcut }} />
       ))}
     </div>
   )
-  function deadlinesView(rows) {
-    return (
-      <div className="dvBox">
-        {rows.length === 0 && 'All caught up.'}
-        {rows.map((s) => (
-          <Link key={s.p.id + s.title} to={path(s.p, 'Milestones')} className="dvLine dvRule dvDeadline">
-            <CalendarStamp date={s.due} />
-            <div>
-              <b>{s.title}</b>
-              <p>
-                {s.p.name} · {s.owner}
-              </p>
-            </div>
-            <Due due={s.due} />
-          </Link>
-        ))}
-      </div>
-    )
-  }
+  const board=<>
+    <div className="dvSticky">
+      <Tabs options={['New assignments','In progress','Submitted','Completed','Cancelled']} value={filters.indexOf(active)} onChange={i=>choose(filters[i])}/>
+      {active==='Completed'&&<Tabs options={['Payment pending projects','Paid projects']} value={paid} onChange={payTab}/>}
+    </div>
+    {list.length?cards(list):<p className="dvBox">No matching projects in this view.</p>}
+  </>
+  const submitted=projects.filter(p=>p.status==='Submitted')
   function activity(rows) {
     return (
       <div className="dvBox">
@@ -280,7 +321,7 @@ export default function Developer({ preview, remote }) {
   }
   const name = profile.name.split(' ')[0]
   const hour = new Date(Date.now() + 19800000).getUTCHours()
-  const destination = section === 'earnings' ? 'Earnings' : 'Credentials'
+  const incoming=projects.filter(p=>p.status==='New assignment').length
   return (
     <MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 430, damping: 36 }}>
       <LayoutGroup id="dev">
@@ -320,7 +361,7 @@ export default function Developer({ preview, remote }) {
             </div>
           </aside>
           <div className="dvMain" inert={drawer || undefined}>
-            <div className="dvTop">
+            <div className="dvTop" ref={headerOffset}>
               <button
                 ref={trigger}
                 aria-label="Menu"
@@ -342,9 +383,8 @@ export default function Developer({ preview, remote }) {
                   value={query}
                   onChange={(e) => {
                     search(e.target.value)
+                    choose('All')
                     if (section !== 'projects' || id) {
-
-                      choose('All')
                       go(root + 'projects')
                     }
                   }}
@@ -411,52 +451,16 @@ export default function Developer({ preview, remote }) {
                     </button>
                   </div>
                   <Period value={range} change={period}/>
-                  <OverviewStats projects={selectedProjects} monthly={earnings.earned} deadlines={deadlines.filter(d=>d.due.startsWith(range))} visit={visit}
+                  <OverviewStats projects={selectedProjects} visit={visit}
                     slide={slide} slideTo={slideTo}
                     earningsCard={<MoneyCard labels={['Total earnings','Pending amount','Paid amount']} values={[earnings.earned,earnings.pending,earnings.received]}/>}/>
-                  <div className="dvGrid dvFocus">
-                    <section>
-                      <div className="dvLine">
-                        <h2>Active development</h2>
-                        <button className="dvLink" onClick={() => visit('projects')}>
-                          My projects <ArrowRight />
-                        </button>
-                      </div>
-                      <NextSteps projects={projects} />
-                    </section>
-                    <section>
-                      <div className="dvLine">
-                        <h2>Milestone deadlines</h2>
-                        <button className="dvLink" onClick={() => visit('deadlines')}>
-                          View all <ArrowRight />
-                        </button>
-                      </div>
-                      {deadlinesView(deadlines.slice(0, 4))}
-                    </section>
-                  </div>
+                  {board}
                 </>
               ) : (
                 <>
                   <h1>{heading}</h1>
-                  {section === 'projects' ? (
-                    <>
-                      <div className="dvLine dvTools">
-                        <Tabs options={['New assignments','In progress','Submitted','Completed','Cancelled']} value={filters.indexOf(filter)} onChange={i=>choose(filters[i]===filter?'All':filters[i])}/>
-                        <small>{list.length} {list.length === 1 ? 'project' : 'projects'}</small>
-                      </div>
-                      {!list.length ? (
-                        <p>
-                          No matching projects.{' '}
-                          <button className="dvLink" onClick={() => visit(section)}>
-                            Clear filters
-                          </button>
-                        </p>
-                      ) : (
-                        cards(list)
-                      )}
-                    </>
-                  ) : section === 'deadlines' ? (
-                    deadlinesView(deadlines)
+                  {section === 'projects' ? board : section === 'deadlines' ? (
+                    <Deadlines projects={projects}/>
                   ) : section === 'notifications' ? (
                     <>
                       <button
@@ -525,44 +529,17 @@ export default function Developer({ preview, remote }) {
                         {db.tickets?.map((ticket, i) => <p key={i}>{ticket}</p>)}
                       </details>
                       </form>
-                  ) : (
-                      <>
-                        {section === 'earnings' && (
-                          <>
-                            <Earnings projects={projects} />
-                            <PersonalFinance remote={remote}/>
-                            <h2>Project fees</h2>
-                            <p>{money(CRM.developer)} per project after Admin approves delivery. Open a project for payment references.</p>
-                          </>
-                        )}
-                        <div className="dvBox">
-                          {!projects.length && <p>No projects assigned yet.</p>}
-                          {projects.slice().sort(projectOrder).map((p) => (
-                            <Link
-                              className="dvLine dvRule dvDirectory"
-                              key={p.id}
-                              to={path(p, destination)}
-                            >
-                              <Emblem p={p} />
-                              <div>
-                                <b>{p.name}</b>
-                                <p>
-                                  {p.id} ·{' '}
-                                  {section === 'earnings' && p.status !== 'Cancelled'
-                                    ? p.payment
-                                    : p.status}
-                                </p>
-                              </div>
-                              <span>
-                                {section === 'earnings'
-                                  ? p.status === 'Cancelled' ? 'No fee' : money(p.fee)
-                                  : remote?'Secure submission':p.credentials.length + ' credentials'}{' '}
-                                →
-                              </span>
-                            </Link>
-                          ))}
-                        </div>
-                      </>
+                  ) : section==='earnings'? (
+                    <Earnings projects={projects} remote={remote} transfers={db.finance?.transfers}/>
+                  ): (
+                    <>
+                      <p>Credentials are available only while your project is submitted for review.</p>
+                      {!submitted.length&&<p className="dvBox">No submitted projects.</p>}
+                      <div className="dvGrid">{submitted.map(p=><article className="dvBox" key={p.id}>
+                        <small>{p.id}</small><h3>{p.name}</h3>
+                        <VaultPanel remote={remote} id={p.id}/>
+                      </article>)}</div>
+                    </>
                   )}
                 </>
               )}

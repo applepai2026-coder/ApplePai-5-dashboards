@@ -113,7 +113,20 @@ test('Credential storage binds each entry to the project',()=>{
  assert.equal(reveal(sealed,'p',key),'example')
  assert.throws(()=>reveal(sealed,'other',key))
 })
-test('PostgreSQL checkout, gateway reconciliation, replay and write-once credentials',async t=>{
+test('developer only receives Admin contact and proof of their own transfers',()=>{
+ const db=fixture(),dev={...admin,id:'dev',role:'Developer',email:'dev@example.invalid'}
+ db.a.users=[{...admin,phone:'9111111111'},dev]
+ const job={id:'one',developer:dev.id,phone:'9222222222',owner:'Owner',distributor:'dist',partner:'rep',handover:{owner:'Owner'},status:'Completed',credentials:[]}
+ db.d.projects=[job,{...job,id:'two',developer:'other'}]
+ db.a.payouts=[{item:'one',mediaId:'mine'},{item:'two',mediaId:'other'},{item:'one',payee:'other',mediaId:'another'}]
+ const view=scope(db,dev,{})
+ assert.equal(view.adminPhone,'9111111111')
+ assert.deepEqual(view.finance.transfers.map(t=>t.mediaId),['mine'])
+ assert.equal(view.projects.length,1)
+ for(const key of ['phone','owner','distributor','partner','handover'])assert.equal(key in view.projects[0],false)
+})
+
+test('PostgreSQL checkout, gateway reconciliation, replay and submitted-project credentials',async t=>{
  const pg=new PGlite()
  const sql=(parts,...values)=>{
    const args=[]
@@ -161,13 +174,25 @@ test('PostgreSQL checkout, gateway reconciliation, replay and write-once credent
    assert.equal((await checkout(sql,{link,op:'order'})).status,'paid')
    assert.equal((await sql`select * from applepai_ops.records where kind='receipts'`).length,1)
    const dev={role:'Developer',id:'dev'},actor=crypto.randomUUID()
-   const run=(me,action)=>vault(sql,{...me,userId:actor},{id:'work',action,value:'placeholder'},async()=>{})
-   await run(dev,'write')
-   await assert.rejects(run(dev,'read'),{status:403})
+   const run=(me,action,version,value='placeholder')=>vault(sql,{...me,userId:actor},{id:'work',action,value,version},async()=>{})
+   const stage=status=>sql`update applepai_ops.records set body=jsonb_set(body,'{status}',to_jsonb(${status}::text)) where kind='projects' and id='work'`
+   await stage('In progress')
    await assert.rejects(run(dev,'write'),{status:403})
+   await stage('Submitted')
+   await run(dev,'write')
+   const first=await run(dev,'read')
+   assert.equal(first.value,'placeholder')
+   await assert.rejects(run({...dev,id:'another'},'read'),{status:403})
+   await assert.rejects(run(dev,'write'),{status:409})
+   await run(dev,'write',first.version,'updated')
+   await assert.rejects(run(dev,'write',first.version),{status:409})
    await run(dev,'request')
    assert.equal((await run(admin,'status')).requested,true)
-   assert.equal((await run(admin,'read')).value,'placeholder')
+   assert.equal((await run(admin,'read')).value,'updated')
+   for(const state of ['Completed','Cancelled','Revision requested']){
+     await stage(state)
+     for(const action of ['read','status','write'])await assert.rejects(run(dev,action),{status:403})
+   }
    await run(admin,'write')
    assert.equal((await run(admin,'status')).requested,false)
  }finally{

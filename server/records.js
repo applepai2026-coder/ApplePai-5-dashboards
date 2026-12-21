@@ -17,7 +17,8 @@ export async function readRecords(sql,me){
 async function readBusiness(sql,me){
   if(me.role==='Admin')return sql`select * from applepai_ops.records order by position,id`
   if(me.role==='Developer')return sql`select * from applepai_ops.records
-    where kind in ('projects','notices') and body->>'developer'=${me.id} order by position,id`
+    where (kind in ('projects','notices') and body->>'developer'=${me.id})
+       or (kind='users' and body->>'role'='Admin' and body->>'status'='Active') order by position,id`
   if(me.role==='Distributor')return sql`
     with owned as (select id from applepai_ops.records where kind='teams' and body->>'distributor'=${me.id})
     select * from applepai_ops.records where (kind='teams' and id in (select id from owned))

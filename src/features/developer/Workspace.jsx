@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { motion } from 'motion/react'
 import { Emblem, Readiness } from './DashboardUI'
 import { Link } from 'react-router-dom'
-import { Check, LockKeyhole, Download, FileText, Upload, ChevronRight } from 'lucide-react'
+import { Check, Download, FileText, Upload, ChevronRight } from 'lucide-react'
 import { money, dateText, day } from '../distributor/data'
 import { working, progress, tabs, late, path } from './model'
 
@@ -33,7 +33,7 @@ export function Progress({ p }) {
     </>
   )
 }
-export function ProjectCard({ p, accept, shortcut }) {
+export function ProjectCard({ p, accept, shortcut, adminPhone }) {
   return (
     <article className="dvBox">
       <div className="dvLine">
@@ -47,6 +47,10 @@ export function ProjectCard({ p, accept, shortcut }) {
         <Link to={path(p)}>{p.name}</Link>
       </h3>
       <p>{p.scope}</p>
+      <div className="dvLine dvContacts">
+        <Link className="dvLink" to={path(p,'Requirements')}>Requirements</Link>
+        <a className="dvBtn" href={adminPhone?'tel:+91'+adminPhone:'mailto:applepai2026@gmail.com?subject='+encodeURIComponent(p.id)}>Contact Admin</a>
+      </div>
       <Progress p={p} />
       <div className="dvLine dvRule">
         <b>{p.status === 'Cancelled' ? 'No fee' : money(p.fee)}</b>
@@ -55,11 +59,14 @@ export function ProjectCard({ p, accept, shortcut }) {
         </small>
         {p.status === 'New assignment' ? (
           <button className="dvPrimary" onClick={() => accept(p)}>
-            Accept project
+            Start project
           </button>
         ) : (
-          <Link className="dvBtn" to={path(p, shortcut)}>
-            {shortcut || (p.status==='In progress'?'Continue development':p.status==='Revision requested'?'Review feedback':p.status==='Submitted'?'View submission':'Open workspace')} <ChevronRight />
+          working(p) ? <>
+            <Link className="dvBtn" to={path(p,shortcut||'Milestones')}>{shortcut|| (p.status==='Revision requested'?'Review feedback':'Milestones')}</Link>
+            <Link className="dvPrimary" to={path(p,'Submission')}>Submit project</Link>
+          </> : <Link className="dvBtn" to={path(p, shortcut|| (p.status==='Submitted'?'Submission':'Overview'))}>
+            {shortcut || (p.status==='Submitted'?'View submission':'Open workspace')} <ChevronRight />
           </Link>
         )}
       </div>
@@ -200,150 +207,6 @@ function Assets({ p, update, files, remote }) {
           Download brief
         </a>
       </details>
-    </>
-  )
-}
-function Vault({ p, update }) {
-  const [request, set] = useState('')
-  const [revealed, reveal] = useState('')
-  useEffect(() => {
-    if (revealed) {
-      const timer = setTimeout(() => reveal(''), 15000)
-      return () => clearTimeout(timer)
-    }
-  }, [revealed])
-  function log(c, text) {
-    const next = { ...c, history: [day() + ' · ' + text, ...c.history] }
-    update(
-      { credentials: [next, ...p.credentials.filter((v) => v.id !== c.id)] },
-      text + ' · ' + c.label,
-    )
-  }
-  return (
-    <>
-      <h3 className="dvVaultTitle">
-        <LockKeyhole /> Credentials vault
-      </h3>
-      <p>
-        Simulation only. Use the generated test value. Real secrets are never requested. Labels and
-        access events are visible in project history.
-      </p>
-      {working(p) && (
-        <form
-          className="dvGrid"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const f = Object.fromEntries(new FormData(e.currentTarget))
-            log({ ...f, id: crypto.randomUUID(), history: [], status: 'Sealed' }, 'Credential created')
-            e.currentTarget.reset()
-          }}
-        >
-          <label>
-            Provider
-            <select name="provider">
-              {['Supabase', 'Cloudinary', 'Vercel', 'GitHub', 'Hostinger', 'Gmail', 'Chrome', 'Other'].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Environment
-            <select name="environment">
-              <option>Development</option>
-              <option>Staging</option>
-              <option>Production</option>
-            </select>
-          </label>
-          <label>
-            Credential label
-            <input
-              name="label"
-              required
-              maxLength="55"
-              pattern=".*\S.*"
-              placeholder="e.g. Staging database"
-            />
-          </label>
-          <label>
-            Generated demo value
-            <input readOnly type="password" value="demo-only" autoComplete="off" />
-          </label>
-          <button className="dvPrimary">
-            <LockKeyhole />
-            Save once
-          </button>
-        </form>
-      )}
-      {p.credentials.length === 0 && <p>No credentials added.</p>}
-      {p.credentials.map((c) => (
-        <div className="dvBox dvSecret" key={c.id}>
-          <div className="dvLine">
-            <b>{c.label}</b>
-            <span className="dvTag">{c.status}</span>
-          </div>
-          <p>
-            {c.provider} · {c.environment}
-          </p>
-          <code aria-live="polite">
-            {revealed === c.id ? 'demo-only-v' + (c.version || 1) : '•••••••••'}
-          </code>
-          {working(p) &&
-            (revealed === c.id ? (
-              <button className="dvBtn" onClick={() => reveal('')}>
-                Hide demo value
-              </button>
-            ) : request === c.id ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  log({ ...c, status: 'Sealed' }, 'Demo access granted for 15 seconds')
-                  reveal(c.id)
-                  set('')
-                }}
-              >
-                <label>
-                  Simulated MFA · enter 123456
-                  <input
-                    required
-                    pattern="123456"
-                    title="Use demo code 123456"
-                    inputMode="numeric"
-                    maxLength="6"
-                  />
-                </label>
-                <div className="dvLine">
-                  <button className="dvPrimary">Confirm MFA</button>
-                  <button
-                    type="button"
-                    className="dvBtn"
-                    onClick={() => {
-                      log({ ...c, status: 'Sealed' }, 'Access cancelled')
-                      set('')
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <button
-                className="dvBtn"
-                onClick={() => {
-                  log({ ...c, status: 'MFA pending' }, 'Access requested')
-                  set(c.id)
-                }}
-              >
-                Request access
-              </button>
-            ))}
-          <details>
-            <summary>Access history</summary>
-            {c.history.map((s, i) => (
-              <p key={i}>{s}</p>
-            ))}
-          </details>
-        </div>
-      ))}
     </>
   )
 }
@@ -594,12 +457,12 @@ function Fee({ p }) {
         {p.status === 'Cancelled'
           ? 'Cancelled · no payment due'
           : p.payment === 'Eligible'
-            ? money(p.partial || 0) + ' received · ' + money(p.fee - (p.partial || 0)) + ' pending'
-            : p.payment}
+            ? money(p.partial || 0) + ' paid · ' + money(p.fee - (p.partial || 0)) + ' pending'
+            : p.payment==='Received'?'Paid':p.payment}
       </p>
       {p.transactions.filter(t => t.status !== 'Eligible').map((t, i) => (
         <div className="dvRule" key={i}>
-          {dateText(t.date)} · {t.status} · {money(t.amount ?? p.fee)} {t.reference}
+          {dateText(t.date)} · {t.status==='Received'?'Paid':t.status} · {money(t.amount ?? p.fee)} {t.reference}
         </div>
       ))}
     </>
@@ -622,7 +485,7 @@ export default function Workspace({ remote, p, tab, detail, commit, accept, file
         <Badge p={p} />
       </div>
       <div className="dvTabs" role="navigation" aria-label="Project sections">
-          {tabs.map((t) => (
+          {tabs.filter(t=>t!=='Credentials'||p.status==='Submitted').map((t) => (
             <Link key={t} to={path(p, t)} aria-current={tab === t ? 'page' : undefined}>
               {tab === t && <motion.i layoutId="devTab" />}
               {t}
@@ -632,7 +495,7 @@ export default function Workspace({ remote, p, tab, detail, commit, accept, file
       <section key={detail} className="dvPanel">
         {p.status === 'New assignment' && (
           <button className="dvPrimary" onClick={() => accept(p)}>
-            Accept project
+            Start project
           </button>
         )}
         {p.feedback && <p className="dvRed">Admin feedback · {p.feedback}</p>}
@@ -671,7 +534,7 @@ export default function Workspace({ remote, p, tab, detail, commit, accept, file
         )}
         {tab === 'Milestones' && <Milestones {...{ p, update }} />}
         {tab === 'Assets' && <Assets remote={remote} {...{ p, update, files }} />}
-        {tab === 'Credentials' && (remote?<VaultPanel remote={remote} id={p.id}/>:<Vault {...{ p, update }} />)}
+        {tab === 'Credentials' && p.status==='Submitted' && <VaultPanel remote={remote} id={p.id}/>}
         {tab === 'Submission' && <Submission {...{ p, update, drafts }} />}
       </section>
     </div>

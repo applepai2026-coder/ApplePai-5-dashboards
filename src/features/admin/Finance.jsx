@@ -19,7 +19,7 @@ function manualTransfer({form,db,commit,remote},line,request){
  const name=[...db.a.users,...db.s.partners].find(u=>u.id===line.user)?.name
  form('Record transfer · '+(name||line.role)+' · '+money(max),[
    ['amount','Amount (₹)','number',max,{min:0.01,max,step:0.01,readOnly:!!request}],
-   method,entryDate(),ref,...(remote&&line.role!=='Developer'?[['proof','Transfer screenshot','file',undefined,{accept:'image/png,image/jpeg,image/webp'}]]:[]),confirm
+   method,entryDate(),ref,...(remote?[['proof','Transfer screenshot','file',undefined,{accept:'image/png,image/jpeg,image/webp'}]]:[]),confirm
  ],async(v,data)=>{
    checkTransfer(db.a,v)
    check(validMoney(v.amount)&&v.amount>0&&v.amount<=max,'Check the available balance.')

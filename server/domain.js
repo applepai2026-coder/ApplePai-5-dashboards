@@ -25,7 +25,10 @@ export function scope(db,me,prefs){
   const {s,d}=db
   const own=prefs.accounts?.[me.id]||{}
   if(me.role==='Admin')return db
-  if(me.role==='Developer')return {...d,finance:personalFinance(db,me),projects:d.projects.filter(p=>p.developer===me.id),notices:d.notices.filter(n=>n.developer===me.id),profiles:{[me.id]:d.profiles[me.id]||{}},read:own.read||[],profile:me}
+  if(me.role==='Developer')return {...d,
+    adminPhone:mobile(db.a.users.find(u=>u.role==='Admin'&&u.status==='Active'&&mobile(u.phone))?.phone),
+    finance:personalFinance(db,me),
+    projects:d.projects.filter(p=>p.developer===me.id).map(({handover,owner,phone,email,contact,client,distributor,partner,...p})=>p),notices:d.notices.filter(n=>n.developer===me.id),profiles:{[me.id]:d.profiles[me.id]||{}},read:own.read||[],profile:me}
   const partner=me.role==='Partner'
   check(partner||me.role==='Distributor',403)
   const teams=s.teams.filter(t=>partner?t.id===me.team:t.distributor===me.id)
@@ -238,7 +241,7 @@ export function merge(db,me,prefs,input){
         if(same(old,row))continue
         check(old||!by(db[group][key],row.id),403)
         if(!admin)authorize(key,old,row,me,view,input)
-        changes.push(row)
+        changes.push(dev&&key==='projects'?{...by(db.d.projects,row.id),...row}:row)
       }
       if(admin)next[group][key]=rows
       else {
