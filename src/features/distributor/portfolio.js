@@ -23,7 +23,7 @@ export function portfolio(db,personal=false){
   const settled=p&&sale?.paidAt&&!p.lockReason&&(personal||p.paid>=p.amount)&&p.partnerPaid>=p.partnerAmount
   const decision=meeting?2:l.status==='Negotiation'?7:stage===4?8:stage===5?9:2
   const bucket=l.rejectedAt?6:sale?.captured?(settled&&proved?5:4):sale?3:started?decision:waiting||stage===0?0:1
-  const status=l.rejectedAt?'Rejected':sale?.captured?(bucket===5?'Paid':settled?'Proof pending':'Completed'):
+  const status=l.rejectedAt?'Rejected':p?.lockReason&&(p.paid||p.partnerPaid)?'Payment under review':sale?.captured?(bucket===5?'Paid':settled?'Proof pending':'Completed'):
     sale?.paidAt?'Manual payment confirmed':stage===6?'Ready for payment':sale?'Awaiting approval':
     meeting?'Meeting scheduled':bucket===7?'Negotiating':stage===5?'Not interested':stage===4?'Interested':stage===3?'Visited':started?'Started':bucket?'Not started yet':'Choose a seller'
   const dates=[l.assignedAt,l.created,l.saleStarted,l.rejectedAt,task?.created,meeting?.date,visit?.created,sale?.created,sale?.paidAt,p?.earnedAt,p?.paidAt,p?.partnerPaidAt].filter(Boolean)

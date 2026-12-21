@@ -6,7 +6,7 @@ import { expenseSummary,expenseState,approvalDue,exportRows,methods,categories,r
 import {useSearchParams} from 'react-router-dom'
 import {sumMoney} from '../financeRules'
 import {Carousel,Analytics} from './Overview'
-import {comparison,financeInbox,payoutTotals,ledgerState} from './financeViews'
+import {invoiceReview,comparison,financeInbox,payoutTotals,ledgerState} from './financeViews'
 import './finance.css'
 import { MoneyCard,Period,Tabs as Filters } from '../ProjectUI'
 import { financial, projectAccounts, ledger, recordTransfer, by, uid, paid, pending } from './model'
@@ -103,6 +103,7 @@ export function Invoices() {
     )
   }
   function verify(i, r) {
+    if(r.amount<0&&!window.confirm('Confirm the reversal of '+money(-r.amount)+' for '+title(i)+'? This puts commissions on hold and flags any marketing payments for recovery.'))return
     const n = Math.round((paid(a, i.id) + r.amount) * 100) / 100
     commit('Payment verified · ' + r.reference, () => {
       check(n >= 0 && n <= i.amount, 'Reconcile this payment before verification.')
@@ -159,7 +160,8 @@ export function Invoices() {
           rows={invoices
             .sort((a, b) => Number(!!a.paidAt) - Number(!!b.paidAt))}
           render={(i) => {
-            const received = paid(a, i.id),
+            const review=invoiceReview(a,i.id)
+            const received = review.net,
               balance = Math.round((i.amount - received) * 100) / 100
             return (
               <>
@@ -168,7 +170,14 @@ export function Invoices() {
                   sub={'INV-' + i.id.slice(0, 8) + ' · ' + i.date + ' · Received ' + money(received)}
                   status={i.paidAt ? 'Project paid · ' + i.paidAt : balance ? money(balance) + ' due' : 'Awaiting Admin confirmation'}
                 >
-                  {!i.paidAt && fullyPaid(a, i) && (
+                  <details>
+                    <summary>Reconciliation · {a.receipts.filter(r=>r.invoice===i.id).length} entries</summary>
+                    <p>Verified {money(review.gross)} · Reversed {money(review.reversed)} · Net {money(review.net)}</p>
+                    <p>Awaiting review · Payments {money(review.pending)} · Reversals {money(review.reversing)}</p>
+                    {a.receipts.filter(r=>r.invoice===i.id).map(r=><p key={r.id}>{r.date} · {r.reference} · {money(r.amount)} · {r.status}{r.reason?' · '+r.reason:''}</p>)}
+                  </details>
+                  {!!review.reversing&&<strong>Review the pending reversal before confirming payment.</strong>}
+                  {!i.paidAt && !review.reversing && fullyPaid(a, i) && (
                     <button className="acPrimary" onClick={() =>
                       commit('Project marked paid · ' + title(i), () => markPaid(db, i, day()))
                     }>Mark project paid</button>

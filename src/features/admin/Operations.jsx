@@ -600,6 +600,7 @@ export function Projects() {
           {p.selfDevelopment&&['In progress','Revision requested'].includes(p.status)&&
               <button onClick={()=>form('Submit my development', [['live','Live URL','url'],['notes','Completion notes','textarea']],v=>commit('Self development submitted',()=>{
                 check(v.live.startsWith('https://'),'Use a secure project URL.')
+                check(p.blockers.every(b=>b.closed),'Resolve open blockers before submitting.')
                 p.steps.forEach(t=>t.done=true)
                 p.deliveries.unshift({...v,date:day()})
                 p.status='Submitted'

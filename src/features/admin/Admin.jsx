@@ -205,7 +205,7 @@ export default function Admin({remote}) {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [page, focus])
   useEffect(() => {
-    if (config || !saved.a.messages.some((m) => m.status === 'Scheduled')) return
+    if ((remote && !remote.practice) || config || !saved.a.messages.some((m) => m.status === 'Scheduled')) return
     const timer = setInterval(() => {
       const next = structuredClone(saved)
       if (deliver(next, !!remote)) {
@@ -268,7 +268,7 @@ export default function Admin({remote}) {
     }
     try {
       apply()
-      deliver(db, !!remote)
+      if(!remote||remote.practice)deliver(db, !!remote)
       audit(db, reviewNote ? text + ' · ' + reviewNote : text, access)
       if(remote)db.a.logs[0].actor=remote.me.name
       if(remote){

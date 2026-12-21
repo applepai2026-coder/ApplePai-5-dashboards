@@ -83,6 +83,7 @@ function developer(old,p){
   for(const b of p.blockers.slice(0,p.blockers.length-old.blockers.length))check(!b.feedback&&!b.closed)
   if(old.status==='New assignment')check(p.status==='In progress')
   else if(p.status!==old.status)check(p.status==='Submitted'&&p.steps.length&&p.steps.every(s=>s.done)&&p.blockers.every(b=>b.closed)&&p.deliveries.length===old.deliveries.length+1)
+  if(p.status==='Submitted')check(same(p.deliveries.slice(1),old.deliveries),409)
   if(p.status!=='Submitted')only(old,p,Object.keys(p).filter(k=>!['feedback','deliveries'].includes(k)))
 }
 function authorize(key,old,r,me,view,next){
@@ -160,6 +161,10 @@ function finances(before,db){
     check(r)
     if(k==='receipts')only(old,r,old.status==='Pending'?['status','reason','verifiedAt','verified']:[])
     if(k==='payouts')check(same(old,r))
+    if(k==='invoices'){
+      only(old,r,['paidAt'])
+      if(old.paidAt&&fullyPaid(a,r))check(old.paidAt===r.paidAt,409)
+    }
   }
   for(const old of before.s.payments)check(by(s.payments,old.id))
   for(const old of before.d.projects)check(by(d.projects,old.id))
@@ -180,11 +185,14 @@ function finances(before,db){
   for(const inv of a.invoices){
     check(by(s.deals,inv.id)?.status==='Approved'&&inv.amount===CRM.price&&paid(a,inv.id)>=0&&paid(a,inv.id)<=CRM.price)
     if(inv.paidAt&&!by(before.a.invoices,inv.id)?.paidAt)
-      check(fullyPaid(before.a,by(before.a.invoices,inv.id))&&fullyPaid(a,inv))
+      check(fullyPaid(before.a,by(before.a.invoices,inv.id))&&fullyPaid(a,inv)&&!a.receipts.some(r=>r.invoice===inv.id&&r.status==='Pending'&&r.amount<0))
   }
   reconcile(db)
   const ledger=new Map()
+  const allocated=new Set()
   for(const p of s.payments){
+    check(!allocated.has(p.sale),409)
+    allocated.add(p.sale)
     const sale=by(s.deals,p.sale)
     check(sale?.status==='Approved'&&sale.partner===p.partner&&sale.team===p.team&&sale.lead===p.lead&&p.amount===allocation(sale).amount&&p.partnerAmount===allocation(sale).partnerAmount)
     const old=by(before.s.payments,p.id)
@@ -197,7 +205,23 @@ function finances(before,db){
     const old=by(before.d.projects,p.id)
     check(!projects.has(p.sale))
     projects.add(p.sale)
+    const changedOwner=!old||p.developer!==old.developer
+    if(old)check(old.sale===p.sale&&(changedOwner||!!old.selfDevelopment===!!p.selfDevelopment),409)
+    if(changedOwner){
+      const owner=by(a.users,p.developer)
+      check(owner?.status==='Active'&&owner.role===(p.selfDevelopment?'Admin':'Developer'),409)
+      check(p.status==='New assignment'&&!p.handover&&!old?.handover&&old?.status!=='Cancelled',409)
+    }else if(old.status!==p.status){
+      const revision=['Revision required','Revision requested'].includes(old.status)
+      const selfStart=p.selfDevelopment&&old.status==='New assignment'&&p.status==='In progress'
+      const selfSubmit=p.selfDevelopment&&(old.status==='In progress'||revision)&&p.status==='Submitted'
+        &&p.steps?.length&&p.steps.every(step=>step.done)&&p.blockers.every(b=>b.closed)
+        &&p.deliveries.length===old.deliveries.length+1&&same(p.deliveries.slice(1),old.deliveries)
+      const review=old.status==='Submitted'&&(p.status==='Completed'||p.status==='Revision requested'&&p.feedback?.trim())
+      check(selfStart||selfSubmit||review||p.status==='Cancelled'&&old.status!=='Completed',409)
+    }
     if(old?.status==='Completed')check(p.status==='Completed'&&old.developer===p.developer&&old.fee===p.fee)
+    if(p.handover&&!old?.handover)check(old?.status==='Completed'&&p.customerPaidAt&&p.handover.links?.length===4,409)
     if(old?.handover)check(same(p.handover,old.handover))
     check(p.fee===(p.selfDevelopment?0:CRM.developer)&&(!p.selfDevelopment||a.users.some(u=>u.id===p.developer&&u.role==='Admin'))&&by(s.deals,p.sale)?.status==='Approved')
     if(p.status==='Completed')check(['Submitted','Completed'].includes(old?.status))

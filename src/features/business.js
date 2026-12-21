@@ -23,6 +23,8 @@ export function fullyPaid(admin, invoice) {
 
 export function markPaid(db, invoice, date) {
   const sale = db.s.deals.find(d => d.id === invoice.id)
+  if(db.a.receipts.some(r=>r.invoice===invoice.id&&r.status==='Pending'&&r.amount<0))
+    throw Error('Review the pending reversal before confirming payment.')
   if (sale?.status !== 'Approved' || invoice.paidAt || !fullyPaid(db.a, invoice))
     throw new Error('Verify the full approved invoice before marking the project paid.')
   invoice.paidAt = date

@@ -39,3 +39,15 @@ export function comparison(db,prefix,today){
     return [key,financial(db,key)]
   })
 }
+
+export function invoiceReview(a,id){
+  const rows=a.receipts.filter(r=>r.invoice===id)
+  const pendingRows=rows.filter(pending)
+  const receipts=rows.filter(r=>r.status==='Verified')
+  const gross=sumMoney(receipts.filter(r=>r.amount>0))
+  const reversed=-sumMoney(receipts.filter(r=>r.amount<0))
+  return {gross,reversed,
+    pending:sumMoney(pendingRows.filter(r=>r.amount>0)),
+    reversing:-sumMoney(pendingRows.filter(r=>r.amount<0)),
+    net:(paise(gross)-paise(reversed))/100}
+}

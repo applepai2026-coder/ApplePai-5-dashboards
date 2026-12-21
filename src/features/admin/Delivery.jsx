@@ -77,12 +77,15 @@ export function Issues({p}){
   return <div className="adDelivery">
     <div className="acLine"><h3>{developer} · {p.status}</h3>
       {remote?.bug&&stages.includes(p.status)&&<button className="acPrimary" onClick={report}><Bug/>Report bug</button>}</div>
+    {p.handover&&<p>{day()<supportEnd(p.handover.date)?'Support until ':'Support ended '}{dateText(supportEnd(p.handover.date))} · {bugs.filter(b=>!b.fixedAt&&b.due&&b.due<day()).length} overdue · {bugs.filter(b=>b.fixedAt&&!b.closedAt).length} awaiting verification</p>}
     {!stages.includes(p.status)&&<p>New reports are available for submitted and completed projects.</p>}
     <Tabs options={options.map((o,i)=>o+' · '+bugs.filter(b=>!i||state(b)===o).length)} value={tab} onChange={pick}/>
     <List rows={bugs.filter(b=>!tab||state(b)===options[tab])} empty="No bugs in this view." render={b=>
       <article className="adBlock">
         <div className="acLine"><strong>{b.title}</strong><b>{state(b)}</b></div>
         <small>{b.priority||'Normal'} priority · {b.stage} · {dateText(b.date)} {b.due&&' · Due '+dateText(b.due)}</small>
+        {b.due&&b.due<day()&&!b.fixedAt&&<strong>Overdue · </strong>}
+        {p.handover&&b.date&&<small>{b.date<p.handover.date?'Before handover':b.date<supportEnd(p.handover.date)?'Reported during support':'Reported after support'}</small>}
         <p>{b.description}</p>
         {b.mediaId&&<button onClick={()=>remote.download(b.mediaId)}>View screenshot</button>}
         {b.history?.map((item,i)=><details key={i}><summary>Reopened {item.date} · {item.reason}</summary><p>{item.resolution}</p></details>)}

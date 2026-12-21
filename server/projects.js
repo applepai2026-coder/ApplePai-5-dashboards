@@ -108,7 +108,7 @@ export function projectAction(db,me,body,prefs){
       check(rep&&rep.status==='Active'&&rep.team===team.id,403)
       lead.seller=rep.id
       const date=field(body.date,10)
-      check(/^\d{4}-\d{2}-\d{2}$/.test(date)&&date>=today)
+      check(/^\d{4}-\d{2}-\d{2}$/.test(date)&&date>=today&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date)
       s.tasks.unshift({id:randomUUID(),lead:lead.id,team:team.id,partner:rep.id,priority:'Normal',
         status:'Assigned',created:today,date,notes:'Visit '+lead.name+' and present ApplePai Salon CRM.'})
       s.alerts.unshift({id:randomUUID(),recipient:rep.id,page:'Projects',text:lead.name+' · Assigned to you'})
@@ -158,6 +158,7 @@ export function projectAction(db,me,body,prefs){
     return
   }
   check(action==='quote'&&['Interested','Negotiation'].includes(lead.status)&&!active)
+  check(!meeting,409)
   s.deals.unshift({id:randomUUID(),price:CRM.price,lead:lead.id,team:lead.team,partner:me.id,marketing:admin?'admin':dist?'distributor':'partner',
     status:'Pending',scope:field(body.scope,1500),created:today,confirmed:true})
 }

@@ -121,7 +121,7 @@ export function CMS() {
 export function Messages() {
   const {
     db: { s, a },
-    people,
+    people, remote,
     form,
     commit,
     match,
@@ -167,7 +167,11 @@ export function Messages() {
           </button>
         ))}
       </div>
-      <p>Scheduled messages are posted when the Admin dashboard is open. Delivery confirms posting, not that someone has read it.</p>
+      <p>{remote&&!remote.practice?'Scheduled messages post automatically, even when this dashboard is closed.':'Preview messages post while this dashboard is open.'} Delivered means posted to the inbox.</p>
+      {s.alerts.some(r=>r.recipient===(remote?.me.id||'admin')&&r.date)&&<details>
+        <summary>My messages and reminders</summary>
+        <List rows={s.alerts.filter(r=>r.recipient===(remote?.me.id||'admin')&&r.date)} render={r=><Info title={r.text} sub={r.date}/>}/>
+      </details>}
       <Tabs options={['All','Scheduled','Delivered','Cancelled']} value={tab} set={pick}/>
       <List
         rows={filtered}

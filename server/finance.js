@@ -72,6 +72,7 @@ export function checkFinance(previous,db,actor){
       reserve(r,false)
     }else if(old.status!==r.status){
       requireValid(old.status==='Pending'&&['Verified','Rejected'].includes(r.status))
+      changedInvoices.add(r.invoice)
       r.reviewedBy=actor.id
       r.reviewedAt=businessDate()
     }
@@ -83,6 +84,19 @@ export function checkFinance(previous,db,actor){
       if(r.status==='Pending'){
         if(r.amount>0)awaiting+=paise(r.amount)
         else refunds-=paise(r.amount)
+      }
+    }
+    const invoice=a.invoices.find(i=>i.id===id)
+    if(previous.a.invoices.find(i=>i.id===id)?.paidAt&&!invoice.paidAt){
+      const split=s.payments.find(p=>p.sale===id)
+      if(split){
+        const owner=s.teams.find(t=>t.id===split.team)?.distributor
+        const inform=(who,amount)=>{
+          if(who)notify(db,who,'Customer payment reversed · '+(s.leads.find(l=>l.id===split.lead)?.name||'Salon')+
+            (amount?' · Review ₹'+amount+' already paid':' · Commission on hold'))
+        }
+        if(split.amount)inform(owner,split.paid)
+        if(split.partnerAmount)inform(split.partner,split.partnerPaid)
       }
     }
     requireValid(received+awaiting<=paise(a.invoices.find(i=>i.id===id).amount)&&refunds<=received)
