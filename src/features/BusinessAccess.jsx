@@ -177,6 +177,7 @@ export default function Business({role,children}){
   }
   const remote={...snapshot,refresh,previewStorage:request,
     account:<button className="pjBtn" type="button" onClick={()=>account.current.showModal()}><ShieldCheck aria-hidden="true"/>Account & security</button>,
+    bug:args=>request({...args,op:'bug',requestId:crypto.randomUUID()}),
     expense:args=>request({...args,op:'expense'}),
     project:args=>request({...args,op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     link:id=>request({op:'link',id}),

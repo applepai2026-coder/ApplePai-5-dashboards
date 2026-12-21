@@ -1,6 +1,6 @@
 import {claimExpense} from '../server/finance.js'
 import {businessAsset} from '../server/businessAsset.js'
-import {projectAction,handover} from '../server/projects.js'
+import {projectAction,handover,bugAction} from '../server/projects.js'
 import {shareLink,enabled} from '../server/checkout.js'
 import {vault} from '../server/vault.js'
 import {applyChanges} from '../server/changes.js'
@@ -70,14 +70,15 @@ export default async function business(req,res){
       let version=Number(revision)
       if(reading&&body.revision===version)return {unchanged:true}
       const expense=body.op==='expense'
-      const workflow=body.op==='project'||expense
-      if(workflow){validate(body);check(expense?me.role!=='Admin':['Admin','Distributor','Partner'].includes(me.role),403)}
+      const bug=body.op==='bug'
+      const workflow=body.op==='project'||expense||bug
+      if(workflow){validate(body);check(bug?['Admin','Developer'].includes(me.role):expense?me.role!=='Admin':['Admin','Distributor','Partner'].includes(me.role),403)}
       const key=writeKey(user.id,body)
       if(key&&body.op==='upload')
         await sql`select pg_advisory_xact_lock(hashtextextended(${user.id+key.id},0))`
       const replay=await receipt(sql,key)
       if(replay&&body.op==='upload')return {mediaId:replay.media_id}
-      const needsView=['load','save','inspect','download','project','expense','link'].includes(body.op)
+      const needsView=['load','save','inspect','download','project','expense','link','bug'].includes(body.op)
       const prefs=needsView?(await sql`select preferences from applepai_ops.workspace where singleton`)[0].preferences:{}
       const full=(body.op==='save'||workflow)&&!replay
       const directory=['accountInfo','endSessions','reset','inspect'].includes(body.op)||(body.op==='load'&&!!body.inspectId)
@@ -172,7 +173,10 @@ export default async function business(req,res){
         await acknowledge(sql,key,version,id)
         return {mediaId:id}
       }
-      if(expense){
+      if(bug){
+        check(key,400)
+        bugAction(db,me,body)
+      }else if(expense){
         check(key,400)
         if(body.mediaId){
           const proof=await sql`select id from applepai_ops.media where id=${body.mediaId} and owner_id=${user.id} and folder='expenses'`

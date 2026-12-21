@@ -767,6 +767,12 @@ export function Projects() {
               }
               status={(late(p) ? 'Overdue · ' : '') + p.status}
             >
+              {remote?.bug&&!p.selfDevelopment&&['Submitted','Completed'].includes(p.status)&&
+                <button onClick={()=>form('Report bug · '+p.name,[
+                  ['title','Bug title','text','',{maxLength:120}],
+                  ['description','What happened and how to reproduce it','textarea','',{maxLength:2000,placeholder:'Include the screen, steps and expected result. Leave out passwords and customer contact details.'}]
+                ],values=>remote.bug({...values,action:'report',id:p.id,developer:p.developer}),
+                  'Send to '+(by(people,p.developer)?.name||'developer'))}>Report bug</button>}
               <VaultPanel remote={remote} id={p.id}/>
               {p.selfDevelopment&&['New assignment','In progress','Revision requested'].includes(p.status)&&
               <button onClick={()=>form('Submit my development', [['live','Live URL','url'],['notes','Completion notes','textarea']],v=>commit('Self development submitted',()=>{
@@ -800,6 +806,14 @@ export function Projects() {
                 </>
               )}
             </Info>
+            {!!p.bugs?.length&&<details>
+              <summary>Bugs · {p.bugs.filter(b=>!b.fixedAt).length} new · {p.bugs.filter(b=>b.fixedAt).length} fixed</summary>
+              {p.bugs.map(b=><div key={b.id}>
+                <Info title={b.title} sub={dateText(b.date)+' · '+b.stage+' project'} status={b.fixedAt?'Fixed':'New'}/>
+                <p style={{whiteSpace:'pre-wrap'}}>{b.description}</p>
+                {b.fixedAt&&<p style={{whiteSpace:'pre-wrap'}}>Fixed {dateText(b.fixedDate)} · {b.resolution}</p>}
+              </div>)}
+            </details>}
             <progress max="100" value={progress(p)} aria-label={p.name + ' progress'} />
             <details open={!!focus && (p.status === 'Submitted' || p.blockers.some(b => !b.closed))}>
               <summary>

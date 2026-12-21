@@ -220,7 +220,16 @@ export function merge(db,me,prefs,input){
   const admin=me.role==='Admin'
   const dev=me.role==='Developer'
   const section=dev?'d':'s'
-  if(admin)prefs.settings=input.a.settings
+  if(admin){
+    // Bug reports and resolutions can only change through the audited bug command.
+    const history=new Map(db.d.projects.filter(p=>p.bugs?.length).map(p=>[p.id,p.bugs]))
+    for(const p of input.d.projects){
+      check(same(history.get(p.id)??[],p.bugs??[]),403)
+      history.delete(p.id)
+    }
+    check(!history.size,403)
+    prefs.settings=input.a.settings
+  }
   else if(dev){
     next.d.profiles[me.id]=input.profiles[me.id]
     prefs.profiles=next.d.profiles

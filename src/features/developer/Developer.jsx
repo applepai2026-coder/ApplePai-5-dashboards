@@ -27,6 +27,7 @@ import {
 import { day, dateText, money } from '../distributor/data'
 import { storageKey, statuses, working, late, approvalDate, earningsReport, projectTab, developerSection, feeSummary, projectOrder } from './model'
 import Workspace, { path, ProjectCard } from './Workspace'
+import {BugLink,Bugs} from './Bugs'
 import './developer.css'
 
 const menu = [
@@ -201,8 +202,11 @@ export default function Developer({ preview, remote }) {
   const available=remote&&db.exampleProjects?.length>0
   const testing=available&&['overview','projects','earnings'].includes(section)&&(examples??!liveProjects.length)
   const projects=testing?db.exampleProjects:liveProjects
+  const reports=liveProjects.flatMap(project=>(project.bugs||[])
+    .filter(bug=>bug.fixedAt||project.status!=='Cancelled')
+    .map(bug=>({bug,project})))
   const heading = menu.find(m => m[2] === section)?.[0] ||
-    ({ settings: 'Profile', notifications: 'Notifications' }[section] || 'Overview')
+    ({ bugs:'Bugs', settings: 'Profile', notifications: 'Notifications' }[section] || 'Overview')
   const project = projects.find((p) => p.id === id)
   const current = projectTab(tab)==='Credentials' && project?.status!=='Submitted'?'Overview':projectTab(tab)
   useEffect(() => {
@@ -449,7 +453,10 @@ export default function Developer({ preview, remote }) {
                       <i /> {profile.available ? 'Available for projects' : 'Unavailable'}
                     </button>
                   </div>
-                  <Period value={range} change={period}/>
+                  <div className="dvPeriodRow">
+                    <Period value={range} change={period}/>
+                    <BugLink count={reports.filter(({bug})=>!bug.fixedAt).length}/>
+                  </div>
                   <OverviewStats projects={selectedProjects} visit={visit}
                     slide={slide} slideTo={slideTo}
                     earningsCard={<MoneyCard labels={['Total earnings','Pending amount','Paid amount']} values={[earnings.earned,earnings.pending,earnings.received]}/>}/>
@@ -458,7 +465,7 @@ export default function Developer({ preview, remote }) {
               ) : (
                 <>
                   <h1>{heading}</h1>
-                  {section === 'projects' ? board : section === 'deadlines' ? (
+                  {section === 'bugs' ? <Bugs reports={reports} remote={remote}/> : section === 'projects' ? board : section === 'deadlines' ? (
                     <Deadlines projects={projects}/>
                   ) : section === 'notifications' ? (
                     <>

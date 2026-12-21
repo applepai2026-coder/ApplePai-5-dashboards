@@ -164,3 +164,33 @@ export function handover(db,me,body){
   project.handover={links,owner:field(body.owner),date:businessDate(),by:me.id}
   project.events.unshift({date:businessDate(),time:Date.now(),text:'On-site setup and handover confirmed · '+project.handover.owner})
 }
+
+/** Stored with the project so assignment, access and updates stay in sync. */
+export function bugAction(db,me,body){
+  // assemble shares row bodies with sync's comparison snapshot.
+  const index=db.d.projects.findIndex(project=>project.id===body.id)
+  const p=structuredClone(db.d.projects[index])
+  check(p&&!p.selfDevelopment,403)
+  const date=businessDate()
+  const time=Date.now()
+  let text
+  if(body.action==='report'){
+    check(me.role==='Admin',403)
+    check(['Submitted','Completed'].includes(p.status),409)
+    const developer=by(db.a.users,p.developer)
+    check(developer?.role==='Developer'&&developer.status==='Active'&&body.developer===p.developer,409)
+    const title=field(body.title,120),description=field(body.description,2000)
+    const bugs=p.bugs??=[]
+    check(!bugs.some(b=>!b.fixedAt&&b.title===title&&b.description===description),409)
+    bugs.unshift({id:randomUUID(),title,description,reportedAt:time,date,stage:p.status,reportedBy:me.id})
+    text='Bug reported · '+title
+  }else{
+    check(body.action==='fix'&&me.role==='Developer'&&me.id===p.developer,403)
+    const bug=by(p.bugs||[],body.bugId)
+    check(bug&&!bug.fixedAt&&p.status!=='Cancelled',409)
+    Object.assign(bug,{resolution:field(body.resolution,1000),fixedAt:time,fixedDate:date,fixedBy:me.id})
+    text='Bug fixed · '+bug.title
+  }
+  p.events.unshift({date,time,text})
+  db.d.projects[index]=p
+}
