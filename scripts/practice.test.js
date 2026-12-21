@@ -41,3 +41,13 @@ test('developer test projects are editable and resolving one bug preserves its s
  run('Developer',{op:'bug',id:project.id,action:'fix',bugId:bug.id,resolution:'Retested.'})
  assert.equal(run('Developer').projects.find(p=>p.id===project.id).bugs.filter(b=>!b.fixedAt).length,2)
 })
+
+test('workspace startup binds the member and session to the correct audit columns',async()=>{
+  const {recordSignIn}=await import('../server/security.js')
+  const session=crypto.randomUUID()
+  const writes=[]
+  const sql=(_strings,...values)=>writes.push(values)
+  for(const id of Object.values(ids))await recordSignIn(sql,id,session)
+  assert.deepEqual(writes,Object.values(ids).map(id=>[id,id,'Signed in',false,session]))
+  assert.throws(()=>recordSignIn(sql,ids.Developer,undefined),{status:401})
+})

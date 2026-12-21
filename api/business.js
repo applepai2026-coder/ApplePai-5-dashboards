@@ -14,7 +14,7 @@ import {assemble,scope,merge,check} from '../server/domain.js'
 
 import {managedMember,issuePassword,changePassword} from '../server/access.js'
 import {loginAlias} from '../src/features/mobile.js'
-import {sessionState,recordAccess,accountInfo,accessChanges} from '../server/security.js'
+import {sessionState,recordAccess,recordSignIn,accountInfo,accessChanges} from '../server/security.js'
 import {readRecords,sync} from '../server/records.js'
 import {writeKey,receipt,acknowledge} from '../server/receipts.js'
 let pool
@@ -83,10 +83,12 @@ export default async function business(req,res){
       if(practice && !['load','project','bug','save'].includes(body.op))check(false,403)
       const canPractice=(practice||['save','project','expense','load','bug'].includes(body.op))&&['Developer','Partner','Distributor'].includes(me.role) &&
         !!(await sql`select 1 from applepai_ops.practice where name='dashboard-tests' and members->>${me.role}::text=${me.id}`).length
+      if(practice)check(canPractice,403)
+      if(body.op==='load'&&body.start){
+        await recordSignIn(sql,me.id,claims.session_id)
+      }
       if(practice){
-        check(canPractice,403)
         const [test]=await sql`select state from applepai_ops.practice where name='dashboard-tests'`
-        if(body.op==='load'&&body.start)await recordAccess(sql,me.id,'Signed in',false,claims.session_id)
         const writing=body.op!=='load'&&!replay
         if(writing){
           validate(body)
@@ -129,9 +131,6 @@ export default async function business(req,res){
         await recordAccess(sql,me.id,me.id,'Password changed',true)
         await log('Password changed')
         return {changed:true}
-      }
-      if(body.op==='load'&&body.start){
-        await recordAccess(sql,me.id,me.id,'Signed in',false,claims.session_id)
       }
       if(['accountInfo','endSessions'].includes(body.op)){
         const target=body.target===me.id?me:managedMember(db,me,body.target)

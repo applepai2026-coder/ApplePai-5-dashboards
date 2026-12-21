@@ -234,7 +234,7 @@ export default function Business({role,children}){
       try{const result=await request({op:'download',mediaId});window.location.assign(result.url)}catch{}
     }
   }
-  const controls=session&&<><button disabled={busy} onClick={refresh}>Refresh</button><button onClick={()=>client.auth.signOut({scope:'local'})}>Sign out</button></>
+  const controls=session&&<>{practice.current&&<button disabled={busy} onClick={()=>location.assign('/'+role.toLowerCase())}>Return to live data</button>}<button disabled={busy} onClick={refresh}>Refresh</button><button onClick={()=>client.auth.signOut({scope:'local'})}>Sign out</button></>
   if(!snapshot)return <AccessScreen key={String(change)} {...{change,role,submit,busy,message,session,controls}} configured={!!client}>
     {mfa&&<AdminVerification key={mfa} auth={client.auth} mode={mfa} onVerified={start} onExit={()=>client.auth.signOut({scope:'local'})}/>}
   </AccessScreen>

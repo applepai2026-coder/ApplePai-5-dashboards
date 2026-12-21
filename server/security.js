@@ -6,6 +6,11 @@ export async function recordAccess(sql,actor,subject,action,end=false,session=nu
     values(${actor},${subject},${action},${end},${session}) on conflict do nothing`
 }
 
+export function recordSignIn(sql,memberId,sessionId){
+  check(typeof memberId==='string'&&typeof sessionId==='string',401)
+  return recordAccess(sql,memberId,memberId,'Signed in',false,sessionId)
+}
+
 // Check the session as well as the verified JWT. A refreshed token must not
 // restore an old session after a suspension, role change or password reset.
 export async function sessionState(sql,user,claims,me){
