@@ -1,19 +1,19 @@
-.desk :is(.dsPortfolio,.dsQueue,.dsCard,.dsGrid,.dsChoice){display:grid;min-width:0;gap:14px;grid-template-columns:minmax(0,1fr);align-content:start}
-.desk .dsPortfolio{gap:18px;--project-accent:var(--accent);container-type:inline-size}
-.desk .dsBetween,.desk .dsPeriod,.desk .dsButtons,.desk .dsModes,.desk .dsContact,.desk .dsPerson,.desk .dsReady,.desk .dsDots,.desk .dsBadge,.desk .dsMap{display:flex;align-items:center;gap:8px;min-width:0}
-.desk .dsBetween,.desk .dsPeriod{justify-content:space-between;flex-wrap:wrap}
-.desk .dsBetween.dsHead{flex-wrap:nowrap}
-.desk .dsReady,.desk .dsBadge,.desk .dsContact a,.desk .dsPerson>span{background:var(--tint);color:var(--accent);border-radius:14px;font-size:12px;font-weight:650;padding:7px 11px}
-.desk .dsReady{min-height:44px;border:1px solid var(--edge);background:var(--surface);box-shadow:0 3px 10px #220c6508;gap:5px}
-.desk .dsReady b{background:var(--accent);color:white;border-radius:20px;padding:2px 7px}
-.desk .dsPortfolio .pjTabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding:3px 1px;scroll-padding:4px}
-.desk .dsPortfolio .pjTabs button{flex:none;font-size:13px;min-height:41px}
-.desk .dsPeriod label{display:flex;flex-direction:row;align-items:center;gap:4px;background:var(--surface);padding:0 8px;color:var(--accent);border-radius:14px;border:1px solid var(--edge);min-width:0}
-.desk .dsPeriod :is(input,select){max-width:146px;background:none;border:none;min-height:42px;padding:0 2px;font-size:13px;color:var(--ink);width:auto}
-.desk .dsHero{color:white;position:relative;isolation:isolate;background:linear-gradient(125deg,#321593 0%,#5032c5 55%,#8658ec 108%);border-radius:26px;box-shadow:inset 0 1px 0 #ffffff45,0 4px 9px #3115800d,0 14px 32px #35179920;overflow:hidden}
+:is(.desk,.partner) :is(.dsPortfolio,.dsQueue,.dsCard,.dsGrid,.dsChoice){display:grid;min-width:0;gap:14px;grid-template-columns:minmax(0,1fr);align-content:start}
+:is(.desk,.partner) .dsPortfolio{gap:18px;--project-accent:var(--accent);container-type:inline-size}
+:is(.desk,.partner) .dsBetween,:is(.desk,.partner) .dsPeriod,:is(.desk,.partner) .dsButtons,:is(.desk,.partner) .dsModes,:is(.desk,.partner) .dsContact,:is(.desk,.partner) .dsPerson,:is(.desk,.partner) .dsReady,:is(.desk,.partner) .dsDots,:is(.desk,.partner) .dsBadge,:is(.desk,.partner) .dsMap{display:flex;align-items:center;gap:8px;min-width:0}
+:is(.desk,.partner) .dsBetween,:is(.desk,.partner) .dsPeriod{justify-content:space-between;flex-wrap:wrap}
+:is(.desk,.partner) .dsBetween.dsHead{flex-wrap:nowrap}
+:is(.desk,.partner) .dsReady,:is(.desk,.partner) .dsBadge,:is(.desk,.partner) .dsContact a,:is(.desk,.partner) .dsPerson>span{background:var(--tint);color:var(--accent);border-radius:14px;font-size:12px;font-weight:650;padding:7px 11px}
+:is(.desk,.partner) .dsReady{min-height:44px;border:1px solid var(--edge);background:var(--surface);box-shadow:0 3px 10px #220c6508;gap:5px}
+:is(.desk,.partner) .dsReady b{background:var(--accent);color:white;border-radius:20px;padding:2px 7px}
+:is(.desk,.partner) .dsPortfolio .pjTabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding:3px 1px;scroll-padding:4px}
+:is(.desk,.partner) .dsPortfolio .pjTabs button{flex:none;font-size:13px;min-height:41px}
+:is(.desk,.partner) .dsPeriod label{display:flex;flex-direction:row;align-items:center;gap:4px;background:var(--surface);padding:0 8px;color:var(--accent);border-radius:14px;border:1px solid var(--edge);min-width:0}
+:is(.desk,.partner) .dsPeriod :is(input,select){max-width:146px;background:none;border:none;min-height:42px;padding:0 2px;font-size:13px;color:var(--ink);width:auto}
+:is(.desk,.partner) .dsHero{color:white;position:relative;isolation:isolate;background:linear-gradient(125deg,#321593 0%,#5032c5 55%,#8658ec 108%);border-radius:26px;box-shadow:inset 0 1px 0 #ffffff45,0 4px 9px #3115800d,0 14px 32px #35179920;overflow:hidden}
 .dsHero:before{content:'';position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse 56% 110% at 99% -8%,transparent 0 16px,#ffffff12 17px,transparent 18px),radial-gradient(circle at 80% 120%,#ae84ff66,transparent 49%);mask-image:linear-gradient(90deg,transparent 15%,black)}
-.desk .dsHero small,.desk .dsHero strong{color:white}
-.desk .dsHero small{opacity:.93;font-weight:550}
+:is(.desk,.partner) .dsHero small,:is(.desk,.partner) .dsHero strong{color:white}
+:is(.desk,.partner) .dsHero small{opacity:.93;font-weight:550}
 .dsRail{display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain}
 .dsRail>*{box-sizing:border-box;flex:none;width:100%;min-width:0;scroll-snap-align:start;padding:clamp(17px,3cqw,28px);display:grid;gap:12px}
 .dsNumbers{grid-template-columns:1fr 1fr}
@@ -21,11 +21,11 @@
 .dsNumbers strong{display:block;line-height:1.25;font-size:clamp(19px,3.5cqw,28px);letter-spacing:-.04em;overflow-wrap:anywhere}
 .dsNumbers>div:first-child strong{font-size:clamp(32px,5cqw,42px)}
 .dsNumbers>div:nth-child(even){border-right:1px solid #ffffff36}
-.desk .dsDots{justify-content:center;margin:-10px 0 3px;gap:0}
-.desk .dsHero button{color:white;display:flex;justify-content:center;align-items:center;min-width:32px;min-height:36px;background:transparent;border:0}
+:is(.desk,.partner) .dsDots{justify-content:center;margin:-10px 0 3px;gap:0}
+:is(.desk,.partner) .dsHero button{color:white;display:flex;justify-content:center;align-items:center;min-width:32px;min-height:36px;background:transparent;border:0}
 .dsDots i{display:block;width:7px;height:7px;border-radius:10px;background:#ffffff70;transition:width .25s}
 .dsDots [aria-pressed=true] i{width:24px;background:white}
-.desk .dsCounts button{border-top:1px solid #ffffff38;justify-content:flex-start;gap:8px;font-weight:550}
+:is(.desk,.partner) .dsCounts button{border-top:1px solid #ffffff38;justify-content:flex-start;gap:8px;font-weight:550}
 .dsCounts b{margin-left:auto;font-size:22px}
 .dsChart{font-variant-numeric:tabular-nums;min-width:0}
 .dsChart strong,.dsCounts strong{font-size:18px;letter-spacing:-.03em}
@@ -40,52 +40,52 @@
 .dsBars i+i{background:#15a58e}
 .dsHero .dsBars i+i{background:#82f3dd}
 .dsQueue{scroll-margin-top:85px}
-.desk .dsQueue h2{font-size:20px}
-.desk .dsSub .pjTabs{background:var(--tint);border-radius:17px;padding:4px}
-.desk .dsSub .pjTabs button{flex:1 0 auto;background:none;box-shadow:none;border:0}
-.desk .dsSub .pjTabs button[aria-pressed=true]{background:var(--surface);color:var(--accent);box-shadow:0 2px 6px #32159212}
-.desk .dsSub .pjTabs i{display:none}
-.desk .dsCard,.desk .dsModes button,.desk .dsEmpty,.desk .dsSite{background:var(--surface);border:1px solid var(--edge);border-radius:21px;box-shadow:0 2px 4px #22146804,0 9px 25px #22146808;padding:17px;text-align:left;color:var(--ink);overflow-wrap:anywhere}
-.desk .dsCard h3{margin:0;font-size:17px;max-width:100%}
-.desk .dsContact a,.desk .dsPerson>span{display:grid;place-items:center;width:42px;height:42px;padding:0}
-.desk .dsContact a:first-child{background:#15aa8419;color:#08815f}
-.desk .dsMap,.desk .dsBy,.desk .dsPerson b{color:var(--accent);font-weight:680}
-.desk .dsMap{font-size:13px;width:fit-content}
-.desk .dsPerson{text-align:left;flex:1;overflow-wrap:anywhere;background:none;padding:0;border:0;color:var(--ink)}
+:is(.desk,.partner) .dsQueue h2{font-size:20px}
+:is(.desk,.partner) .dsSub .pjTabs{background:var(--tint);border-radius:17px;padding:4px}
+:is(.desk,.partner) .dsSub .pjTabs button{flex:1 0 auto;background:none;box-shadow:none;border:0}
+:is(.desk,.partner) .dsSub .pjTabs button[aria-pressed=true]{background:var(--surface);color:var(--accent);box-shadow:0 2px 6px #32159212}
+:is(.desk,.partner) .dsSub .pjTabs i{display:none}
+:is(.desk,.partner) .dsCard,:is(.desk,.partner) .dsModes button,:is(.desk,.partner) .dsEmpty,:is(.desk,.partner) .dsSite{background:var(--surface);border:1px solid var(--edge);border-radius:21px;box-shadow:0 2px 4px #22146804,0 9px 25px #22146808;padding:17px;text-align:left;color:var(--ink);overflow-wrap:anywhere}
+:is(.desk,.partner) .dsCard h3{margin:0;font-size:17px;max-width:100%}
+:is(.desk,.partner) .dsContact a,:is(.desk,.partner) .dsPerson>span{display:grid;place-items:center;width:42px;height:42px;padding:0}
+:is(.desk,.partner) .dsContact a:first-child{background:#15aa8419;color:#08815f}
+:is(.desk,.partner) .dsMap,:is(.desk,.partner) .dsBy,:is(.desk,.partner) .dsPerson b{color:var(--accent);font-weight:680}
+:is(.desk,.partner) .dsMap{font-size:13px;width:fit-content}
+:is(.desk,.partner) .dsPerson{text-align:left;flex:1;overflow-wrap:anywhere;background:none;padding:0;border:0;color:var(--ink)}
 .dsPerson>span{flex:none}
 .dsPerson>div{min-width:0}
-.desk .dsSplit,.desk .dsChoice,.desk .dsStats>div{background:var(--warm);border-radius:14px;padding:12px;font-size:13px}
-.desk .dsButtons{flex-wrap:wrap}
-.desk .dsButtons>button,.desk .dsButtons>.pjActions,.desk .dsModes button{flex:1 1 auto;min-height:44px;border-radius:14px;white-space:normal;justify-content:center;font-weight:600}
-.desk .dsButtons>button:not(.primaryD){background:var(--tint);color:var(--accent)}
-.desk .dsButtons>.pjActions>*{flex:1 1 auto}
-.desk .dsModes button{display:flex;align-items:center;gap:8px;min-height:58px}
-.desk .dsModes button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--tint)}
-.desk .dsStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
-.desk .dsStats b{font-size:18px;letter-spacing:-.03em}
-.desk .dsEmpty{display:grid;gap:8px;justify-items:center;padding:28px;color:var(--muted);font-weight:500}
-.desk .dsSite{margin:6px 0;padding:14px;border-radius:15px;background:var(--tint)}
-.desk .dsSite p{font-size:13px;line-height:1.55;margin:6px 0 10px}
-.desk .dsSite .pjActions>*{width:100%;justify-content:flex-start;background:var(--surface)}
+:is(.desk,.partner) .dsSplit,:is(.desk,.partner) .dsChoice,:is(.desk,.partner) .dsStats>div{background:var(--warm);border-radius:14px;padding:12px;font-size:13px}
+:is(.desk,.partner) .dsButtons{flex-wrap:wrap}
+:is(.desk,.partner) .dsButtons>button,:is(.desk,.partner) .dsButtons>.pjActions,:is(.desk,.partner) .dsModes button{flex:1 1 auto;min-height:44px;border-radius:14px;white-space:normal;justify-content:center;font-weight:600}
+:is(.desk,.partner) .dsButtons>button:not(.primaryD){background:var(--tint);color:var(--accent)}
+:is(.desk,.partner) .dsButtons>.pjActions>*{flex:1 1 auto}
+:is(.desk,.partner) .dsModes button{display:flex;align-items:center;gap:8px;min-height:58px}
+:is(.desk,.partner) .dsModes button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--tint)}
+:is(.desk,.partner) .dsStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+:is(.desk,.partner) .dsStats b{font-size:18px;letter-spacing:-.03em}
+:is(.desk,.partner) .dsEmpty{display:grid;gap:8px;justify-items:center;padding:28px;color:var(--muted);font-weight:500}
+:is(.desk,.partner) .dsSite{margin:6px 0;padding:14px;border-radius:15px;background:var(--tint)}
+:is(.desk,.partner) .dsSite p{font-size:13px;line-height:1.55;margin:6px 0 10px}
+:is(.desk,.partner) .dsSite .pjActions>*{width:100%;justify-content:flex-start;background:var(--surface)}
 .desk.dDialog:has(.dsPortfolio,.dsGrid){width:min(620px,100%);overflow-x:hidden}
 .desk.dDialog .dsPortfolio{margin-top:18px}
 .desk.dDialog .dsCard{padding:13px}
-.desk .dsPortfolio [role=alert]{color:var(--ink);font-weight:600}
-@container(min-width:680px){.desk .dsGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.dsNumbers{grid-template-columns:1.3fr 1fr 1fr;align-items:center}.dsNumbers>div:first-child{grid-row:1/3;grid-column:1;border:0}.dsRail>*{min-height:240px}}
-@container(max-width:360px){.desk .dsPeriod .pjTabs button{padding-inline:9px;font-size:12px}.desk .dsPeriod input{max-width:126px}.desk .dsPeriod label svg{display:none}.desk .dsButtons button{font-size:12px;padding-inline:10px}.desk .dsCard{padding:12px}.desk .dsHero small{font-size:11px}}
+:is(.desk,.partner) .dsPortfolio [role=alert]{color:var(--ink);font-weight:600}
+@container(min-width:680px){:is(.desk,.partner) .dsGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.dsNumbers{grid-template-columns:1.3fr 1fr 1fr;align-items:center}.dsNumbers>div:first-child{grid-row:1/3;grid-column:1;border:0}.dsRail>*{min-height:240px}}
+@container(max-width:360px){:is(.desk,.partner) .dsPeriod .pjTabs button{padding-inline:9px;font-size:12px}:is(.desk,.partner) .dsPeriod input{max-width:126px}:is(.desk,.partner) .dsPeriod label svg{display:none}:is(.desk,.partner) .dsButtons button{font-size:12px;padding-inline:10px}:is(.desk,.partner) .dsCard{padding:12px}:is(.desk,.partner) .dsHero small{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.dsDots i{transition:none}}
 
-.desk .dsPortfolio .pjTabs{width:100%;margin:0;box-sizing:border-box}
-.desk .dsPeriod{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-.desk .dsPeriod .pjTabs button{flex:1;min-width:0;padding-inline:5px}
-.desk .dsPeriod .pjTabs{max-width:320px}
-.desk .dsPeriod label{margin:0}
-.desk .dsPortfolio .dsHero{box-sizing:border-box}
-.desk .dsCard :is(.dsButtons,.dsBetween,.dsPerson,.dsContact,.dsMap){max-width:100%}
-.desk .dsCard .dsPerson{flex:1 1 140px}
-.desk .dsSub .pjTabs button[aria-pressed=true] span{background:var(--tint);color:var(--accent)}
+:is(.desk,.partner) .dsPortfolio .pjTabs{width:100%;margin:0;box-sizing:border-box}
+:is(.desk,.partner) .dsPeriod{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+:is(.desk,.partner) .dsPeriod .pjTabs button{flex:1;min-width:0;padding-inline:5px}
+:is(.desk,.partner) .dsPeriod .pjTabs{max-width:320px}
+:is(.desk,.partner) .dsPeriod label{margin:0}
+:is(.desk,.partner) .dsPortfolio .dsHero{box-sizing:border-box}
+:is(.desk,.partner) .dsCard :is(.dsButtons,.dsBetween,.dsPerson,.dsContact,.dsMap){max-width:100%}
+:is(.desk,.partner) .dsCard .dsPerson{flex:1 1 140px}
+:is(.desk,.partner) .dsSub .pjTabs button[aria-pressed=true] span{background:var(--tint);color:var(--accent)}
 .desk.dDialog:has(.dsPortfolio,.dsGrid){max-width:100vw;box-sizing:border-box}
-.desk .dsPortfolio .dsButtons .dBtn{padding-inline:10px}
-.desk .dsPortfolio .dsContact{flex-shrink:0}
-.desk .dsPeriod .pjTabs button{font-size:12px}
-@container(max-width:310px){.desk .dsPeriod label{padding:0 4px}.desk .dsPeriod input{font-size:12px;width:116px}.desk .dsPeriod .pjTabs button{font-size:11px}.desk .dsHead h1{font-size:23px}.desk .dsReady{padding-inline:7px}}
+:is(.desk,.partner) .dsPortfolio .dsButtons .dBtn{padding-inline:10px}
+:is(.desk,.partner) .dsPortfolio .dsContact{flex-shrink:0}
+:is(.desk,.partner) .dsPeriod .pjTabs button{font-size:12px}
+@container(max-width:310px){:is(.desk,.partner) .dsPeriod label{padding:0 4px}:is(.desk,.partner) .dsPeriod input{font-size:12px;width:116px}:is(.desk,.partner) .dsPeriod .pjTabs button{font-size:11px}:is(.desk,.partner) .dsHead h1{font-size:23px}:is(.desk,.partner) .dsReady{padding-inline:7px}}

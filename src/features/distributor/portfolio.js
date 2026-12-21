@@ -4,7 +4,7 @@ import {paise} from '../financeRules.js'
 export const buckets=['Non-assigned projects','Assigned projects','Started projects','Ready for payment','Completed projects','Paid projects','Rejected projects']
 export const labels=['Your total earning','Your pending','Partners pending','Your paid','Partners paid','Your net profit']
 
-export function portfolio(db){
+export function portfolio(db,personal=false){
  const teams=new Map(db.teams.map(t=>[t.id,t]))
  const reps=new Map(db.partners.map(p=>[p.id,p]))
  const proofs=db.finance?.proofTotals||{}
@@ -14,8 +14,8 @@ export function portfolio(db){
   const rep=reps.get(sale?.partner||task?.partner||visit?.partner||l.seller)
   const started=l.saleStarted||task?.status==='In progress'||stage>1
   const waiting=l.awaitingAssignment??(!rep&&!task&&!started&&l.source==='Website')
-  const proved=p&&proofs[p.id+'Distributor']>=paise(p.amount)&&(!p.partnerAmount||proofs[p.id+'Partner']>=paise(p.partnerAmount))
-  const settled=p&&sale?.paidAt&&!p.lockReason&&p.paid>=p.amount&&p.partnerPaid>=p.partnerAmount
+  const proved=p&&(personal?proofs[p.id+'Partner']>=paise(p.partnerAmount):proofs[p.id+'Distributor']>=paise(p.amount)&&(!p.partnerAmount||proofs[p.id+'Partner']>=paise(p.partnerAmount)))
+  const settled=p&&sale?.paidAt&&!p.lockReason&&(personal||p.paid>=p.amount)&&p.partnerPaid>=p.partnerAmount
   const bucket=l.rejectedAt?6:sale?.captured?(settled&&proved?5:4):sale?3:started?2:waiting||stage===0?0:1
   const status=l.rejectedAt?'Rejected':sale?.captured?(bucket===5?'Paid':settled?'Proof pending':'Completed'):
     sale?.paidAt?'Manual payment confirmed':stage===6?'Ready for payment':sale?'Awaiting approval':

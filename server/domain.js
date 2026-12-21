@@ -41,8 +41,8 @@ export function scope(db,me,prefs){
     result.profile={organization:owner?.name||'ApplePai',email:owner?.email||''}
   }
   result.finance=personalFinance(db,me)
-  if(!partner){
-    const items=new Set(result.payments.flatMap(p=>[p.id+'Partner',p.id+'Distributor']))
+  {
+    const items=new Set(result.payments.flatMap(p=>partner?[p.id+'Partner']:[p.id+'Partner',p.id+'Distributor']))
     result.finance.proofTotals={}
     for(const transfer of db.a.payouts){
       if(!items.has(transfer.item)||(!transfer.mediaId&&transfer.amount>0))continue

@@ -78,3 +78,19 @@ test('Distributor can activate and manage only a partner within their team',()=>
  input.partners[0].team='other'
  assert.throws(()=>merge(db,dist,{},input))
 })
+
+test('Partner paid status depends only on personal payout and proof',()=>{
+ const db=fixture()
+ const personal=()=>portfolio(scope(db,rep,{}),true)
+ assert.deepEqual(personal(),[])
+ act(db,dist,'assign',{seller:'p',team:'t',date:today})
+ const lead=db.s.leads[0].id
+ db.s.deals.push({lead,id:'sale',status:'Approved',partner:'p',team:'t',paidAt:today,captured:true})
+ db.s.payments.push({id:'split',sale:'sale',lead,partner:'p',team:'t',direct:true,amount:3000,partnerAmount:7000,earnedAt:today,eligible:3000,partnerEligible:7000,paid:0,partnerPaid:7000})
+ assert.equal(personal()[0].bucket,4)
+ db.a.payouts.push({item:'splitPartner',amount:7000,mediaId:'proof'})
+ assert.equal(personal()[0].bucket,5)
+ assert.equal(cards(db)[0].bucket,4)
+ db.a.payouts.push({item:'splitDistributor',amount:3000,mediaId:'other'})
+ assert.deepEqual(scope(db,rep,{}).finance.proofTotals,{splitPartner:700000})
+})
