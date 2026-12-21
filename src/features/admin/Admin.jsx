@@ -52,7 +52,7 @@ const areas = {
   sales: { sales: ['Pipeline', Sales], leads: ['Enquiries & leads', Leads] },
   projects: { projects: ['All projects', Projects] },
   finance: {
-    finance: ['Reports', Finance], invoices: ['Invoices', Invoices],
+    finance: ['Overview', Finance], invoices: ['Invoices', Invoices],
     commissions: ['Payouts', Commissions], expenses: ['Expenses', Expenses],
   },
   settings: {
@@ -438,7 +438,7 @@ export default function Admin({remote}) {
                     .join('')}
                 </button>
               </div>
-              <main className="acBody" data-page={page} key={page}>
+              <main className={area==='finance'?'acBody afDesk':'acBody'} data-page={page} key={page}>
                 {area !== 'overview' && <h1>{title}</h1>}
                 {page==='settings'&&remote?.account}
                 {sections.length > 1 && (

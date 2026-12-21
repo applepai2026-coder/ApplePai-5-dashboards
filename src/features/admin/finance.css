@@ -1,0 +1,39 @@
+.adminApp .afDesk{font-variant-numeric:tabular-nums;min-width:0}
+.afDesk>*{min-width:0;max-width:100%}
+.afDesk .acSections .acTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;border:none;background:transparent;padding:0}
+.adminApp .afDesk .acSections .acTabs button{min-width:0;padding-inline:3px;font-size:clamp(11px,2.9vw,14px)}
+.afTop{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:12px 0 24px}
+.afTop .ahHero,.afTop .afQueue{min-width:0}
+.afDesk .ahAmount,.afDesk .ahAmounts b{overflow-wrap:anywhere}
+.afDesk .afPeriod,.afDesk .afBreakdown{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0}
+.afPeriod .pjPeriod{margin:0;max-width:100%;min-width:0}
+.afPeriod input{min-width:0}
+.adminApp .afDesk .afQueue{display:grid;grid-template-columns:minmax(0,1fr);padding:12px 18px;align-content:center;box-shadow:0 6px 25px -12px #15398624,inset 0 1px #ffffff12}
+.afQueue h3{margin:4px 0 10px}
+.adminApp .afDesk .afQueue button{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px;border-radius:0;border:0;border-top:1px solid var(--edge);background:none;box-shadow:none;padding:8px 0;min-height:44px;flex-wrap:wrap;color:var(--ink)}
+.afQueue button strong{color:var(--accent)}
+.afQueue button b{display:inline-block;min-width:22px;text-align:center;font-size:11px;border-radius:12px;padding:3px;background:var(--tint);color:var(--accent)}
+.adminApp .afDesk .afQueue button:hover{color:var(--accent)}
+.afDesk .afBreakdown span{flex:1;padding:14px;border:1px solid var(--edge);border-radius:18px;background:var(--surface);color:var(--muted);font-size:13px}
+.afBreakdown b{display:block;color:var(--ink);font-size:20px;letter-spacing:-.035em;margin-top:5px}
+.afDesk .pjTabs{margin:12px 0;max-width:100%}
+.afDesk .pjTabs button i{background:var(--gradient)}
+.afDesk .pjBalance{margin:16px 0}
+.adminApp .afDesk .pjMoney{background:radial-gradient(ellipse at 110% 125%,#48c6ff,transparent 56%),linear-gradient(115deg,#102881,#1748cc 60%,#2564f2);border-radius:24px}
+.afDesk .acActions :is(select,input){max-width:100%;min-width:0}
+.afDesk>.acActions{display:flex;flex-wrap:wrap}
+.adminApp .afDesk .acList{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:0;background:none;border:0;box-shadow:none;overflow:visible;margin-top:16px}
+.adminApp .afDesk .acItem{min-width:0;border:1px solid var(--edge);background:var(--surface);border-radius:22px;padding:18px;box-shadow:0 4px 16px -10px #10328722;overflow-wrap:anywhere}
+.afDesk .acInfo .acActions{flex-wrap:wrap}
+.afDesk .acItem button{min-height:42px}
+.afDesk .acCard summary{cursor:pointer;font-weight:620}
+.afDesk .fpStats{margin-block:16px}
+@media(min-width:1000px){.afTop{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr)}}
+@media(max-width:620px){
+ .adminApp .afDesk .acItem{padding:14px}
+ .afDesk>.acActions:not(.acTabs)>:is(select,button){flex:1 1 125px}
+ .adminApp .afDesk .acItem .acInfo{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+ .afDesk .acItem .acActions{justify-content:flex-start}
+ .afDesk .afBreakdown span{padding:11px}
+ .afDesk .ahAmounts b{font-size:16px}
+}

@@ -13,7 +13,7 @@ const bugCount = p => (p.bugs || []).filter(b=>!b.closedAt).length
 const names = ['Financial overview','Project overview','Business analytics']
 const colors = ['#fff','#ffc579','#62f3da']
 
-function Analytics({points,change}) {
+export function Analytics({points,change,caption}) {
   const [index, pick] = useState(null)
   const i = Math.min(index ?? points.length-1, points.length-1)
   const values = points.flatMap(p=>p.values)
@@ -22,7 +22,7 @@ function Analytics({points,change}) {
   const y = v=>77-71*(v-lo)/(hi-lo)
   return <div className="ahAnalytics">
     <strong>Business analytics</strong>
-    <small>Revenue {change>0?'+':''}{money(change)} vs previous {points.length===12?'year':'month'}</small>
+    <small>{caption||<>Revenue {change>0?'+':''}{money(change)} vs previous {points.length===12?'year':'month'}</>}</small>
     <div className="ahPlot">
       <svg viewBox="0 0 300 84" preserveAspectRatio="none" aria-hidden="true">
         {[6,41,77].map(v=><path key={v} d={'M0 '+v+'h300'} stroke="#ffffff36"/>)}
@@ -38,12 +38,26 @@ function Analytics({points,change}) {
 function Slides({period,lists,select}) {
   const {db} = useAdmin()
   const {stats:f,points,change} = useMemo(()=>periodStats(db,period),[db,period])
+  return <Carousel names={names}>{slide=><>
+      <div inert={slide!==0} className="ahSlide">
+        <strong>Total revenue <Wallet/></strong><div className="ahAmount">{money(f.settled)}</div>
+        <div className="ahAmounts">{[['Paid amount',f.payouts],['Pending amount',f.pending],['Project expenses',f.projectCosts],['Net profit',f.profit]].map(([label,value])=><div key={label}><small>{label}</small><b>{money(value)}</b></div>)}</div>
+      </div>
+      <div inert={slide!==1} className="ahSlide">
+        <strong>Project overview <small>All dates</small></strong>
+        <div className="ahNumbers">{['Unassigned','Started','Ready for payment','Development','Submitted','Delivered'].map(k=><button key={k} onClick={()=>select(k)}><small>{k}</small><b>{lists[k].length}</b></button>)}</div>
+      </div>
+      <div inert={slide!==2} className="ahSlide"><Analytics key={period} {...{points,change}}/></div>
+  </>}</Carousel>
+}
+
+export function Carousel({names,children}){
   const [slide,set] = useState(0)
   const reduced = useReducedMotion()
   const [paused,pause] = useState(false)
   const [busy,hold] = useState(false)
   const start = useRef()
-  const move = delta=>set(n=>(n+delta+3)%3)
+  const move = delta=>set(n=>(n+delta+names.length)%names.length)
   useEffect(()=>{
     if(paused||busy||reduced)return
     const timer=setInterval(()=>{if(!document.hidden)move(1)},5000)
@@ -61,15 +75,7 @@ function Slides({period,lists,select}) {
     }}
     onFocus={e=>{if(e.target.matches(':focus-visible, input'))pause(true)}}>
     <motion.div className="ahTrack" animate={{x:-slide*100+'%'}} initial={false} transition={reduced?{duration:0}:{type:'spring',stiffness:275,damping:32}}>
-      <div inert={slide!==0} className="ahSlide">
-        <strong>Total revenue <Wallet/></strong><div className="ahAmount">{money(f.settled)}</div>
-        <div className="ahAmounts">{[['Paid amount',f.payouts],['Pending amount',f.pending],['Project expenses',f.projectCosts],['Net profit',f.profit]].map(([label,value])=><div key={label}><small>{label}</small><b>{money(value)}</b></div>)}</div>
-      </div>
-      <div inert={slide!==1} className="ahSlide">
-        <strong>Project overview <small>All dates</small></strong>
-        <div className="ahNumbers">{['Unassigned','Started','Ready for payment','Development','Submitted','Delivered'].map(k=><button key={k} onClick={()=>select(k)}><small>{k}</small><b>{lists[k].length}</b></button>)}</div>
-      </div>
-      <div inert={slide!==2} className="ahSlide"><Analytics key={period} {...{points,change}}/></div>
+      {children(slide)}
     </motion.div>
     <div className="ahControls">
       <button aria-label="Previous slide" onClick={()=>move(-1)}><ChevronLeft/></button>
