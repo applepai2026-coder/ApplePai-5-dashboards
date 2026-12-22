@@ -2,6 +2,8 @@ import {useEffect,useState} from 'react'
 import {useSearchParams} from 'react-router-dom'
 import {useAdmin} from './ui'
 import {by,ledger} from './model'
+import {DesignPicker,DesignLink} from '../DesignPicker'
+import {designFor} from '../siteDesigns'
 import {Brief,Contact} from '../OwnerBrief'
 import OwnerActions from '../OwnerActions'
 import {moneyIN,quote} from '../ownerPricing'
@@ -55,6 +57,7 @@ function Record({o,access=false}){
  <small>{o.email||'Registration pending'} {o.registered_at&&' · '+new Date(o.registered_at).toLocaleDateString('en-IN')}</small>
  <Contact phone={lead?.phone}/>
  {plan&&<div>{plan.branches} · {plan.years} yr domain · {moneyIN(plan.total??sale.approvedTotal)} · {sale.paidAt?'Paid':o.approved_at?'Approved':'Awaiting review'}</div>}
+ {plan&&designFor(plan.designCode)&&<div><b>{designFor(plan.designCode).name} · {designFor(plan.designCode).code} · {moneyIN(plan.designFee??0)}</b><DesignLink design={designFor(plan.designCode)}/></div>}
  {outdated&&<strong>Ask the owner to resubmit at current prices before approving.</strong>}
  {o.confirmed_at&&!o.verified_at&&<b>Owner confirmed · Call to verify setup</b>}
  {o.needs_quote&&<b>Review support request</b>}
@@ -76,12 +79,16 @@ export function SalonOwners(){
  const rows=directory.owners.filter(o=>{
   if(!o.registered_at)return false
   const sale=by(db.s.deals,o.sale),lead=by(db.s.leads,sale?.lead)
-  if(!match({id:o.sale,email:o.email,name:lead?.name,phone:lead?.phone,owner:lead?.owner}))return false
+  if(!match({id:o.sale,design:o.plan&&designFor(o.plan.designCode)?.code,style:o.plan&&designFor(o.plan.designCode)?.name,email:o.email,name:lead?.name,phone:lead?.phone,owner:lead?.owner}))return false
   const recent=Date.now()-Date.parse(o.registered_at)<30*86400000
   return tab===options[0]?recent:tab===options[1]?!recent:tab===options[2]?!!sale?.paidAt:true
  })
  return <div className="odStack"><Tabs items={options} value={tab} select={select}/>
- {!directory.rates?<p>{directory.reload?'Loading owner accounts…':'Available in the live Admin workspace'}</p>:tab===options[3]?<Rates key={JSON.stringify(directory.rates)} rates={directory.rates}/>:<>
+ {!directory.rates?<p>{directory.reload?'Loading owner accounts…':'Available in the live Admin workspace'}</p>:tab===options[3]?<><Rates key={JSON.stringify(directory.rates)} rates={directory.rates}/>
+ <DesignPicker locked owners={directory.owners.map(o=>{
+ const sale=by(db.s.deals,o.sale)
+ return {...o,paid:sale?.paidAt&&!sale.paymentHold,salon:by(db.s.leads,sale?.lead)?.name}
+ })}/></>:<>
  {options.indexOf(tab)<2&&<small>{tab===options[0]?'Registered in the last 30 days':'Registered over 30 days ago'}</small>}
  {rows.map(o=><Record key={o.sale} o={o} access={tab===options[4]}/>)}
  {!rows.length&&<p>No matching owners</p>}</>}</div>

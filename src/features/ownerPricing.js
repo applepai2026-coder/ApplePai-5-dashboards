@@ -1,3 +1,4 @@
+import {designFor} from './siteDesigns.js'
 import {ranges,validPlan} from './ownerRules.js'
 export const defaults={domain:[800,1200,3000],large:20000}
 export const moneyIN=n=>n==null?'Quote required':'₹'+n.toLocaleString('en-IN')
@@ -7,8 +8,10 @@ export function validRates(r){
 }
 export function quote(p,r){
  if(!validPlan(p)||ranges.indexOf(p.branches)>2||!validRates(r))return null
+ const design=designFor(p.designCode)
+ if(!design)return null
  const domain=r.domain[p.years-1],database=[0,0,r.large][ranges.indexOf(p.branches)]
- return {years:p.years,branches:p.branches,domain,database,total:database===null?null:60000+domain+database}
+ return {years:p.years,branches:p.branches,domain,database,designCode:design.code,designFee:design.fee,total:60000+domain+database+design.fee}
 }
 export function deliveryStep(d){
  return d.confirmed?5:d.visit||d.setup?4:d.handover?3:d.status==='Completed'?2:d.status==='In progress'||d.status==='Submitted'?1:d.paid?0:-1

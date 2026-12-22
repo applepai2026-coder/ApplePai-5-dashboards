@@ -11,7 +11,7 @@ export function SalonSlides({ banners, desktop }: { banners: HeroBanner[]; deskt
     '(prefers-reduced-motion: reduce)': { duration: 0 }
   } })
   const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(reduced)
+  const [paused, setPaused] = useState(() => reduced() || new URLSearchParams(location.search).has("thumbnail"))
   const [dragging, setDragging] = useState(false)
   const [visible, setVisible] = useState(false)
   const root = useRef<HTMLElement>(null)

@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {designFor} from './siteDesigns'
 import {moneyIN} from './ownerPricing'
 import {appUrl} from '../pwa'
 
@@ -27,7 +28,7 @@ export default function OwnerActions({remote,sale,number}){
  <strong>{info.verified?'Handover verified':info.confirmed?'Owner confirmed · Call pending':info.setup?'Awaiting owner confirmation':info.delivered?'Ready for setup':info.approved?'Plan confirmed':info.registered?'Owner registered':'Awaiting registration'}</strong>
  {admin&&info.registered&&<>
  <span>{info.email}</span>
- {info.plan&&<><b>{info.plan.branches} · {info.plan.years} year domain</b>
+ {info.plan&&<><b>{info.plan.branches} · {info.plan.years} year domain · {designFor(info.plan.designCode)?.name} ({info.plan.designCode||"AP0001"}) · {moneyIN(info.plan.designFee||0)}</b>
  {!info.approved&&!!info.plan.total&&<button disabled={busy} onClick={()=>act('approve',{plan:info.plan})}>Confirm plan · {moneyIN(info.plan.total)}</button>}</>}
  {Object.entries(info.requirements).map(([key,text])=>text&&<div key={key}><b>{key}</b><p style={{whiteSpace:'pre-wrap'}}>{text}</p></div>)}
  {info.images.map((url,i)=><a href={url} key={i} target="_blank" rel="noreferrer">Salon photo {i+1}</a>)}

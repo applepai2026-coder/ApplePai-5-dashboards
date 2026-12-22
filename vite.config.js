@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite'
+import {siteBriefs} from './scripts/siteBriefs.js'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -16,6 +17,7 @@ function mountCRM(server) {
 
 export default defineConfig({
   plugins: [
+    siteBriefs(),
     {name:'version-offline-worker', apply:'build', async writeBundle({dir},bundle){
       const {appendFile}=await import('node:fs/promises')
       const entry=Object.values(bundle).find(file=>file.type==='chunk'&&file.isEntry)

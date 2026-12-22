@@ -107,7 +107,7 @@ export async function sellerPortal(sql,me,body,db,rows,log){
    check(!((await sql`select sale from applepai_ops.checkout where sale=${r.sale} and order_id is not null`).length),409)
    const [{rates}]=await sql`select rates from applepai_ops.owner_pricing where singleton`
    const total=quote(r.plan,rates)?.total
-   check(total&&total===r.plan.total&&deal.ownerRequired,409)
+   check(total&&total===r.plan.total&&deal.ownerRequired&&(!r.plan.designCode||quote(r.plan,rates).designFee===r.plan.designFee),409)
    invoice.amount=total
    deal.approvedTotal=total
    await notifyOwner(sql,r.sale,'Purchase approved · ₹'+total.toLocaleString('en-IN')+' due','Purchase')

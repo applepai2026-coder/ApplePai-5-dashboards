@@ -1,3 +1,4 @@
+import { DesignHero } from "../components/DesignHero";
 import { SalonSlides, BestsellerRail } from "../components/SalonSlides";
 import { clientTreatmentImage } from "../treatmentImage";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -260,7 +261,7 @@ export function HomePage() {
     : baseFeatured;
 
   // Sub-renderers to keep code DRY across Mobile Sticky Rollover and Desktop 2-Column Grid
-  const renderHeroBanner = (isDesktop: boolean) => <SalonSlides banners={displayBanners} desktop={isDesktop} />;
+  const renderHeroBanner = (isDesktop: boolean) => <DesignHero><SalonSlides banners={displayBanners} desktop={isDesktop} /></DesignHero>;
 
   const renderBookAService = (isDesktop: boolean) => (
     <div data-client-services

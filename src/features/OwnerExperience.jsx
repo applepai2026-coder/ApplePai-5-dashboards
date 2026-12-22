@@ -1,5 +1,7 @@
 import {useState,useEffect,useRef} from 'react'
 import {Bell,ChevronRight,Pause,Play,ChevronLeft,Phone,Check} from 'lucide-react'
+import {DesignPicker} from './DesignPicker'
+import {defaultCode} from './siteDesigns'
 import {ranges} from './ownerRules'
 import {quote,moneyIN,deliveryStep,steps} from './ownerPricing'
 export function Tracking({d}){
@@ -11,9 +13,11 @@ export function Tracking({d}){
 export function Purchase({d,save,busy}){
  const [branches,setBranch]=useState(ranges.slice(0,3).includes(d.plan?.branches)?d.plan.branches:ranges[0])
  const [years,setYear]=useState(d.plan?.years||0)
- const plan=d.approved?d.plan:quote({branches,years},d.rates)
+ const [choice,choose]=useState(d.plan?.designCode??defaultCode)
+ const designCode=d.approved?(d.plan?.designCode??defaultCode):choice
+ const plan=d.approved?d.plan:quote({branches,years,designCode},d.rates)
  const db=plan?.database??(branches===ranges[2]?d.rates.large:0)
- const unchanged=plan&&d.plan&&plan.total===d.plan.total&&plan.years===d.plan.years&&plan.branches===d.plan.branches
+ const unchanged=plan&&d.plan&&designCode===(d.plan.designCode??defaultCode)&&plan.total===d.plan.total&&plan.years===d.plan.years&&plan.branches===d.plan.branches
  return <>
  <div className="owCost"><strong>Salon CRM</strong><b>₹60,000</b></div>
  <small>Admin, Manager, Staff and Public website web apps</small>
@@ -26,6 +30,7 @@ export function Purchase({d,save,busy}){
  <div className="owCost">Supabase · first year<b>{db?moneyIN(db)+'/year':'Free'}</b></div>
  <div className="owCost">Cloudinary · 25 GB<b>Free</b></div><small>Monthly charges apply above 25 GB.</small>
  <div className="owCost">Hosting<b>Free</b></div></>}
+ <DesignPicker value={designCode} onSelect={choose} locked={!!d.approved}/>
  <div className="owCost"><strong>Subtotal</strong><h2>{d.approved?moneyIN(d.amount):plan?moneyIN(plan.total):'—'}</h2></div>
  {!d.approved&&<button className="owPrimary" disabled={busy||!plan||!!unchanged} onClick={()=>save('plan',plan)}>{unchanged?'Awaiting Admin approval':d.plan?'Update purchase request':'Send purchase request'}</button>}
  {d.approved&&!d.paid&&!d.review&&!d.captured&&<>
@@ -44,7 +49,7 @@ export function OwnerHero({d,notice,select}){
  <div className="owSlide" key={index}>{[
  <><h1>{notice||'Your workspace'}</h1>{recent&&<button onClick={()=>select(recent.page)}>{recent.text.slice(0,90)} <ChevronRight size={17}/></button>}</>,
  <><h1>Four apps, one salon</h1><span>Manage appointments, staff and billing. Let clients book through your public website.</span></>,
- <><h1>Salon CRM · ₹60,000</h1><button onClick={()=>select('Purchase')}>Choose domain and branch add-ons <ChevronRight size={16}/></button></>,
+ <><h1>Salon CRM · ₹60,000</h1><button onClick={()=>select('Purchase')}>Choose your design and add-ons <ChevronRight size={16}/></button></>,
  <><h1>Explore ApplePai</h1><div className="owTools"><button onClick={()=>open('#owner-demo')}>Start preview</button><button onClick={()=>open('#owner-guide')}>Watch CRM guide</button></div></>
  ][index]}</div>
  <div className="owTools"><button aria-label="Previous slide" onClick={()=>set((index+3)%4)}><ChevronLeft size={16}/></button>

@@ -84,7 +84,7 @@ function QR({role,link}){
  <a href={link} target="_blank" rel="noreferrer">{link}</a></article>
 }
 function receipt(d){
- const text=['ApplePai · Salon CRM','Invoice and payment receipt',d.id,d.salon,d.owner,d.plan.branches,d.plan.years+' year domain',...(d.plan.total?['CRM INR 60000','Domain INR '+d.plan.domain,'Supabase (first year) INR '+d.plan.database]:[]),'Total INR '+d.amount,'Paid '+d.paidAt,...d.receipts.map(r=>(r.test?'TEST ONLY · ':'')+r.date+' · INR '+r.amount+' · '+r.reference)].join('\n')
+ const text=['ApplePai · Salon CRM','Invoice and payment receipt',d.id,d.salon,d.owner,d.plan.branches,d.plan.years+' year domain',...(d.plan.total?['CRM INR 60000','Domain INR '+d.plan.domain,'Supabase (first year) INR '+d.plan.database]:[]),'Site design '+(d.plan.designCode||'AP0001')+' INR '+(d.plan.designFee||0),'Total INR '+d.amount,'Paid '+d.paidAt,...d.receipts.map(r=>(r.test?'TEST ONLY · ':'')+r.date+' · INR '+r.amount+' · '+r.reference)].join('\n')
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download='ApplePai-receipt.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
 }

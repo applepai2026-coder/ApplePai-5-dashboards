@@ -10,6 +10,21 @@ test('Owner pricing and payout gates',()=>{
  assert(canRelease(sale))
  assert(!canRelease({...sale,paymentHold:true}))
 })
+import {designs,defaultCode} from '../src/features/siteDesigns.js'
+test('Public site choices have stable IDs, server prices and legacy compatibility',()=>{
+ const p={years:2,branches:ranges[2]}
+ assert.equal(new Set(designs.map(d=>d.code)).size,6)
+ assert.equal(quote(p,defaults).designCode,defaultCode)
+ assert.equal(quote(p,defaults).total,81200)
+ for(const [i,d] of designs.entries()){
+  assert.match(d.code,/^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{6}$/)
+  assert(i?d.fee>=1000&&d.fee<=4000:d.fee===0)
+  const q=quote({...p,designCode:d.code,designFee:-1000,total:1},defaults)
+  assert.equal(q.total,81200+d.fee)
+  assert.equal(q.designFee,d.fee)
+ }
+ for(const designCode of ['BAD123',null,{},''])assert.equal(quote({...p,designCode},defaults),null)
+})
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {allowedStep,validPassword,validPlan,ranges,supportUntil} from '../src/features/ownerRules.js'
