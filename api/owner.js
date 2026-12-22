@@ -1,3 +1,5 @@
+import {notifyOwner,developmentNotice} from '../server/ownerUpdates.js'
+import {quote} from '../src/features/ownerPricing.js'
 import postgres from 'postgres'
 import {createClient} from '@supabase/supabase-js'
 import {randomUUID,createHash} from 'node:crypto'
@@ -35,6 +37,7 @@ async function onboarding(tx,b){
   check(!error,422)
   await tx`update applepai_ops.salon_owners set owner_id=${user.id},email=ticket_email,registered_at=coalesce(registered_at,now()),nonce=gen_random_uuid(),ticket_hash=null,ticket_uid=null,ticket_email=null,challenge=null where sale=${r.sale}`
   await changed(tx)
+  await notifyOwner(tx,r.sale,r.owner_id?'Password changed':'Welcome to ApplePai. Choose your CRM plan.',r.owner_id?'Account':'Purchase')
   return {saved:true}
  }
  const reset=b.reset===true
@@ -80,13 +83,21 @@ async function workspace(tx,b,user){
  const until=handover?supportUntil(handover.date):null
  if(b.op==='load'){
   const receipts=await tx`select body->>'date' date,body->>'reference' reference,body->>'amount' amount,body->'test' test from applepai_ops.records where kind='receipts' and body->>'invoice'=${r.sale} and body->>'status'='Verified'`
-  return {salon:r.lead.name,owner:r.lead.owner,id:r.sale,amount:r.invoice.amount,date:r.invoice.date,paid,paidAt:deal.paidAt,review:!!deal.paymentHold,captured:deal.captured,receipts,plan:r.plan,approved:r.approved_at,
+  const [{rates}]=await tx`select rates from applepai_ops.owner_pricing where singleton`
+  return {rates,notifications:r.notifications,readAt:r.read_at,visit:r.visit,salon:r.lead.name,owner:r.lead.owner,id:r.sale,amount:r.invoice.amount,date:r.invoice.date,paid,paidAt:deal.paidAt,review:!!deal.paymentHold,captured:deal.captured,receipts,plan:r.plan,approved:r.approved_at,
     online:enabled(),requirements:r.requirements,images:imageUrls(r),status:project?.status,handover,until,free:until&&businessDate()<until,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,
     tickets:r.tickets.map(t=>{const bug=project?.bugs?.find(x=>x.id===t.bug);return {...t,status:bug?.closedAt?'Resolved':bug?.fixedAt?'Under review':bug?'Assigned':t.paid?'Quote requested':'Reported'}})}
  }
  if(b.op==='plan'){
   check(!r.approved_at&&!paid&&validPlan(b),409)
-  await tx`update applepai_ops.salon_owners set plan=${tx.json({years:b.years,branches:b.branches})} where sale=${r.sale}`
+  const [{rates}]=await tx`select rates from applepai_ops.owner_pricing where singleton`
+  const plan=quote(b,rates)
+  check(plan&&plan.total===b.total&&!paid&&!deal.captured,409)
+  await tx`update applepai_ops.salon_owners set plan=${tx.json(plan)},activity_at=now() where sale=${r.sale}`
+  await notifyOwner(tx,r.sale,'Purchase request sent to Admin','Purchase')
+ }else if(b.op==='read'){
+  await tx`update applepai_ops.salon_owners set read_at=now() where sale=${r.sale} and notifications->0->>'id'=${b.latest}`
+  return {saved:true}
  }else if(b.op==='checkout'){
   check(r.approved_at&&enabled()&&!paid&&!deal.paymentHold&&!deal.captured,409)
   await tx`insert into applepai_ops.checkout(sale) values(${r.sale}) on conflict do nothing`
@@ -95,7 +106,7 @@ async function workspace(tx,b,user){
   return row
  }else if(b.op==='requirements'){
   const content={services:clean(b.services,10000),website:clean(b.website,10000)}
-  await tx`update applepai_ops.salon_owners set requirements=${tx.json(content)} where sale=${r.sale}`
+  await tx`update applepai_ops.salon_owners set activity_at=now(),requirements=${tx.json(content)} where sale=${r.sale}`
  }else if(b.op==='image'){
   check(r.images.length<20&&typeof b.file==='string'&&b.file.length<2800000&&/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(b.file))
   const config=new URL(process.env.CLOUDINARY_URL)
@@ -103,19 +114,32 @@ async function workspace(tx,b,user){
   const asset=await cloud.uploader.upload(b.file,{asset_folder:'applepai/business/owners/'+user.id,type:'authenticated',resource_type:'image',allowed_formats:['png','jpg','jpeg','webp'],public_id:randomUUID(),overwrite:false})
   const url=asset.secure_url.replace(/\/s--[\w-]+--\//,'/')
   imageUrls({images:[{url}]})
-  await tx`update applepai_ops.salon_owners set images=${tx.json([...r.images,{url}])} where sale=${r.sale}`
+  await tx`update applepai_ops.salon_owners set activity_at=now(),images=${tx.json([...r.images,{url}])} where sale=${r.sale}`
  }else if(b.op==='confirm'){
-  check(handover&&r.setup_at&&!r.confirmed_at&&b.confirm===true,409)
+  check(paid&&handover&&r.setup_at&&!r.confirmed_at&&b.confirm===true,409)
   await tx`update applepai_ops.salon_owners set confirmed_at=now() where sale=${r.sale}`
  }else if(b.op==='bug'){
   const title=clean(b.title,120),description=clean(b.description,2000)
-  check(handover&&title&&description&&r.tickets.length<100)
+  check(paid&&handover&&title&&description&&r.tickets.length<100)
   const charge=businessDate()>=until
   check(!charge||b.quote===true,409)
   check(!r.tickets.some(t=>t.title===title&&t.description===description),409)
   const ticket={id:randomUUID(),title,description,date:businessDate(),paid:charge}
-  await tx`update applepai_ops.salon_owners set tickets=${tx.json([ticket,...r.tickets])} where sale=${r.sale}`
+  if(!charge){
+   const bug={id:randomUUID(),title,description,priority:'Normal',due:'',reportedAt:Date.now(),date:businessDate(),stage:project.status,reportedBy:'Salon owner',ownerTicket:ticket.id}
+   ticket.bug=bug.id
+   project.bugs=[bug,...(project.bugs||[])]
+  }
+  await developmentNotice(tx,project,(charge?'Quote requested · ':'Bug reported · ')+title)
+  await notifyOwner(tx,r.sale,'Report submitted · '+title,'Support')
+  await tx`update applepai_ops.salon_owners set activity_at=now(),tickets=${tx.json([ticket,...r.tickets])} where sale=${r.sale}`
  }else check(false,400)
+ if(['requirements','image'].includes(b.op)){
+  const text=b.op==='image'?'Salon photo uploaded':'Requirements updated'
+  await developmentNotice(tx,project,text)
+  await notifyOwner(tx,r.sale,text,'Requirements')
+ }
+ if(b.op==='confirm')await notifyOwner(tx,r.sale,'Handover confirmed. Admin will verify by phone.','Delivery')
  await changed(tx)
  return {saved:true}
 }

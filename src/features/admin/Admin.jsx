@@ -20,6 +20,7 @@ import {
 import { day } from '../distributor/data'
 import { load, persist, uid, people, by, queues } from './model'
 import { Context, Form, Tabs } from './ui'
+import { SalonOwners, useOwners } from './OwnerDesk'
 import { Overview, Approvals, ProjectTools, More } from './Overview'
 import { Users as Directory, Teams, Leads, Sales, Projects } from './Operations'
 import { Finance, Commissions, Expenses, Invoices } from './Finance'
@@ -40,9 +41,11 @@ const menu = [
   ['approvals', 'Approvals', Inbox],
   ['bugs', 'Bugs', Bug],
   ['credentials', 'Credentials', LockKeyhole],
+  ['owners','Salon owners',Users],
   ['settings', 'Settings', Settings],
 ]
 const areas = {
+  owners:{owners:['Salon owners',SalonOwners]},
   more: { more: ['More', More] },
   bugs: { bugs: ['Bugs', ProjectTools] },
   credentials: { credentials: ['Credentials', ProjectTools] },
@@ -189,7 +192,8 @@ export default function Admin({remote}) {
   const db = structuredClone(saved),
     users = people(db),
     { a, s, d } = db
-  const count = queues(db).reduce((n, q) => n + q[2].length, 0)
+  const directory=useOwners(remote)
+  const count = directory.owners.filter(o=>o.plan&&!o.approved_at||o.confirmed_at&&!o.verified_at||o.needs_quote).length + d.projects.flatMap(p=>p.bugs||[]).filter(b=>(b.ownerTicket||b.fixedAt)&&!b.closedAt).length + queues(db).reduce((n, q) => n + q[2].length, 0)
   const candidates = users.filter((u) => u.role !== 'Admin' && u.status === 'Active')
   useEffect(() => {
     if (toast) {
@@ -339,7 +343,7 @@ export default function Admin({remote}) {
     <MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 430, damping: 36 }}>
       <LayoutGroup id="admin">
         <Context.Provider
-          value={{ db, page, focus, people: users, count, commit, view, go, form, match, files, remote, tell }}
+          value={{ directory, db, page, focus, people: users, count, commit, view, go, form, match, files, remote, tell }}
         >
           <div
             className={

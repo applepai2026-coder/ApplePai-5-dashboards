@@ -1,0 +1,19 @@
+import {ranges,validPlan} from './ownerRules.js'
+export const defaults={domain:[800,1200,3000],large:20000}
+export const moneyIN=n=>n==null?'Quote required':'₹'+n.toLocaleString('en-IN')
+const price=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000
+export function validRates(r){
+ return Array.isArray(r?.domain)&&r.domain.length===3&&r.domain.every(price)&&price(r.large)
+}
+export function quote(p,r){
+ if(!validPlan(p)||ranges.indexOf(p.branches)>2||!validRates(r))return null
+ const domain=r.domain[p.years-1],database=[0,0,r.large][ranges.indexOf(p.branches)]
+ return {years:p.years,branches:p.branches,domain,database,total:database===null?null:60000+domain+database}
+}
+export function deliveryStep(d){
+ return d.confirmed?5:d.visit||d.setup?4:d.handover?3:d.status==='Completed'?2:d.status==='In progress'||d.status==='Submitted'?1:d.paid?0:-1
+}
+export const steps=['Payment paid','Under development','Development ready','Ready for setup','Out for setup','Handover successful']
+export function canRelease(sale){
+ return !sale?.ownerRequired||!!(sale.paidAt&&sale.handoverVerified&&!sale.paymentHold)
+}

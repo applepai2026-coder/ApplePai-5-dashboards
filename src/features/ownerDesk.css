@@ -1,0 +1,14 @@
+.odStack,.odCard{display:grid;min-width:0;gap:14px;grid-template-columns:minmax(0,1fr)}
+.odCard,.odDialog{border-radius:22px;background:var(--surface,Canvas);color:inherit;border:1px solid #8785b32b;box-shadow:0 6px 26px #22206108;padding:18px;overflow-wrap:anywhere}
+.odDialog{color:CanvasText;width:min(92vw,520px);padding:0;margin:auto;max-height:85dvh;color-scheme:light dark}
+.odDialog::backdrop{background:#10103870;backdrop-filter:blur(5px)}
+.odRow,.odTabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.odTabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;background:color-mix(in srgb,var(--surface,Canvas) 89%,#8a82df 11%);padding:5px;border-radius:20px;position:sticky;top:var(--head,64px);z-index:3}
+.odStack button,.odDialog button,.odRow a,.odCard input,.odDialog textarea{font:inherit;font-size:14px;background:#8981dc18;border:1px solid #8683c326;color:inherit;border-radius:14px;padding:10px 14px;min-height:42px;cursor:pointer;text-decoration:none;max-width:100%}
+.odTabs button{flex:none;background:transparent;border:none;font-weight:600}
+.odStack button[aria-pressed=true],.odStack .odMain,.odDialog .odMain{background:linear-gradient(125deg,#385df0,#5636ca);color:white;box-shadow:0 3px 9px #4034b524}
+.odDialog textarea{min-height:105px;cursor:text}
+.odCard label{display:grid;gap:6px}
+.odStack small{font-size:13px}
+.ahShortcuts:has(>button:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:520px){.ahShortcuts:has(>button:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}.odCard{padding:14px}}

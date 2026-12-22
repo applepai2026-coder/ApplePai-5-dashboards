@@ -224,10 +224,10 @@ export function bugAction(db,me,body){
     const bug=by(p.bugs||[],body.bugId)
     check(bug&&!bug.fixedAt&&p.status!=='Cancelled',409)
     Object.assign(bug,{resolution:field(body.resolution,1000),fixedAt:time,fixedDate:date,fixedBy:me.id})
-    text='Bug fixed · '+bug.title
+    text='Fix submitted for review · '+bug.title
   }
   p.events.unshift({date,time,text})
-  if(!self&&['report','reopen'].includes(body.action)){
+  if(!self&&['report','reopen','verify'].includes(body.action)){
     db.d.notices.unshift({id:randomUUID(),developer:p.developer,date,text:p.name+' · '+text})
   }
   db.d.projects[index]=p

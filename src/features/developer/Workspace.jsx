@@ -33,7 +33,8 @@ export function Progress({ p }) {
     </>
   )
 }
-export function ProjectCard({ p, accept, shortcut, adminPhone }) {
+import {Brief} from '../OwnerBrief'
+export function ProjectCard({ remote, p, accept, shortcut, adminPhone }) {
   return (
     <article className="dvBox">
       <div className="dvLine">
@@ -63,6 +64,7 @@ export function ProjectCard({ p, accept, shortcut, adminPhone }) {
           </button>
         ) : (
           working(p) ? <>
+            {p.sale&&p.status==='In progress'&&remote?.owner&&!remote.practice&&!remote.readOnly&&<Brief remote={remote} sale={p.sale}/>}
             <Link className="dvBtn" to={path(p,shortcut||'Milestones')}>{shortcut|| (p.status==='Revision requested'?'Review feedback':'Milestones')}</Link>
             <Link className="dvPrimary" to={path(p,'Submission')}>Submit project</Link>
           </> : <Link className="dvBtn" to={path(p, shortcut|| (p.status==='Submitted'?'Submission':'Overview'))}>

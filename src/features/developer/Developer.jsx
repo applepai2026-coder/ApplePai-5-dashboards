@@ -280,7 +280,7 @@ export default function Developer({ preview, remote }) {
   const shortcut = { assets: 'Assets', milestones: 'Milestones', submission: 'Submission' }[route]
   const cards = rows => (
     <ProjectBatch key={JSON.stringify([active,paid,query])} rows={rows} className="dvGrid">
-      {p=><ProjectCard adminPhone={db.adminPhone} key={p.id} {...{ p, accept, shortcut }} />}
+      {p=><ProjectCard remote={remote} adminPhone={db.adminPhone} key={p.id} {...{ p, accept, shortcut }} />}
     </ProjectBatch>
   )
   const board=<>

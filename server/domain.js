@@ -1,3 +1,4 @@
+import {canRelease} from '../src/features/ownerPricing.js'
 import { isDeepStrictEqual as same } from 'node:util'
 import {checkFinance,personalFinance} from './finance.js'
 import {paise} from '../src/features/financeRules.js'
@@ -151,7 +152,7 @@ function authorize(key,old,r,me,view,next){
     }else check((!old||['Assigned','Accepted','In progress'].includes(old.status))&&['Assigned','Cancelled',old?.status].includes(r.status))
   }else if(key==='visits')check(partner&&!old&&by(next.tasks,r.task)?.status==='Completed'&&by(view.tasks,r.task)?.status==='In progress')
   else if(key==='meetings')check(['Proposed','Confirmed','Held','No show','Cancelled'].includes(r.status))
-  else if(key==='deals')check(!old&&r.status==='Pending'&&!r.paidAt&&!r.captured&&!r.ownerRequired&&!r.planConfirmed&&!r.handoverVerified&&!r.marketing&&r.price===CRM.price)
+  else if(key==='deals')check(!old&&r.status==='Pending'&&!r.paidAt&&!r.captured&&r.approvedTotal===undefined&&!r.ownerRequired&&!r.planConfirmed&&!r.handoverVerified&&!r.marketing&&r.price===CRM.price)
   else check(false,403)
 }
 function finances(before,db){
@@ -174,7 +175,7 @@ function finances(before,db){
   for(const sale of s.deals){
     const old=by(before.s.deals,sale.id)
     check(sale.captured===old?.captured)
-    for(const key of ['ownerRequired','planConfirmed','handoverVerified'])check(sale[key]===old?.[key],403)
+    for(const key of ['approvedTotal','ownerRequired','planConfirmed','handoverVerified'])check(sale[key]===old?.[key],403)
     if(sale.ownerRequired&&!sale.planConfirmed)check(!sale.paidAt&&!a.receipts.some(r=>r.invoice===sale.id&&r.amount>0),409)
     if(sale.status==='Approved'){
       check(!sold.has(sale.lead))
@@ -185,7 +186,7 @@ function finances(before,db){
     if(sale.status==='Approved')check(by(a.invoices,sale.id)&&s.payments.some(p=>p.sale===sale.id))
   }
   for(const inv of a.invoices){
-    check(by(s.deals,inv.id)?.status==='Approved'&&inv.amount===CRM.price&&paid(a,inv.id)>=0&&paid(a,inv.id)<=CRM.price)
+    check(by(s.deals,inv.id)?.status==='Approved'&&inv.amount===(by(s.deals,inv.id).approvedTotal??CRM.price)&&paid(a,inv.id)>=0&&paid(a,inv.id)<=inv.amount)
     if(inv.paidAt&&!by(before.a.invoices,inv.id)?.paidAt)
       check(fullyPaid(before.a,by(before.a.invoices,inv.id))&&fullyPaid(a,inv)&&!a.receipts.some(r=>r.invoice===inv.id&&r.status==='Pending'&&r.amount<0))
   }
@@ -228,7 +229,7 @@ function finances(before,db){
     check(p.fee===(p.selfDevelopment?0:CRM.developer)&&(!p.selfDevelopment||a.users.some(u=>u.id===p.developer&&u.role==='Admin'))&&by(s.deals,p.sale)?.status==='Approved')
     if(p.status==='Completed')check(['Submitted','Completed'].includes(old?.status))
     else check(!['Received','Eligible','Approved'].includes(p.payment))
-    ledger.set(p.id,[p.payment==='Received'?p.fee:p.partial||0,p.fee,p.status==='Completed'&&old?.status==='Completed'])
+    ledger.set(p.id,[p.payment==='Received'?p.fee:p.partial||0,p.fee,canRelease(by(s.deals,p.sale))&&p.status==='Completed'&&old?.status==='Completed'])
   }
   for(const r of a.payouts){
     check(ledger.has(r.item)&&Number.isFinite(r.amount))

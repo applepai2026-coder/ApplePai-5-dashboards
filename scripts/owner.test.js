@@ -1,3 +1,15 @@
+import {quote,defaults,canRelease} from '../src/features/ownerPricing.js'
+import {notifyOwner} from '../server/ownerUpdates.js'
+test('Owner pricing and payout gates',()=>{
+ for(const [i,branches] of ranges.entries())for(const years of [1,2,3]){
+  assert.equal(quote({branches,years},defaults)?.total,i===3?undefined:60000+defaults.domain[years-1]+(i===2?20000:0))
+ }
+ const sale={ownerRequired:true,paidAt:'2026-12-21'}
+ assert(!canRelease(sale))
+ sale.handoverVerified=true
+ assert(canRelease(sale))
+ assert(!canRelease({...sale,paymentHold:true}))
+})
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {allowedStep,validPassword,validPlan,ranges,supportUntil} from '../src/features/ownerRules.js'
@@ -49,10 +61,19 @@ test('Migration protects pending sales and only their assigned seller can share'
  await sql`insert into applepai_ops.records(kind,id,body,position) values('deals','s',${sql.json(body)},0)`
  const migration=readFileSync('supabase/migrations/202612290001_salon_owners.sql','utf8')
  await pg.exec(migration);await pg.exec(migration)
+ const workflow=readFileSync('supabase/migrations/202612300001_owner_workflow.sql','utf8')
+ await pg.exec(workflow);await pg.exec(workflow)
  const activation=readFileSync('supabase/activate-owner-invitations.sql','utf8')
  await pg.exec(activation);await pg.exec(activation)
  const db=assemble(await sql`select * from applepai_ops.records`,{})
  assert(db.s.deals[0].ownerRequired)
+ const directory=role=>sellerPortal(sql,{role},{action:'directory'},db)
+ await assert.rejects(directory('Developer'))
+ const {rates}=await directory('Admin')
+ assert.deepEqual(rates,defaults)
+ await notifyOwner(sql,'s','Hello')
+ const [row]=await sql`select notifications from applepai_ops.salon_owners where sale='s'`
+ assert.equal(row.notifications[0].text,'Hello')
  const invite=id=>sellerPortal(sql,{id,role:'Partner'},{id:'s',action:'invite'},db)
  await assert.rejects(invite('other'))
  const first=await invite('rep')

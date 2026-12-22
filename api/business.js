@@ -3,6 +3,7 @@ import {practiceAction} from '../server/practice.js'
 import {claimExpense} from '../server/finance.js'
 import {businessAsset} from '../server/businessAsset.js'
 import {projectAction,handover,bugAction} from '../server/projects.js'
+import {workflowEvents} from '../server/ownerUpdates.js'
 import {sellerPortal,provisionOwners} from '../server/ownerPortal.js'
 import {shareLink,enabled} from '../server/checkout.js'
 import {vault} from '../server/vault.js'
@@ -220,6 +221,7 @@ export default async function business(req,res){
           const [attachment]=await sql`select id from applepai_ops.media where id=${body.mediaId} and owner_id=${user.id} and folder='projects'`
           check(attachment,403)
         }
+        db=structuredClone(db)
         bugAction(db,me,body)
       }else if(expense){
         check(key,400)
@@ -290,6 +292,7 @@ export default async function business(req,res){
           await recordAccess(sql,me.id,id,action,end)
       }else check(body.op==='load',400)
       if(body.op==='save'||workflow){
+        await workflowEvents(sql,db,rows)
         const audience=await sync(sql,db,rows)
         await sql`select set_config('applepai.audience',${audience},true)`
         await acknowledge(sql,key,version+1)

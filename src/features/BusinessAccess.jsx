@@ -222,6 +222,7 @@ export default function Business({role,children}){
     bug:args=>request({...args,op:'bug',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     expense:args=>request({...args,op:'expense'}),
     project:args=>request({...args,base:snapshot.practice?undefined:projectBase(snapshot.data,args.action,args.id),op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
+    directory:()=>request({op:'owner',id:'directory',action:'directory'},true),
     owner:(id,action,args)=>request({...args,op:'owner',id,action}),
     link:id=>request({op:'link',id}),
     vault:(id,action,value,version)=>request({op:'vault',id,action,value,version}),

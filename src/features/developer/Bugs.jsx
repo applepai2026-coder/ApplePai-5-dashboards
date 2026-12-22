@@ -16,7 +16,7 @@ function Resolution({project,bug,remote}){
   const [busy,wait]=useState(false)
   const [error,fail]=useState('')
   if(!remote?.bug)return null
-  if(!open)return <button className="dvPrimary" onClick={()=>expand(true)}>Mark as fixed</button>
+  if(!open)return <button className="dvPrimary" onClick={()=>expand(true)}>Submit fix to Admin</button>
   async function submit(e){
     e.preventDefault()
     const resolution=e.currentTarget.elements.resolution.value.trim()

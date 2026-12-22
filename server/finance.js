@@ -1,3 +1,4 @@
+import {canRelease} from '../src/features/ownerPricing.js'
 import {isDeepStrictEqual as same} from 'node:util'
 import {randomUUID} from 'node:crypto'
 import {businessDate} from '../src/features/projectRules.js'
@@ -135,7 +136,7 @@ export function checkFinance(previous,db,actor){
   }
   for(const p of d.projects){
     const paid=p.payment==='Received'?p.fee:p.partial||0
-    lines.set(p.id,{user:p.developer,available:p.status==='Completed'?p.fee-paid:0})
+    lines.set(p.id,{user:p.developer,available:canRelease(s.deals.find(x=>x.id===p.sale))&&p.status==='Completed'?p.fee-paid:0})
   }
   const additions=a.payouts.filter(r=>!payouts.has(r.id))
   const groupItems=new Set()

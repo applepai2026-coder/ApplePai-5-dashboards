@@ -1,3 +1,4 @@
+import {moneyIN} from './ownerPricing'
 import {useEffect,useState,useRef} from 'react'
 import './projects.css'
 
@@ -12,7 +13,7 @@ async function checkoutScript(){
  })
 }
 function download(r){
- const file=new Blob([[r.test?'ApplePai · TEST receipt · No funds transferred':'ApplePai · Payment receipt','Salon CRM · INR 60,000 paid',r.salon,r.owner,r.phone,'Invoice '+r.invoice,'Razorpay '+r.reference,new Date(r.date).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST'].join('\n')],{type:'text/plain'})
+ const file=new Blob([[r.test?'ApplePai · TEST receipt · No funds transferred':'ApplePai · Payment receipt','Salon CRM · '+moneyIN(r.amount)+' paid',r.salon,r.owner,r.phone,'Invoice '+r.invoice,'Razorpay '+r.reference,new Date(r.date).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST'].join('\n')],{type:'text/plain'})
  const a=document.createElement('a')
  a.href=URL.createObjectURL(file);a.download='ApplePai-'+r.reference+'.txt';a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),5000)
@@ -35,7 +36,7 @@ export default function Checkout(){
    await checkoutScript()
    if(id!==sequence.current)return
    let verified=false
-   const popup=new window.Razorpay({key:row.key,order_id:row.order,amount:6000000,currency:'INR',name:row.test?'ApplePai TEST':'ApplePai',description:'Salon CRM',theme:{color:'#324dde'},
+   const popup=new window.Razorpay({key:row.key,order_id:row.order,amount:row.amount*100,currency:'INR',name:row.test?'ApplePai TEST':'ApplePai',description:'Salon CRM',theme:{color:'#324dde'},
     prefill:{name:row.owner,contact:row.phone},
     modal:{ondismiss:()=>{if(!verified)run()}},
     handler:value=>{verified=true;run('verify',value)}})
@@ -62,7 +63,7 @@ export default function Checkout(){
  <h1>{paid?'Payment received':data?.salon||'Secure payment'}</h1>
  {data&&<>
  <p>{paid&&data.salon+' · '}{data.owner} · {data.phone}</p>
- <div className="pjMoney"><div>{paid?'Paid in full':'One-time purchase'}<strong>₹60,000</strong></div></div>
+ <div className="pjMoney"><div>{paid?'Paid in full':'One-time purchase'}<strong>{data?moneyIN(data.amount):"…"}</strong></div></div>
  <div>What’s included<ul><li>Admin, Manager, Staff and public website apps</li><li>On-site setup and delivery within three working days of payment</li><li>Four dashboard QR codes</li><li>One month of free bug fixes and technical support</li></ul></div>
  <p>Payments are non-refundable except where required by law.</p>
  {paid&&data.reference&&<><p>Reference · {data.reference}</p><button onClick={()=>download(data)}>{data.test?'Download test receipt':'Download receipt'}</button></>}
@@ -72,6 +73,6 @@ export default function Checkout(){
  {pending&&<p>Awaiting confirmation. Please check the status before making another payment.</p>}
  {data.status==='failed'&&<p>Payment failed. Check your account before trying again.</p>}</>}
  {error&&<p role="alert">{error}</p>}
- {busy?<p role="status">Checking payment securely…</p>:!paid&&(error||review||pending||manual?<button onClick={()=>run()}>Check status</button>:<button onClick={()=>run('order')}>{data?.test?'Test payment · ₹60,000':'Pay ₹60,000'}</button>)}
+ {busy?<p role="status">Checking payment securely…</p>:!paid&&(error||review||pending||manual?<button onClick={()=>run()}>Check status</button>:<button onClick={()=>run('order')}>{(data?.test?'Test payment · ':'Pay ')+moneyIN(data?.amount)}</button>)}
  </article></main>
 }

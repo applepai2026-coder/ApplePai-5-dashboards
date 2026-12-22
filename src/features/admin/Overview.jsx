@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import { Plus, Bug, LockKeyhole, Inbox, ChevronRight, ChevronLeft, Pause, Play, Wallet, Settings, TrendingUp, Bell, History, Users } from 'lucide-react'
 import { money, day, dateText } from '../distributor/data'
+import {ApprovalTabs} from './OwnerDesk'
 import { by, queues } from './model'
 import { Info, List, RecordLink, useAdmin } from './ui'
 export {ProjectTools} from './Delivery'
@@ -124,7 +125,7 @@ export function Overview(){
     </div>
     <div className="ahSummary">
       <Slides {...{period,lists,select}}/>
-      <Shortcuts items={[[remote?.project?'New project':'Projects',Plus,remote?.project?'projects?create=1':'projects'],['Approvals',Inbox,'approvals',count],['Bugs',Bug,'bugs',db.d.projects.reduce((n,p)=>n+bugCount(p),0)],['Credentials',LockKeyhole,'credentials']]}/>
+      <Shortcuts items={[[remote?.project?'New project':'Projects',Plus,remote?.project?'projects?create=1':'projects'],['Approvals',Inbox,'approvals',count],['Bugs',Bug,'bugs',db.d.projects.reduce((n,p)=>n+bugCount(p),0)],['Credentials',LockKeyhole,'credentials'],['Salon owners',Users,'owners']]}/>
     </div>
     <div className="ahIntro"><h2>Project activity</h2><small>All dates</small></div>
     <div className="ahTabs" ref={bar}>{keys.map(k=><button key={k} aria-pressed={k===tab} onClick={()=>select(k,false)}>{k} <b>{lists[k].length}</b></button>)}</div>
@@ -137,14 +138,15 @@ export function Overview(){
 export function More(){
   const {count,db,remote}=useAdmin()
   const inbox=db.a.messages.filter(m=>m.status.startsWith('Delivered')&&m.recipients.includes(remote?.me.id||'admin'))
-  return <><Shortcuts items={[['Approvals',Inbox,'approvals',count],['Sales records',TrendingUp,'sales'],['Enquiries',Users,'leads'],['Bugs',Bug,'bugs'],['Credentials',LockKeyhole,'credentials'],['Messages',Bell,'notifications'],['Logs',History,'logs'],['Settings',Settings,'settings']]}/>
+  return <><Shortcuts items={[['Approvals',Inbox,'approvals',count],['Sales records',TrendingUp,'sales'],['Enquiries',Users,'leads'],['Bugs',Bug,'bugs'],['Credentials',LockKeyhole,'credentials'],['Salon owners',Users,'owners'],['Messages',Bell,'notifications'],['Logs',History,'logs'],['Settings',Settings,'settings']]}/>
     <details className="acCard"><summary>My messages · {inbox.length}</summary>
       <List rows={inbox} render={m=><Info title={m.title} sub={m.body}/>}/>
     </details>
     <InstallButton/></>
 }
 
-export function Approvals() {
+export function Approvals(){return <ApprovalTabs><OtherApprovals/></ApprovalTabs>}
+function OtherApprovals() {
   const { db, match, count } = useAdmin()
   const [params, change] = useSearchParams()
   const groups = queues(db)

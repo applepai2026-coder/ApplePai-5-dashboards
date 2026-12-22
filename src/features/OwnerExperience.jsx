@@ -1,0 +1,59 @@
+import {useState,useEffect,useRef} from 'react'
+import {Bell,ChevronRight,Pause,Play,ChevronLeft,Phone,Check} from 'lucide-react'
+import {ranges} from './ownerRules'
+import {quote,moneyIN,deliveryStep,steps} from './ownerPricing'
+export function Tracking({d}){
+ const current=deliveryStep(d)
+ return <><h2>Delivery tracking</h2><p>Target · Three working days from full payment</p>
+ {d.review?<strong>Payment under review</strong>:<ol className="owSteps">{steps.map((s,i)=><li key={s} data-on={i<=current} aria-current={i===current?'step':undefined}><span>{i<current?<Check size={16}/>:i+1}</span>{s}</li>)}</ol>}
+ {d.visit&&<div className="owNote">Setup visit · {new Date(d.visit.time).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})} IST<a href={'tel:+91'+d.visit.phone}><Phone size={16}/>{d.visit.name} · {d.visit.phone}</a></div>}</>
+}
+export function Purchase({d,save,busy}){
+ const [branches,setBranch]=useState(ranges.slice(0,3).includes(d.plan?.branches)?d.plan.branches:ranges[0])
+ const [years,setYear]=useState(d.plan?.years||0)
+ const plan=d.approved?d.plan:quote({branches,years},d.rates)
+ const db=plan?.database??(branches===ranges[2]?d.rates.large:0)
+ const unchanged=plan&&d.plan&&plan.total===d.plan.total&&plan.years===d.plan.years&&plan.branches===d.plan.branches
+ return <>
+ <div className="owCost"><strong>Salon CRM</strong><b>₹60,000</b></div>
+ <small>Admin, Manager, Staff and Public website web apps</small>
+ {d.approved?<strong>{d.plan.branches} · {d.plan.years} year domain · Approved</strong>:<>
+ <label>Salon branches<select value={branches} onChange={e=>setBranch(e.target.value)}>{ranges.slice(0,3).map(x=><option key={x}>{x}</option>)}</select></label>
+ <strong>Choose a domain term</strong>
+ <div className="owTerms">{d.rates.domain.map((price,i)=><button key={i} aria-pressed={years===i+1} onClick={()=>setYear(i+1)}>{i+1} year{i?'s':''}<b>{moneyIN(price)}</b></button>)}</div></>}
+ {(!d.approved||plan?.total)&&<>
+ <div className="owCost">Domain<b>{plan?moneyIN(plan.domain):'Select term'}</b></div>
+ <div className="owCost">Supabase · first year<b>{db?moneyIN(db)+'/year':'Free'}</b></div>
+ <div className="owCost">Cloudinary · 25 GB<b>Free</b></div><small>Monthly charges apply above 25 GB.</small>
+ <div className="owCost">Hosting<b>Free</b></div></>}
+ <div className="owCost"><strong>Subtotal</strong><h2>{d.approved?moneyIN(d.amount):plan?moneyIN(plan.total):'—'}</h2></div>
+ {!d.approved&&<button className="owPrimary" disabled={busy||!plan||!!unchanged} onClick={()=>save('plan',plan)}>{unchanged?'Awaiting Admin approval':d.plan?'Update purchase request':'Send purchase request'}</button>}
+ {d.approved&&!d.paid&&!d.review&&!d.captured&&<>
+ <button className="owPrimary" disabled={busy||!d.online} onClick={()=>save('checkout')}>Pay {moneyIN(d.amount)}</button>
+ {!d.online&&<p>Online payments are disabled. Contact ApplePai for verified bank transfer instructions.</p>}</>}
+ </>
+}
+export function OwnerHero({d,notice,select}){
+ const [index,set]=useState(0),[pause,stop]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
+ const start=useRef(null)
+ useEffect(()=>{if(pause)return;const t=setInterval(()=>{if(!document.hidden)set(n=>(n+1)%4)},5000);return()=>clearInterval(t)},[pause,index])
+ const open=target=>{select('Home');requestAnimationFrame(()=>document.querySelector(target)?.scrollIntoView({block:'start'}))}
+ const recent=d?.notifications?.[0]
+ return <div className="owHero" onTouchStart={e=>start.current=e.touches[0].clientX} onTouchCancel={()=>start.current=null} onTouchEnd={e=>{if(start.current==null)return;const dx=start.current-e.changedTouches[0].clientX;if(Math.abs(dx)>55)set((index+(dx>0?1:3))%4)}} onFocusCapture={e=>{if(e.target.matches(':focus-visible'))stop(true)}}>
+ <small>Salon owner · {d?.salon||'ApplePai'}</small>
+ <div className="owSlide" key={index}>{[
+ <><h1>{notice||'Your workspace'}</h1>{recent&&<button onClick={()=>select(recent.page)}>{recent.text.slice(0,90)} <ChevronRight size={17}/></button>}</>,
+ <><h1>Four apps, one salon</h1><span>Manage appointments, staff and billing. Let clients book through your public website.</span></>,
+ <><h1>Salon CRM · ₹60,000</h1><button onClick={()=>select('Purchase')}>Choose domain and branch add-ons <ChevronRight size={16}/></button></>,
+ <><h1>Explore ApplePai</h1><div className="owTools"><button onClick={()=>open('#owner-demo')}>Start preview</button><button onClick={()=>open('#owner-guide')}>Watch CRM guide</button></div></>
+ ][index]}</div>
+ <div className="owTools"><button aria-label="Previous slide" onClick={()=>set((index+3)%4)}><ChevronLeft size={16}/></button>
+ <small>{index+1} / 4</small><button aria-label="Next slide" onClick={()=>set((index+1)%4)}><ChevronRight size={16}/></button>
+ <button aria-label={pause?'Play slides':'Pause slides'} onClick={()=>stop(!pause)}>{pause?<Play size={16}/>:<Pause size={16}/>}</button></div></div>
+}
+export function Inbox({d,select,save}){
+ const dialog=useRef(),notes=d?.notifications||[],unread=notes.filter(x=>!d.readAt||Date.parse(x.at)>Date.parse(d.readAt)).length
+ return <><button className="owBell" aria-label={'Notifications, '+unread+' unread'} onClick={()=>{dialog.current.showModal();if(unread)save('read',{latest:notes[0].id})}}><Bell size={19}/>{unread>0&&<b>{unread}</b>}</button>
+ <dialog ref={dialog} className="owDialog" aria-label="Notifications"><div className="owPanel"><div className="owCost"><h2>Notifications</h2><button onClick={()=>dialog.current.close()}>Close</button></div>
+ {!notes.length&&<p>No updates yet</p>}{notes.map(n=><button key={n.id} onClick={()=>{dialog.current.close();select(n.page)}}><span>{n.text}<br/><small>{new Date(n.at).toLocaleString('en-IN')}</small></span></button>)}</div></dialog></>
+}

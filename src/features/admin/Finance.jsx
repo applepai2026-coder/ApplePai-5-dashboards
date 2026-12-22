@@ -338,7 +338,7 @@ export function Rules() {
     <>
       <h2>Salon CRM · {money(CRM.price)}</h2>
       <p>Distributor {money(CRM.distributor)} · Partner {money(CRM.partner)} · Developer {money(CRM.developer)}</p>
-      <p>Verify the full invoice and mark the project paid to release both sales shares.
+      <p>Verify the full invoice and mark the project paid. Owner-linked payouts also require a verified handover.
         Pay the partner directly on new sales. Distributor self-sales retain ₹10,000. Admin self-sales have no marketing fee.</p>
       <p>Developer fees become eligible when Admin approves delivery.</p>
     </>

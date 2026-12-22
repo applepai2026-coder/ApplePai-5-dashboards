@@ -1,3 +1,4 @@
+import {canRelease} from '../ownerPricing.js'
 import {expenseSummary,referenceUsed,validMoney,paise,sumMoney} from '../financeRules.js'
 import {allocation} from '../projectRules.js'
 import { CRM, paid, reconcile, successful, fullyPaid } from '../business.js'
@@ -187,7 +188,7 @@ export function ledger({ s, d, a }) {
       name: p.name + ' · Developer',
       amount: p.fee,
       received: p.payment === 'Received' ? p.fee : p.partial || 0,
-      eligible: p.payment === 'Approved' ? 0 : p.fee,
+      eligible: !canRelease(by(s.deals,p.sale)) || p.payment === 'Approved' ? 0 : p.fee,
       date: p.transactions.find((t) => t.status === 'Approved')?.date || day(),
     })
   }
