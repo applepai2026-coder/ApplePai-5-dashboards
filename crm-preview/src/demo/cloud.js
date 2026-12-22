@@ -27,6 +27,11 @@ export async function loadCloud(reset=false){
   if(!snapshot.revision)snapshot.state=seed()
   return snapshot.generation
 }
+/**
+ * @template T
+ * @param {() => Promise<T>} run
+ * @returns {Promise<T>}
+ */
 function enqueue(run){
   const task=queue.then(run)
   queue=task.catch(()=>{})
