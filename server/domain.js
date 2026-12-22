@@ -5,7 +5,7 @@ import {paise} from '../src/features/financeRules.js'
 import {allocation} from '../src/features/projectRules.js'
 import { mobile } from '../src/features/mobile.js'
 import { randomUUID } from 'node:crypto'
-import { CRM, paid, fullyPaid, reconcile, partnerTransfer, confirmTransfer } from '../src/features/business.js'
+import { canDevelop, projectLocks, CRM, paid, fullyPaid, reconcile, partnerTransfer, confirmTransfer } from '../src/features/business.js'
 
 import {collections as groups} from '../src/features/businessChanges.js'
 export {groups}
@@ -32,7 +32,7 @@ export function scope(db,me,prefs){
     exampleProjects:prefs.developerExamples?.[me.id],
     adminPhone:mobile(db.a.users.find(u=>u.role==='Admin'&&u.status==='Active'&&mobile(u.phone))?.phone),
     finance:personalFinance(db,me),
-    projects:d.projects.filter(p=>p.developer===me.id).map(({handover,owner,phone,email,contact,client,distributor,partner,...p})=>p),notices:d.notices.filter(n=>n.developer===me.id),profiles:{[me.id]:d.profiles[me.id]||{}},read:own.read||[],profile:me}
+    projects:d.projects.filter(p=>p.developer===me.id).map(({handover,owner,phone,email,contact,client,distributor,partner,...p})=>({...p,...projectLocks(by(s.deals,p.sale))})),notices:d.notices.filter(n=>n.developer===me.id),profiles:{[me.id]:d.profiles[me.id]||{}},read:own.read||[],profile:me}
   const partner=me.role==='Partner'
   check(partner||me.role==='Distributor',403)
   const teams=s.teams.filter(t=>partner?t.id===me.team:t.distributor===me.id)
@@ -210,6 +210,9 @@ function finances(before,db){
     projects.add(p.sale)
     const changedOwner=!old||p.developer!==old.developer
     if(old)check(old.sale===p.sale&&(changedOwner||!!old.selfDevelopment===!!p.selfDevelopment),409)
+    if(changedOwner || (old.status!==p.status && p.status!=='Cancelled')){
+      check(canDevelop(by(s.deals,p.sale)),409)
+    }
     if(changedOwner){
       const owner=by(a.users,p.developer)
       check(owner?.status==='Active'&&owner.role===(p.selfDevelopment?'Admin':'Developer'),409)
@@ -224,7 +227,7 @@ function finances(before,db){
       check(selfStart||selfSubmit||review||p.status==='Cancelled'&&old.status!=='Completed',409)
     }
     if(old?.status==='Completed')check(p.status==='Completed'&&old.developer===p.developer&&old.fee===p.fee)
-    if(p.handover&&!old?.handover)check(old?.status==='Completed'&&p.customerPaidAt&&p.handover.links?.length===4,409)
+    if(p.handover&&!old?.handover)check(!p.handover.confirmedDate&&old?.status==='Completed'&&p.customerPaidAt&&p.handover.links?.length===4,409)
     if(old?.handover)check(same(p.handover,old.handover))
     check(p.fee===(p.selfDevelopment?0:CRM.developer)&&(!p.selfDevelopment||a.users.some(u=>u.id===p.developer&&u.role==='Admin'))&&by(s.deals,p.sale)?.status==='Approved')
     if(p.status==='Completed')check(['Submitted','Completed'].includes(old?.status))
@@ -279,6 +282,8 @@ export function merge(db,me,prefs,input){
         const old=known.get(row.id)
         if(same(old,row))continue
         check(old||!by(db[group][key],row.id),403)
+        if(dev && key==='projects' && old?.status!==row.status)
+          check(canDevelop(by(db.s.deals,old?.sale)),409)
         if(!admin)authorize(key,old,row,me,view,input)
         changes.push(dev&&key==='projects'?{...by(db.d.projects,row.id),...row}:row)
       }

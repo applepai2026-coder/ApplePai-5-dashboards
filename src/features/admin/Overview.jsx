@@ -191,7 +191,7 @@ function OtherApprovals() {
                       r.topic,
                       r.due,
                       r.email,
-                      r.price && money(r.price),
+                      r.price && money(r.approvedTotal ?? r.price),
                       r.amount && money(r.amount),
                       r.category,
                     ]

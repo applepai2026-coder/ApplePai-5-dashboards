@@ -5,6 +5,7 @@ import {Tabs} from '../ProjectUI'
 import {useAdmin,List,check} from './ui'
 import {day,dateText} from '../distributor/data'
 import {mobile} from '../mobile'
+import {supportStart} from '../ownerRules'
 import {supportEnd} from './projectIndex'
 import './delivery.css'
 
@@ -52,7 +53,8 @@ export function ProjectTools(){
 }
 
 export function Issues({p}){
-  const {remote,form,people}=useAdmin()
+  const {remote,form,people,db}=useAdmin()
+  const start=supportStart(p,db.s.deals.find(s=>s.id===p.sale))
   const developer=assignee(p,people)
   const [tab,pick]=useState(0)
   const options=['All','Open','Review fix','Verified']
@@ -78,7 +80,7 @@ export function Issues({p}){
   return <div className="adDelivery">
     <div className="acLine"><h3>{developer} · {p.status}</h3>
       {remote?.bug&&stages.includes(p.status)&&<button className="acPrimary" onClick={report}><Bug/>Report bug</button>}</div>
-    {p.handover&&<p>{day()<supportEnd(p.handover.date)?'Support until ':'Support ended '}{dateText(supportEnd(p.handover.date))} · {bugs.filter(b=>!b.fixedAt&&b.due&&b.due<day()).length} overdue · {bugs.filter(b=>b.fixedAt&&!b.closedAt).length} awaiting verification</p>}
+    {start&&<p>{day()<supportEnd(start)?'Support until ':'Support ended '}{dateText(supportEnd(start))} · {bugs.filter(b=>!b.fixedAt&&b.due&&b.due<day()).length} overdue · {bugs.filter(b=>b.fixedAt&&!b.closedAt).length} awaiting verification</p>}
     {!stages.includes(p.status)&&<p>New reports are available for submitted and completed projects.</p>}
     <Tabs options={options.map((o,i)=>o+' · '+bugs.filter(b=>!i||state(b)===o).length)} value={tab} onChange={pick}/>
     <List rows={bugs.filter(b=>!tab||state(b)===options[tab])} empty="No bugs in this view." render={b=>
@@ -86,7 +88,7 @@ export function Issues({p}){
         <div className="acLine"><strong>{b.title}</strong><b>{state(b)}</b></div>
         <small>{b.priority||'Normal'} priority · {b.stage} · {dateText(b.date)} {b.due&&' · Due '+dateText(b.due)}</small>
         {b.due&&b.due<day()&&!b.fixedAt&&<strong>Overdue · </strong>}
-        {p.handover&&b.date&&<small>{b.date<p.handover.date?'Before handover':b.date<supportEnd(p.handover.date)?'Reported during support':'Reported after support'}</small>}
+        {start&&b.date&&<small>{b.date<start?'Before handover':b.date<supportEnd(start)?'Reported during support':'Reported after support'}</small>}
         <p>{b.description}</p>
         {b.mediaId&&<button onClick={()=>remote.download(b.mediaId)}>View screenshot</button>}
         {b.history?.map((item,i)=><details key={i}><summary>Reopened {item.date} · {item.reason}</summary><p>{item.resolution}</p></details>)}
@@ -124,7 +126,8 @@ function Code({role,link}){
 export function Delivery({p,sale,lead,choose}){
   const {remote,form,people}=useAdmin()
   const record=p.handover
-  const ready=sale?.paidAt&&p.status==='Completed'
+  const start=supportStart(p,sale)
+  const ready=sale?.paidAt&&!sale.paymentHold&&p.status==='Completed'
   function handover(){
     form('Confirm on-site setup',[
       ['owner','Received by','text',lead.owner,{maxLength:140}],
@@ -145,13 +148,13 @@ export function Delivery({p,sale,lead,choose}){
       {mobile(lead.phone)&&<a href={'tel:+91'+mobile(lead.phone)}>Call</a>}</div>}
     <small>{assignee(p,people)} · {p.status} · {sale?.paidAt?'Customer paid':'Payment pending'}</small>
     {record?<><p>{record.owner} · {dateText(record.date)}</p>
-      <strong>{day()<supportEnd(record.date)?'Support until ':'Support ended '}{dateText(supportEnd(record.date))}</strong>
+      <strong>{start?(day()<supportEnd(start)?'Support until ':'Support ended ')+dateText(supportEnd(start)):'Waiting for owner confirmation'}</strong>
       <div className="adCodes">{record.links.map(r=><Code key={r.role} {...r}/>)}</div></>:
     <><p>Confirm full payment and approve development before recording on-site setup. One month of support starts on handover.</p>
       <div className="axButtons">
         {sale?.status==='Approved'&&!sale.paidAt&&<button onClick={()=>choose('Finance')}>Review payment</button>}
         {p.status!=='Completed'&&<button onClick={()=>choose('Development')}>Review development</button>}
-        {ready&&remote?.project&&<button className="acPrimary" onClick={handover}>Confirm handover</button>}
+        {ready&&remote?.project&&<button className="acPrimary" onClick={handover}>{sale?.ownerRequired?'Save dashboard links':'Confirm handover'}</button>}
       </div></>}
     <button onClick={()=>choose('Bugs')}>Support issues · {(p.bugs||[]).filter(b=>!b.closedAt).length} unresolved</button>
   </div>

@@ -46,7 +46,7 @@ function Access({login}){
     }
     const {data,error}=await auth.signInWithPassword({email:email.trim(),password})
     if(error)throw Error('Check your email and password.')
-    history.replaceState(null,'','/owner');login(data.session)
+    history.replaceState(null,'',location.search==='?tab=purchase'?'/owner?tab=purchase':'/owner');login(data.session)
    }else{
     const data=await api(step,{email,code,reset,invite:reset?undefined:invitation(link)},false)
     if(step==='validate'){
@@ -84,12 +84,12 @@ function QR({role,link}){
  <a href={link} target="_blank" rel="noreferrer">{link}</a></article>
 }
 function receipt(d){
- const text=['ApplePai · Salon CRM','Invoice and payment receipt',d.id,d.salon,d.owner,d.plan.branches,d.plan.years+' year domain',...(d.plan.total?['CRM INR 60000','Domain INR '+d.plan.domain,'Supabase (first year) INR '+d.plan.database]:[]),'Site design '+(d.plan.designCode||'AP0001')+' INR '+(d.plan.designFee||0),'Total INR '+d.amount,'Paid '+d.paidAt,...d.receipts.map(r=>(r.test?'TEST ONLY · ':'')+r.date+' · INR '+r.amount+' · '+r.reference)].join('\n')
+ const text=[d.test?'ApplePai · TEST ONLY · No funds transferred':'ApplePai · Salon CRM','Invoice and payment receipt',d.id,d.salon,d.owner,d.plan.branches,d.plan.years+' year domain',...(d.plan.total?['CRM INR 60000','Domain INR '+d.plan.domain,'Supabase (first year) INR '+d.plan.database]:[]),'Site design '+(d.plan.designCode||'AP0001')+' INR '+(d.plan.designFee||0),'Total INR '+d.amount,'Paid '+d.paidAt,...d.receipts.map(r=>(r.test?'TEST ONLY · ':'')+r.date+' · INR '+r.amount+' · '+r.reference)].join('\n')
  const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download='ApplePai-receipt.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
+ a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=d.test?'ApplePai-test-receipt.txt':'ApplePai-receipt.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
 }
 function Workspace({logout}){
- const [d,set]=useState(null),[page,select]=useState('Home'),[message,tell]=useState(''),[busy,wait]=useState(false)
+ const [d,set]=useState(null),[page,select]=useState(()=>new URLSearchParams(location.search).get('tab')==='purchase'?'Purchase':'Home'),[message,tell]=useState(''),[busy,wait]=useState(false)
  useEffect(()=>{
   let active=true,seq=0
   async function refresh(){
@@ -142,7 +142,7 @@ function Workspace({logout}){
  <button onClick={()=>window.print()}><Printer/> Print QR codes</button></>}</section>
  <div className="owGrid">{d.handover?.links.map(x=><QR key={x.role} {...x}/>)}</div></>}
  {page==='Support'&&<section className="owPanel"><h2>Bug reports</h2>{!d.handover?<p>Free bug fixes start at handover and last one month.</p>:<form onSubmit={submit('bug')}>
- <strong>{d.free?'Free fixes until '+d.until:'Paid support · Request a quote before work starts'}</strong>
+ <strong>{!d.until?'Setup issues are free. Your month of support starts when you confirm handover.':d.free?'Free fixes until '+d.until:'Paid support · Request a quote before work starts'}</strong>
  <label>Issue<input name="title" maxLength={120} required/></label><label>How can we reproduce it?<textarea name="description" maxLength={2000} required/></label>
  {!d.free&&<label><input type="checkbox" required name="quote"/> I understand this is a paid support request.</label>}
  <button disabled={busy} className="owPrimary">Report bug</button></form>}

@@ -33,6 +33,9 @@ export function supportEnd(date){
   return d.toISOString().slice(0,10)
 }
 
+import {supportStart} from '../ownerRules.js'
+import {canDevelop} from '../business.js'
+
 export function projectIndex({a,s,d},today=businessDate()){
   const teams=index(s.teams), users=index(a.users), reps=index(s.partners)
   const projects=index(d.projects,'sale'), leads=index(s.leads)
@@ -52,9 +55,10 @@ export function projectIndex({a,s,d},today=businessDate()){
       groups.Development=[p.status]
       if(late(p)) groups.Development.push('Overdue')
       if(p.blockers?.some(b=>!b.closed)) groups.Development.push('Blocked')
-      if(p.handover) groups.Delivered=['Handed over',today<supportEnd(p.handover.date)?'Under support':'Support expired']
+      const start=supportStart(p,sale)
+      if(start) groups.Delivered=['Handed over',today<supportEnd(start)?'Under support':'Support expired']
       else if(p.status==='Completed'&&p.customerPaidAt) groups.Delivered=['Awaiting handover']
-    }else if(sale?.status==='Approved') groups.Development=['Unassigned']
+    }else if(canDevelop(sale)) groups.Development=['Unassigned']
     const dates=[enquiry?.created,lead.created,lead.assignedAt,lead.saleStarted,lead.rejectedAt,row.meeting?.date,visit?.created,sale?.created,sale?.paidAt,p?.assignedAt,p?.handover?.date,p?.deliveries?.[0]?.date,p?.events?.[0]?.date].filter(Boolean)
     rows.push({...row,id:key,team,distributor,partner,developer,status,groups,dates,
       self:!!(lead.adminSeller||sale?.marketing==='admin'||p?.selfDevelopment)})
@@ -100,6 +104,6 @@ export function activity(db,r){
   event(p?.assignedAt,'Development assigned')
   for(const e of [...(p?.events||[])].reverse())event(e.date,e.text)
   for(const d of p?.deliveries||[])event(d.date,'Delivery submitted')
-  event(p?.handover?.date,'Customer handover')
+  event(p?.handover?.date,sale?.ownerRequired?'Dashboard links ready':'Customer handover')
   return log.sort((a,b)=>a.date.localeCompare(b.date))
 }

@@ -2,6 +2,7 @@ import {createHmac,timingSafeEqual,randomUUID} from 'node:crypto'
 import {check} from './domain.js'
 import {CRM} from '../src/features/business.js'
 import {businessDate} from '../src/features/projectRules.js'
+import {notifyOwner} from './ownerUpdates.js'
 import {paymentMode} from './paymentMode.js'
 const env=process.env
 export const amount=CRM.price*100
@@ -56,9 +57,10 @@ export async function checkout(sql,body){
  if(hook&&!row)return {ignored:true}
  check(row,404)
  const {lead,invoice,has_receipt,deal}=await detail(sql,row.sale)
- if(!hook&&body.op==='order'&&deal.ownerRequired)check(deal.planConfirmed,409)
+ if(!hook&&body.op==='order'&&deal.ownerRequired)
+   check(deal.planConfirmed&&deal.approvedTotal===invoice.amount&&!deal.paymentHold,409)
  const amount=invoice.amount*100
- const info={test:paymentMode()==='test'||invoice.testPayment===true,salon:lead.name,owner:lead.owner,phone:lead.phone,amount:invoice.amount,invoice:row.sale}
+ const info={ownerPlan:!!deal.ownerRequired,test:paymentMode()==='test'||invoice.testPayment===true,salon:lead.name,owner:lead.owner,phone:lead.phone,amount:invoice.amount,invoice:row.sale}
  if(invoice.paymentReview)return {...info,status:'review'}
  if(row.payment_id)return {...info,status:'paid',reference:row.payment_id,date:row.paid_at}
  if(body.op==='status'&&(invoice.paidAt||has_receipt||!enabled())){
@@ -94,11 +96,12 @@ export async function checkout(sql,body){
  // Lock only while posting the verified receipt. Recheck any concurrent manual payment.
  await sql`select revision from applepai_ops.workspace where singleton for update`
  const latest=await detail(sql,row.sale)
- check(latest.invoice.amount===invoice.amount&&!latest.has_receipt&&!latest.invoice.paidAt,409)
+ check(!latest.invoice.paymentReview&&!latest.deal.paymentHold&&latest.invoice.amount===invoice.amount&&!latest.has_receipt&&!latest.invoice.paidAt,409)
  const id=randomUUID(),date=businessDate()
  const receipt={test:info.test,id,invoice:row.sale,amount:invoice.amount,reference:payment.id,status:'Verified',date,verified:true,verifiedAt:date,provider:'Razorpay'}
  await sql`insert into applepai_ops.records(kind,id,body,position) values('receipts',${id},${sql.json(receipt)},-1)`
  const [result]=await sql`update applepai_ops.checkout set payment_id=${payment.id},paid_at=now() where sale=${row.sale} returning paid_at`
+ if(deal.ownerRequired)await notifyOwner(sql,row.sale,(info.test?'Test payment':'Payment')+' received · Awaiting Admin confirmation','Purchase')
  if(info.test)await sql`update applepai_ops.records set body=body||'{"testPayment":true}'::jsonb where kind='invoices' and id=${row.sale}`
  await sql`update applepai_ops.records set body=body||'{"captured":true}'::jsonb where kind='deals' and id=${row.sale}`
  await sql`update applepai_ops.workspace set revision=revision+1 where singleton`

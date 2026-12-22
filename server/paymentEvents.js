@@ -32,7 +32,7 @@ export async function processEvent(sql,event){
   await sql`select revision from applepai_ops.workspace where singleton for update`
   const records=await sql`select kind,body from applepai_ops.records
     where (kind in ('invoices','deals') and id=${row.sale})
-    or (kind='payments' and body->>'sale'=${row.sale})
+    or (kind in ('payments','projects') and body->>'sale'=${row.sale})
     or (kind='requests' and body->>'status'='Pending')`
   const db=assemble(records,{})
   const invoice=db.a.invoices[0]

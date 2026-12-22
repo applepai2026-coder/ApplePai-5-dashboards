@@ -59,11 +59,11 @@ export function ProjectCard({ remote, p, accept, shortcut, adminPhone }) {
           {p.priority} priority
         </small>
         {p.status === 'New assignment' ? (
-          <button className="dvPrimary" onClick={() => accept(p)}>
-            Start project
+          <button className="dvPrimary" disabled={!!p.workLock} onClick={() => accept(p)}>
+            {p.workLock || 'Start project'}
           </button>
         ) : (
-          working(p) ? <>
+          p.workLock || (p.status==='Completed' && p.feeLock) ? <small>{p.workLock || p.feeLock}</small> : working(p) ? <>
             {p.sale&&p.status==='In progress'&&remote?.owner&&!remote.practice&&!remote.readOnly&&<Brief remote={remote} sale={p.sale}/>}
             <Link className="dvBtn" to={path(p,shortcut||'Milestones')}>{shortcut|| (p.status==='Revision requested'?'Review feedback':'Milestones')}</Link>
             <Link className="dvPrimary" to={path(p,'Submission')}>Submit project</Link>
@@ -124,7 +124,7 @@ function Assets({ p, update, files, remote }) {
   return (
     <>
       <h3>Project assets</h3>
-      {working(p) && (
+      {!p.workLock && working(p) && (
         <>
           <label
             className="dvUpload"
@@ -213,7 +213,7 @@ function Assets({ p, update, files, remote }) {
   )
 }
 function Milestones({ p, update }) {
-  const edit = working(p)
+  const edit = !p.workLock && working(p)
   const [pendingOnly, filterSteps] = useState(false)
   const blockers = useRef(null)
   function finish(i, evidence) {
@@ -352,10 +352,10 @@ function Submission({ p, update, drafts }) {
       {p.status === 'Submitted' && (
         <div className="dvBox">
           <b>Pending review</b>
-          <p>Admin approval releases your project fee.</p>
+          <p>Owner projects require delivery approval and verified handover before payout.</p>
         </div>
       )}
-      {working(p) &&
+      {!p.workLock && working(p) &&
         (ready ? (
           <form
             className="dvDelivery"
@@ -458,7 +458,7 @@ function Fee({ p }) {
       <p>
         {p.status === 'Cancelled'
           ? 'Cancelled · no payment due'
-          : p.payment === 'Eligible'
+          : p.feeLock ? p.feeLock : p.payment === 'Eligible'
             ? money(p.partial || 0) + ' paid · ' + money(p.fee - (p.partial || 0)) + ' pending'
             : p.payment==='Received'?'Paid':p.payment}
       </p>
@@ -496,8 +496,8 @@ export default function Workspace({ remote, p, tab, detail, commit, accept, file
       </div>
       <section key={detail} className="dvPanel">
         {p.status === 'New assignment' && (
-          <button className="dvPrimary" onClick={() => accept(p)}>
-            Start project
+          <button className="dvPrimary" disabled={!!p.workLock} onClick={() => accept(p)}>
+            {p.workLock || 'Start project'}
           </button>
         )}
         {p.feedback && <p className="dvRed">Admin feedback · {p.feedback}</p>}

@@ -104,7 +104,7 @@ export function Enquiry({ embedded = false }) {
           Tell us about <em>your salon.</em>
         </Heading>
         <p>
-          Choose a walkthrough, a ₹60,000 product quote or a general enquiry. All contact times are in India
+          Choose a walkthrough, a quote including your domain and add-ons or a general enquiry. All contact times are in India
           Standard Time.
         </p>
         <p className="notice">

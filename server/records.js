@@ -32,6 +32,8 @@ async function readBusiness(sql,me){
   if(me.role==='Admin')return readWorkspace(sql)
   if(me.role==='Developer')return sql`select * from applepai_ops.records
     where (kind in ('projects','notices') and body->>'developer'=${me.id})
+       or (kind='deals' and id in (select body->>'sale' from applepai_ops.records
+           where kind='projects' and body->>'developer'=${me.id}))
        or (kind='users' and body->>'role'='Admin' and body->>'status'='Active') order by position,id`
   if(me.role==='Distributor')return sql`
     with owned as (select id from applepai_ops.records where kind='teams' and body->>'distributor'=${me.id})

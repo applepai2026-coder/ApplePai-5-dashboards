@@ -95,5 +95,15 @@ test('Migration protects pending sales and only their assigned seller can share'
  assert.equal((await invite('rep')).link,first.link)
  await sql`update applepai_ops.salon_owners set expires_at=now()-interval '1 day'`
  assert.notEqual((await invite('rep')).link,first.link)
+ const support=readFileSync('supabase/migrations/202612300002_handover_support.sql','utf8')
+ await pg.exec(`insert into applepai_ops.records(kind,id,body,position)
+   values ('projects','p','{"id":"p","sale":"s","handover":{"date":"2026-01-10"}}',0);
+   update applepai_ops.salon_owners set setup_at='2026-01-30',confirmed_at='2026-01-30T20:00:00Z' where sale='s'`)
+ await pg.exec(support)
+ await pg.exec(support)
+ const [job]=await sql`select body from applepai_ops.records where kind='projects' and id='p'`
+ assert.deepEqual(job.body.handover,{date:'2026-01-10',confirmedDate:'2026-01-31'})
+ await pg.exec(`update applepai_ops.records set body=body||'{"status":"Rejected"}' where kind='deals' and id='s'`)
+ assert.equal((await directory('Admin')).owners.length,0)
  }finally{await pg.close()}
 })

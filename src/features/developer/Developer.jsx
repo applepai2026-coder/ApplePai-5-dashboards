@@ -130,6 +130,8 @@ function Earnings({ projects, remote, transfers=[], testing }) {
     </div>
     <div className="dvLine dvContacts"><small>By delivery approval date</small><button className="dvBtn" disabled={!rows.length} onClick={download}>Download statement</button></div>
     <div className="dvSticky"><Tabs options={['Pending payments','Paid payments']} value={tab} onChange={pick}/></div>
+    {!tab && projects.filter(p=>p.status==='Completed' && p.feeLock && approvalDate(p).startsWith(period)).map(p=>
+      <p className="dvBox" key={p.id}>{p.name} · {p.feeLock}</p>)}
     {!(tab?received:pending)&&<p className="dvBox">No {tab?'paid':'pending'} payments for this period.</p>}
     <div className="dvGrid">{rows.map(p=>{
       const balance=feeSummary([p])

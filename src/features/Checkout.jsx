@@ -37,7 +37,7 @@ export default function Checkout(){
    if(id!==sequence.current)return
    let verified=false
    const popup=new window.Razorpay({key:row.key,order_id:row.order,amount:row.amount*100,currency:'INR',name:row.test?'ApplePai TEST':'ApplePai',description:'Salon CRM',theme:{color:'#324dde'},
-    prefill:{name:row.owner,contact:row.phone},
+    prefill:row.test?{}:{name:row.owner,contact:row.phone},
     modal:{ondismiss:()=>{if(!verified)run()}},
     handler:value=>{verified=true;run('verify',value)}})
    popup.open()
@@ -74,5 +74,6 @@ export default function Checkout(){
  {data.status==='failed'&&<p>Payment failed. Check your account before trying again.</p>}</>}
  {error&&<p role="alert">{error}</p>}
  {busy?<p role="status">Checking payment securely…</p>:!paid&&(error||review||pending||manual?<button onClick={()=>run()}>Check status</button>:<button onClick={()=>run('order')}>{(data?.test?'Test payment · ':'Pay ')+moneyIN(data?.amount)}</button>)}
+ {data?.ownerPlan&&!busy&&<a href="/owner?tab=purchase">Return to Purchase</a>}
  </article></main>
 }

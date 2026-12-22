@@ -17,7 +17,7 @@ export function projectTab(tab) {
 }
 
 export function feeSummary(projects) {
-  const approved = projects.filter(p => p.status === 'Completed' && ['Eligible', 'Received'].includes(p.payment))
+  const approved = projects.filter(p => !p.feeLock && p.status === 'Completed' && ['Eligible', 'Received'].includes(p.payment))
   const earned = approved.reduce((sum, p) => sum + p.fee, 0)
   const received = approved.reduce((sum, p) =>
     sum + (p.payment === 'Received' ? p.fee : Math.min(p.fee, p.partial || 0)), 0)

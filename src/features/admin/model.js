@@ -188,6 +188,7 @@ export function ledger({ s, d, a }) {
       name: p.name + ' · Developer',
       amount: p.fee,
       received: p.payment === 'Received' ? p.fee : p.partial || 0,
+      lockReason: p.feeLock || (!canRelease(by(s.deals,p.sale)) ? 'Awaiting payment and verified handover' : ''),
       eligible: !canRelease(by(s.deals,p.sale)) || p.payment === 'Approved' ? 0 : p.fee,
       date: p.transactions.find((t) => t.status === 'Approved')?.date || day(),
     })
@@ -209,8 +210,10 @@ export function financial(db, prefix = '') {
   const { a, s } = db
   const match = (date) => date?.startsWith(prefix)
   const sales = s.deals.filter((r) => approved(r) && match(r.created))
-  const booked = sum(sales, (r) => r.price)
-  const settled = sum(s.deals.filter(r => successful(r) && match(r.paidAt)), r => r.price)
+  const totals = new Map(a.invoices.map(i => [i.id, i.amount]))
+  const saleTotal = sale => totals.get(sale.id) ?? sale.approvedTotal ?? sale.price
+  const booked = sumMoney(sales, saleTotal)
+  const settled = sumMoney(s.deals.filter(r => successful(r) && match(r.paidAt)), saleTotal)
   const receipts = sumMoney(
     a.receipts.filter((r) => match(r.date) && r.status === 'Verified'),
     (r) => r.amount,
@@ -226,7 +229,7 @@ export function financial(db, prefix = '') {
   )
   const developers = sum(
     fees.filter((r) => r.role === 'Developer'),
-    (r) => r.amount,
+    (r) => r.eligible,
   )
   const costs = expenseSummary(a.expenses,prefix)
   const expenses = costs.approved

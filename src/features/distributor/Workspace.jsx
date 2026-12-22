@@ -52,7 +52,7 @@ export function List({ type, rows }) {
           leads: row.area + ' · ' + row.branches + ' branches',
           tasks: row.priority + ' priority',
           meetings: row.type,
-          deals: money(row.price),
+          deals: money(row.approvedTotal ?? row.price),
           payments: 'Earned ' + money(row.eligible),
         }
         const metrics = ['partners', 'teams'].includes(type) ? stats(row.id) : null

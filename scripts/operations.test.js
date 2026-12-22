@@ -70,7 +70,10 @@ test('verified funds, explicit admin approval, distributor funding and partner c
 })
 test('developer can acknowledge but cannot approve or change the project fee',()=>{
  const db=data()
- db.d.projects.push({id:'project',developer:'dev',credentials:[],fee:10000,status:'New assignment',steps:[],blockers:[],deliveries:[]})
+ db.s.deals.push({id:'sale',status:'Approved',paidAt:'2026-12-18'})
+ db.a.invoices.push({id:'sale',amount:60000,paidAt:'2026-12-18'})
+ db.a.receipts.push({invoice:'sale',status:'Verified',amount:60000})
+ db.d.projects.push({id:'project',sale:'sale',developer:'dev',credentials:[],fee:10000,status:'New assignment',steps:[],blockers:[],deliveries:[]})
  const view=structuredClone(scope(db,dev,{}))
  view.projects[0].status='In progress'
  assert.equal(merge(db,dev,{},view).d.projects[0].status,'In progress')
@@ -121,8 +124,16 @@ test('four roles exchange assignments, visits, sales and verified delivery throu
     v.s.deals[0].status='Approved'
     v.a.invoices.push({id:'sale',amount:60000})
     v.s.payments.push({...shared,id:'fund',sale:'sale',amount:3000,partnerAmount:7000,paid:0,partnerPaid:0,partnerFunded:0})
+  })
+  const assign=()=>commit(admin,v=>{
     v.d.projects.push({id:'build',sale:'sale',developer:'dev',fee:10000,credentials:[],steps:[{title:'Delivery'}],status:'New assignment',blockers:[],transactions:[],deliveries:[],payment:'Estimated'})
   })
+  await assert.rejects(assign)
+  await commit(admin,v=>v.a.receipts.push({id:'pay',invoice:'sale',reference:'TEST',amount:60000,status:'Pending'}))
+  await commit(admin,v=>v.a.receipts[0].status='Verified')
+  await assert.rejects(assign)
+  await commit(admin,v=>markPaid(v,v.a.invoices[0],'2026-12-18'))
+  await assign()
   await commit(dev,v=>{v.projects[0].status='In progress'})
   await commit(dev,v=>{
     const p=v.projects[0]
@@ -133,8 +144,8 @@ test('four roles exchange assignments, visits, sales and verified delivery throu
   await commit(admin,v=>approveDelivery(v.d.projects[0],'2026-12-18'))
   const result=await read()
   assert.equal(scope(result,dev,prefs).projects[0].payment,'Eligible')
-  assert.equal(scope(result,partner,prefs).payments[0].partnerEligible,0)
-  assert.equal(scope(result,dist,prefs).payments[0].eligible,0)
+  assert.equal(scope(result,partner,prefs).payments[0].partnerEligible,7000)
+  assert.equal(scope(result,dist,prefs).payments[0].eligible,3000)
   assert.equal(scope(result,partner,prefs).projects,undefined)
  }finally{await pg.close()}
 })

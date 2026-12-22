@@ -72,7 +72,9 @@ test('Admin verifies and reopens a fix with retained history and scoped notices'
   bugAction(db,admin,{...review,action:'reopen',reason:'Still fails on mobile'})
   assert.equal(issue().history[0].resolution,'Fixed calendar')
   assert.equal(issue().fixedAt,undefined)
-  assert.equal(scope(db,dev,{}).notices.length,2)
+  assert.deepEqual(scope(db,dev,{}).notices.map(n=>n.text.split(' · ').at(-2)),
+    ['Bug reopened','Fix verified','Bug reported'])
+  assert.equal(scope(db,{...dev,id:'other'},{}).notices.length,0)
 })
 test('Admin handles own development without creating a developer fee',()=>{
   const db=fixture('Submitted')

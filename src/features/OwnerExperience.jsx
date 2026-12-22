@@ -19,6 +19,7 @@ export function Purchase({d,save,busy}){
  const db=plan?.database??(branches===ranges[2]?d.rates.large:0)
  const unchanged=plan&&d.plan&&designCode===(d.plan.designCode??defaultCode)&&plan.total===d.plan.total&&plan.years===d.plan.years&&plan.branches===d.plan.branches
  return <>
+ {d.test&&<div className="owNote" role="status"><strong>Razorpay · Test mode</strong>Simulated purchase only. No money will be transferred. Use test details only.</div>}
  <div className="owCost"><strong>Salon CRM</strong><b>₹60,000</b></div>
  <small>Admin, Manager, Staff and Public website web apps</small>
  {d.approved?<strong>{d.plan.branches} · {d.plan.years} year domain · Approved</strong>:<>
@@ -33,8 +34,10 @@ export function Purchase({d,save,busy}){
  <DesignPicker value={designCode} onSelect={choose} locked={!!d.approved}/>
  <div className="owCost"><strong>Subtotal</strong><h2>{d.approved?moneyIN(d.amount):plan?moneyIN(plan.total):'—'}</h2></div>
  {!d.approved&&<button className="owPrimary" disabled={busy||!plan||!!unchanged} onClick={()=>save('plan',plan)}>{unchanged?'Awaiting Admin approval':d.plan?'Update purchase request':'Send purchase request'}</button>}
+ {d.review&&<p role="alert">Payment under review. Please contact ApplePai before paying again.</p>}
+ {d.captured&&!d.paid&&!d.review&&<p role="status">Payment received. Your invoice will be available after Admin confirmation.</p>}
  {d.approved&&!d.paid&&!d.review&&!d.captured&&<>
- <button className="owPrimary" disabled={busy||!d.online} onClick={()=>save('checkout')}>Pay {moneyIN(d.amount)}</button>
+ <button className="owPrimary" disabled={busy||!d.online} onClick={()=>save('checkout')}>{d.test?'Test payment':'Pay'} · {moneyIN(d.amount)} {d.online?'with Razorpay':''}</button>
  {!d.online&&<p>Online payments are disabled. Contact ApplePai for verified bank transfer instructions.</p>}</>}
  </>
 }
@@ -49,7 +52,7 @@ export function OwnerHero({d,notice,select}){
  <div className="owSlide" key={index}>{[
  <><h1>{notice||'Your workspace'}</h1>{recent&&<button onClick={()=>select(recent.page)}>{recent.text.slice(0,90)} <ChevronRight size={17}/></button>}</>,
  <><h1>Four apps, one salon</h1><span>Manage appointments, staff and billing. Let clients book through your public website.</span></>,
- <><h1>Salon CRM · ₹60,000</h1><button onClick={()=>select('Purchase')}>Choose your design and add-ons <ChevronRight size={16}/></button></>,
+ <><h1>Salon CRM base · ₹60,000</h1><button onClick={()=>select('Purchase')}>Choose your design and add-ons <ChevronRight size={16}/></button></>,
  <><h1>Explore ApplePai</h1><div className="owTools"><button onClick={()=>open('#owner-demo')}>Start preview</button><button onClick={()=>open('#owner-guide')}>Watch CRM guide</button></div></>
  ][index]}</div>
  <div className="owTools"><button aria-label="Previous slide" onClick={()=>set((index+3)%4)}><ChevronLeft size={16}/></button>

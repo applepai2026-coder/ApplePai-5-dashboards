@@ -11,8 +11,14 @@ const config={VERCEL_ENV:'preview',APPLEPAI_PAYMENT_MODE:'test',APPLEPAI_CHECKOU
   DATABASE_URL:'postgres://postgres.'+ref+'@example.pooler.supabase.com/postgres'}
 test('Mode, deployment, Auth and database must agree',()=>{
   assert.equal(paymentMode(config),'test')
-  const live={...config,VERCEL_ENV:'production',RAZORPAY_KEY_ID:'rzp_live_fixture',APPLEPAI_PAYMENT_MODE:'live'}
+  const live={...config,APPLEPAI_TEST_PROJECT:undefined,VERCEL_ENV:'production',RAZORPAY_KEY_ID:'rzp_live_fixture',APPLEPAI_PAYMENT_MODE:'live'}
   assert.equal(paymentMode(live),'live')
+  const id='puyfjygtbjabibkrjody'
+  const stage={...config,VERCEL_ENV:'production',VERCEL_PROJECT_ID:'prj_IkJqRAuGaSk724DdIE6AkLAg9Rc6',
+    APPLEPAI_TEST_PROJECT:id,VITE_SUPABASE_URL:'https://'+id+'.supabase.co',DATABASE_URL:'postgres://postgres@db.'+id+'.supabase.co/postgres'}
+  assert.equal(paymentMode(stage),'test')
+  assert.equal(paymentMode({...stage,VERCEL_PROJECT_ID:'applepai2026.vercel.app'}),'disabled')
+  assert.equal(paymentMode({...stage,RAZORPAY_KEY_ID:live.RAZORPAY_KEY_ID,APPLEPAI_PAYMENT_MODE:'live'}),'disabled')
   for(const change of [{VERCEL_ENV:'production'},{APPLEPAI_PAYMENT_MODE:'disabled'},{APPLEPAI_CHECKOUT_ENABLED:'false'},
     {RAZORPAY_KEY_ID:live.RAZORPAY_KEY_ID},{RAZORPAY_KEY_SECRET:''},{RAZORPAY_WEBHOOK_SECRET:''},
     {DATABASE_URL:'memory:checkout'},{DATABASE_URL:'postgres://postgres@localhost'},{VITE_SUPABASE_URL:''},

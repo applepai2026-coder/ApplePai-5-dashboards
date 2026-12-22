@@ -1,3 +1,17 @@
+import {canRelease} from './ownerPricing.js'
+
+export function canDevelop(sale) {
+  return !!(sale?.status === 'Approved' && sale.paidAt && !sale.paymentHold &&
+    (!sale.ownerRequired || sale.planConfirmed))
+}
+
+// Only expose the reason to developers, never the customer's invoice or plan.
+export function projectLocks(sale) {
+  const workLock = canDevelop(sale) ? '' : sale?.paymentHold ? 'Payment under review' : 'Awaiting confirmed payment'
+  const feeLock = canRelease(sale) ? '' : workLock || 'Awaiting verified handover'
+  return {workLock, feeLock}
+}
+
 export const CRM = Object.freeze({
   id: 'crm',
   name: 'Salon CRM',
@@ -49,18 +63,25 @@ export function reconcile({ a, s, d }) {
     sale.paidAt = invoice?.paidAt || ''
   }
   for (const project of d.projects) {
-    project.customerPaidAt = sales.get(project.sale)?.paidAt || ''
+    const sale = sales.get(project.sale)
+    project.customerPaidAt = sale?.paidAt || ''
+    Object.assign(project, projectLocks(sale))
+    if (project.feeLock) {
+      for (const request of a.requests) {
+        if (request.status === 'Pending' && request.item === project.id) request.status = 'Cancelled'
+      }
+    }
     if (project.status === 'Completed' && project.payment === 'Approved') project.payment = 'Eligible'
   }
   for (const row of s.payments) {
     const sale = sales.get(row.sale)
     const waiting = sale?.ownerRequired && !sale.handoverVerified && successful(sale)
-    const active = sale && successful(sale) && !row.reversed && !waiting
+    const active = sale && successful(sale) && !row.reversed && canRelease(sale)
     row.partnerFunded ??= row.partnerPaid || 0
     row.earnedAt = active ? sale.paidAt : ''
     row.eligible = active ? row.amount : 0
     row.partnerEligible = active ? row.partnerAmount : 0
-    row.lockReason = row.reversed ? 'Reversed' : active ? '' : waiting ? 'Awaiting verified handover' :
+    row.lockReason = row.reversed ? 'Reversed' : active ? '' : sale?.paymentHold ? 'Payment under review' : waiting ? 'Awaiting verified handover' :
       fullyPaid(a, invoices.get(row.sale)) ? 'Awaiting Admin confirmation' : 'Awaiting full payment'
     if (!active) {
       for (const request of a.requests) {
@@ -97,7 +118,7 @@ export function settleDistributor(db, source, reference, date) {
   const sale = s.deals.find(item => item.id === row?.sale)
   const invoice = a.invoices.find(item => item.id === sale?.id)
   const ref = reference.trim()
-  if (!sale || !successful(sale) || !invoice?.paidAt || !fullyPaid(a, invoice) || row.reversed || (sale.ownerRequired&&!sale.handoverVerified))
+  if (!sale || !successful(sale) || !invoice?.paidAt || !fullyPaid(a, invoice) || row.reversed || !canRelease(sale))
     throw new Error('Verify payment and mark the project paid first.')
   if (!ref || a.payouts.some(item => item.reference === ref))
     throw new Error('Enter a unique transfer reference.')

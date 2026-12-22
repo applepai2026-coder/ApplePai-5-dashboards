@@ -498,7 +498,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
             ) : section === 'opportunities' ? (
               <>
                 <h1>My sales</h1>
-                <p>{money(CRM.price)} per Salon CRM. Your {money(CRM.partner)} commission unlocks after full payment and Admin confirmation.</p>
+                <p>{money(CRM.price)} base plus a required domain and selected add-ons. Your {money(CRM.partner)} commission unlocks after full payment and verified handover.</p>
                 <Segmented label="Sales stage" values={['Ready', 'Pending', 'Paid', 'Rejected']} value={stage} change={setStage} />
                 {stage === 'Ready' ? (
                   <>
@@ -549,7 +549,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                               </span>
                             </div>
                             <p>
-                              {money(d.price)} · {d.scope}
+                              {money(d.approvedTotal ?? d.price)} · {d.scope}
                             </p>
                             <small>
                               {dateText(d.created)} {d.reason} {d.attachment}
@@ -732,7 +732,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                   {lead && <b>{lead.name}</b>}
                   {title === 'Conversion request' ? (
                     <>
-                      <Field name="price" label="Agreed quotation (₹)" type="number" defaultValue={CRM.price} readOnly />
+                      <Field name="price" label="CRM base price (₹)" type="number" defaultValue={CRM.price} readOnly />
                       <Field name="scope" label="Project scope" type="textarea" />
                       <Field
                         name="confirmed"

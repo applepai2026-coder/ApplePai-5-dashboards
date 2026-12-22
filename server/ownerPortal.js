@@ -46,7 +46,9 @@ export async function sellerPortal(sql,me,body,db,rows,log){
   }
   const owners=await sql`select sale,email,registered_at,plan,approved_at,setup_at,confirmed_at,verified_at,visit,activity_at,
    exists(select 1 from jsonb_array_elements(tickets) t where t->>'bug' is null) as needs_quote
-   from applepai_ops.salon_owners order by coalesce(activity_at,registered_at) desc nulls last`
+   from applepai_ops.salon_owners o
+   where exists(select 1 from applepai_ops.records d where d.kind='deals' and d.id=o.sale and d.body->>'status'='Approved')
+   order by coalesce(activity_at,registered_at) desc nulls last`
   return {owners,rates}
  }
  const deal=db.s.deals.find(d=>d.id===body.id)

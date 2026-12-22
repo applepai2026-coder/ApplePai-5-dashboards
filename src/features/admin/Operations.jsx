@@ -3,7 +3,7 @@ import ProjectWorkspace from './ProjectWorkspace'
 import {plusWorkdays} from '../projectRules'
 import {Accounts,TeamDirectory} from './People'
 import {teamHasSales} from './peopleDesk'
-import { CRM, approveDelivery, fullyPaid, markPaid, successful } from '../business'
+import { canDevelop, CRM, approveDelivery, fullyPaid, markPaid, successful } from '../business'
 import { assignmentStatus } from '../distributor/sales'
 import { useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
@@ -270,7 +270,7 @@ export function Sales() {
         ['partner', 'Partner', choices, s.tasks.find((t) => t.lead === l.id)?.partner],
         ...(quote
           ? [
-              ['price', 'Agreed price (₹)', 'number', CRM.price, { readOnly: true }],
+              ['price', 'CRM base price (₹)', 'number', CRM.price, { readOnly: true }],
               ['scope', 'Project scope', 'textarea'],
             ]
           : [
@@ -312,7 +312,7 @@ export function Sales() {
   function review(r, yes) {
     form(
       yes ? 'Approve conversion' : 'Reject conversion',
-      yes ? [['price', 'Confirm CRM price (₹)', 'number', CRM.price, { readOnly: true }]] : [note],
+      yes ? [['price', 'Confirm CRM base price (₹)', 'number', CRM.price, { readOnly: true }]] : [note],
       (v) => {
         commit((yes ? 'Approved' : 'Rejected') + ' conversion · ' + salon(r).name, () => {
           if (yes) {
@@ -341,7 +341,7 @@ export function Sales() {
           set(e.target.value)
         }}>
           <option value="Quotations">Conversion requests</option>
-          <option value="Sales records">Approved sales</option>
+          <option value="Sales records">Paid sales</option>
           <option value="Paid">Paid sales</option>
           <option>Opportunities</option>
           <option>Assignments</option>
@@ -359,7 +359,7 @@ export function Sales() {
               status={r.price && approved(r) ? r.paidAt ? 'Paid' : 'Awaiting payment confirmation' : r.status}
               sub={[
                 by(s.partners, r.partner)?.name,
-                r.price && money(r.price),
+                r.price && money(r.approvedTotal ?? r.price),
                 r.scope,
                 r.attachment,
                 r.reason,
@@ -477,12 +477,12 @@ export function Projects() {
   } = useAdmin()
   const self=remote?.me.id||'admin'
   const developers = [[self,'Myself · no developer fee'],...opts(people.filter((p) => p.role === 'Developer' && p.status === 'Active'))]
-  const sales = s.deals.filter((r) => approved(r) && !d.projects.some((p) => p.sale === r.id))
+  const sales = s.deals.filter((r) => canDevelop(r) && !d.projects.some((p) => p.sale === r.id))
   function edit(p, saleId) {
-    const options = sales.filter(r=>!saleId||r.id===saleId).map((r) => [r.id, by(s.leads, r.lead)?.name + ' · ' + money(r.price)])
+    const options = sales.filter(r=>!saleId||r.id===saleId).map((r) => [r.id, by(s.leads, r.lead)?.name + ' · ' + money(r.approvedTotal ?? r.price)])
     const fields = [
       ['developer', 'Assigned developer', developers, p?.developer],
-      ['due', 'Delivery deadline', 'date', p?.due || plusWorkdays(day())],
+      ['due', 'Delivery deadline', 'date', p?.due || plusWorkdays(by(s.deals,saleId)?.paidAt || day())],
       ['priority','Priority',['Low','Medium','High','Urgent'],p?.priority||'High'],
       ['scope','Project requirements','textarea',p?.scope||by(s.deals,saleId)?.scope,{maxLength:3000}],
       ['instructions','Customisations & instructions','textarea',p?.instructions,{required:false,maxLength:2000,placeholder:'Leave out credentials and customer contact details.'}],
@@ -500,7 +500,7 @@ export function Projects() {
     ]
     form(
       p ? 'Edit project' : 'Create project',
-      p ? fields : [['sale', 'Approved sale', options, saleId || focus || options[0]?.[0]], ...fields],
+      p ? fields : [['sale', 'Paid sale', options, saleId || focus || options[0]?.[0]], ...fields],
       async ({attachment,...v},data) => {
         const titles = v.steps
           .split('\n')
@@ -593,11 +593,11 @@ export function Projects() {
         {p.deliveries.length>1&&<details><summary>Earlier submissions · {p.deliveries.length-1}</summary>
           {p.deliveries.slice(1).map((v,i)=><div key={i}>{release(v)}</div>)}</details>}
         <div className="axButtons">
-          {p.selfDevelopment&&p.status==='New assignment'&&<button className="acPrimary" onClick={()=>commit('Development started',()=>{
+          {canDevelop(by(s.deals,p.sale))&&p.selfDevelopment&&p.status==='New assignment'&&<button className="acPrimary" onClick={()=>commit('Development started',()=>{
             p.status='In progress'
             logProject(p,'Development started')
           })}>Start development</button>}
-          {p.selfDevelopment&&['In progress','Revision requested'].includes(p.status)&&
+          {canDevelop(by(s.deals,p.sale))&&p.selfDevelopment&&['In progress','Revision requested'].includes(p.status)&&
               <button onClick={()=>form('Submit my development', [['live','Live URL','url'],['notes','Completion notes','textarea']],v=>commit('Self development submitted',()=>{
                 check(v.live.startsWith('https://'),'Use a secure project URL.')
                 check(p.blockers.every(b=>b.closed),'Resolve open blockers before submitting.')
@@ -613,7 +613,7 @@ export function Projects() {
                   )}>Mark project paid</button> :
                   <RecordLink page="invoices" id={p.sale}>Review payments</RecordLink>
               )}
-          {p.status==='Submitted'&&<>
+          {canDevelop(by(s.deals,p.sale))&&p.status==='Submitted'&&<>
             <button className="acPrimary" onClick={()=>change(p,'Completed')}>Approve delivery</button>
             <button onClick={()=>change(p,'Revision requested')}>Request revision</button>
           </>}

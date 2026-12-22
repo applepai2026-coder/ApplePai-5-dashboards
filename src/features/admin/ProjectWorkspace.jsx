@@ -5,7 +5,8 @@ import {ArrowLeft, ArrowUpRight, CalendarDays, ChevronRight, MapPin, MessageCirc
 import {Tabs, VaultPanel, VaultRequests} from '../ProjectUI'
 import {mobile} from '../mobile'
 import {money,dateText} from '../distributor/data'
-import {CRM} from '../business'
+import {supportStart} from '../ownerRules'
+import {CRM,canDevelop} from '../business'
 import {projectAccounts,by} from './model'
 import {ProjectPay} from './Finance'
 import {useAdmin} from './ui'
@@ -51,16 +52,16 @@ function Record({row:r,group,open,assign,openAssigned}){
       ['Marketing',ownerOf(r)],['Team',r.team?.name],['Developer',devOf(r)],
       ['Meeting',r.meeting&&dateText(r.meeting.date)+' · '+r.meeting.time],
       ['Deadline',group==='Development'&&p?.due?dateText(p.due):null],
-      ['Handover',p?.handover&&dateText(p.handover.date)],
-      ['Support ends',p?.handover&&dateText(supportEnd(p.handover.date))],
+      ['Handover',supportStart(p,r.sale)&&dateText(supportStart(p,r.sale))],
+      ['Support ends',supportStart(p,r.sale)&&dateText(supportEnd(supportStart(p,r.sale)))],
       ['Development fee',group==='Development'&&p?money(p.fee):null],
       ['Milestones',group==='Development'&&p?.steps?.length?p.steps.filter(t=>t.done).length+' of '+p.steps.length:null],
-      ['Customer',r.sale?.status==='Approved'?(r.sale.paidAt?'Paid':r.sale.captured?'Confirm receipt':'Awaiting payment')+' · '+money(r.sale.price):null],
+      ['Customer',r.sale?.status==='Approved'?(r.sale.paidAt?'Paid':r.sale.captured?'Confirm receipt':'Awaiting payment')+' · '+money(r.sale.approvedTotal ?? r.sale.price):null],
       ['Reason',r.lead.rejection||r.sale?.reason||r.enquiry?.reason]
     ]}/>
     <div className="axButtons">
       {group==='Sales'&&<SaleActions row={r} openAssigned={openAssigned}/>}
-      {group==='Development'&&!p&&<button className="acPrimary" onClick={()=>assign(r.sale)}>Assign development</button>}
+      {group==='Development'&&!p&&canDevelop(r.sale)&&<button className="acPrimary" onClick={()=>assign(r.sale)}>Assign development</button>}
       <button onClick={open}>{group==='Delivered'?'View handover':group==='Development'&&p?.status==='Submitted'?'Review submission':'Open project'} <ChevronRight/></button>
     </div>
   </article>
@@ -83,11 +84,11 @@ function Details({row:r,back,choose,panel,delivery,assign,openAssigned}){
       {current==='Overview'&&<>
         <Identity row={r} label={r.standalone?p.status:r.status}/>
         <Facts items={[['Branches',l.branches],['Source',l.source],['Marketing',ownerOf(r)],['Distributor',r.distributor?.name],
-          ['Team',r.team?.name],['Developer',devOf(r)],['Development',p?.status],['CRM price',money(CRM.price)],
+          ['Team',r.team?.name],['Developer',devOf(r)],['Development',p?.status],['CRM base price',money(CRM.price)],['Approved total',sale?.approvedTotal && money(sale.approvedTotal)],
           ['Enquiry reference',r.enquiry?.id],['Preferred time (IST)',r.enquiry?.time],['Email',r.enquiry?.email],['Scope',sale?.scope],['Notes',l.notes],['Reason',l.rejection||sale?.reason||r.enquiry?.reason]]}/>
         <div className="axButtons">
           <SaleActions row={r} openAssigned={openAssigned}/>
-          {approved&&!p&&<button onClick={()=>assign(sale)}>Assign development</button>}
+          {approved&&!p&&canDevelop(sale)&&<button onClick={()=>assign(sale)}>Assign development</button>}
           {approved&&<button onClick={()=>choose('Finance')}>Payment details</button>}
           {p&&<button onClick={()=>choose('Development')}>Review development</button>}
         </div>
@@ -107,7 +108,7 @@ function Details({row:r,back,choose,panel,delivery,assign,openAssigned}){
       </>}
       {current==='Development'&&(p?delivery(p):<>
         <h3>Development unassigned</h3><p>{sale.scope}</p>
-        <button className="acPrimary" onClick={()=>assign(sale)}>Assign development</button>
+        {canDevelop(sale)?<button className="acPrimary" onClick={()=>assign(sale)}>Assign development</button>:<p>Confirm full payment before assigning development.</p>}
       </>)}
       {current==='Finance'&&<>
         <h3>{sale.paidAt?'Customer paid':'Customer payment pending'}</h3>

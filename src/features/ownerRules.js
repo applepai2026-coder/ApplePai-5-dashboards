@@ -1,6 +1,10 @@
 export const ranges=['Single branch','2–5 branches','6–10 branches','11–15 branches']
 export const validPlan=p=>ranges.includes(p?.branches)&&[1,2,3].includes(p.years)
 export const validPassword=p=>typeof p==='string'&&p.length>=8&&p.length<=128&&/[A-Za-z]/.test(p)&&/\d/.test(p)&&/[^\w\s]|_/.test(p)
+export function supportStart(project, sale) {
+ const links=project?.handover
+ return sale?.ownerRequired ? links?.confirmedDate : links?.date
+}
 export function supportUntil(date){
  const d=new Date(date.slice(0,10)+'T00:00:00Z')
  const lastDay=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+2,0)).getUTCDate()

@@ -9,7 +9,7 @@
     "build:crm": "npm run build --prefix crm-preview",
     "watch:crm": "npm run watch --prefix crm-preview",
     "build": "npm run build:crm && vite build",
-    "check:release": "node scripts/check-release.js && node --test --test-concurrency=2 scripts/access.test.js scripts/security.test.js scripts/operations04.test.js scripts/routing.test.js scripts/business-lifecycle.test.js scripts/payment.test.js scripts/owner.test.js scripts/sales83.test.js scripts/finance84.test.js scripts/businessAsset.test.js scripts/sync.test.js scripts/crm-preview.test.js",
+    "check:release": "node scripts/check-release.js && node scripts/run-tests.js",
     "preview": "vite preview",
     "verify:crm": "npm run typecheck --prefix crm-preview && npm run build && node --test crm-preview/demo.test.js scripts/routing.test.js scripts/crm-preview.test.js"
   },

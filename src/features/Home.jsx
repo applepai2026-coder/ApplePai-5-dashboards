@@ -72,7 +72,7 @@ const faqs = [
   ],
   [
     'How much does ApplePai cost?',
-    'Salon CRM costs ₹60,000. The price includes four web apps, four QR codes, on-site setup and one month of bug fixes.',
+    'The ₹60,000 base price excludes the required domain, database fees for 6–10 branches and optional paid designs. It includes four web apps, four QR codes, on-site setup and one month of bug fixes.',
   ],
 ]
 

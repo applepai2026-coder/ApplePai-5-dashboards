@@ -53,6 +53,8 @@ function commit(db,user,delta){
 }
 test('stale admin edits preserve public enquiries and simultaneous developer progress',()=>{
   let db=fixture()
+  db.s.deals[0].paidAt=db.a.invoices[0].paidAt='2026-12-18'
+  db.a.receipts.push({id:'paid',invoice:'sale',amount:60000,status:'Verified',reference:'TEST'})
   const a=edit(db,owner,x=>{x.s.leads[1].name='Updated'})
   const d=edit(db,dev,x=>{x.projects[0].status='In progress'})
   db.a.enquiries.push({id:'new'})
