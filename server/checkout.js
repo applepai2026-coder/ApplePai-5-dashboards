@@ -1,4 +1,5 @@
 import {createHmac,timingSafeEqual,randomUUID} from 'node:crypto'
+import {orderSummary} from './orderSummary.js'
 import {check} from './domain.js'
 import {CRM} from '../src/features/business.js'
 import {businessDate} from '../src/features/projectRules.js'
@@ -60,7 +61,8 @@ export async function checkout(sql,body){
  if(!hook&&body.op==='order'&&deal.ownerRequired)
    check(deal.planConfirmed&&deal.approvedTotal===invoice.amount&&!deal.paymentHold,409)
  const amount=invoice.amount*100
- const info={ownerPlan:!!deal.ownerRequired,test:paymentMode()==='test'||invoice.testPayment===true,salon:lead.name,owner:lead.owner,phone:lead.phone,amount:invoice.amount,invoice:row.sale}
+ const [owner]=deal.ownerRequired&&!hook?await sql`select plan from applepai_ops.salon_owners where sale=${row.sale} and approved_at is not null`:[]
+ const info={summary:orderSummary(owner?.plan,invoice.amount),ownerPlan:!!deal.ownerRequired,test:paymentMode()==='test'||invoice.testPayment===true,salon:lead.name,owner:lead.owner,phone:lead.phone,amount:invoice.amount,invoice:row.sale}
  if(invoice.paymentReview)return {...info,status:'review'}
  if(row.payment_id)return {...info,status:'paid',reference:row.payment_id,date:row.paid_at}
  if(body.op==='status'&&(invoice.paidAt||has_receipt||!enabled())){

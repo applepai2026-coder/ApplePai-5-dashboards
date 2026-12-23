@@ -1,3 +1,4 @@
+import {orderSummary} from './orderSummary.js'
 import {check} from './domain.js'
 import {gateway,captured,verifySignature} from './checkout.js'
 import {signedEvent} from './paymentEvents.js'
@@ -37,7 +38,7 @@ export async function simulate(sql,raw,signature){
       await sql`update applepai_ops.owner_test_checkout set review=true where sale=${row.sale}`
     return {received:true}
   }
-  const [plan]=await sql`select l.body->>'name' salon from applepai_ops.salon_owners o
+  const [plan]=await sql`select l.body->>'name' salon,o.plan as approved_plan from applepai_ops.salon_owners o
     join applepai_ops.records d on d.kind='deals' and d.id=o.sale
     join applepai_ops.records i on i.kind='invoices' and i.id=o.sale
     join applepai_ops.records l on l.kind='leads' and l.id=d.body->>'lead'
@@ -48,7 +49,7 @@ export async function simulate(sql,raw,signature){
       and i.body->>'paymentReview' is null and i.body->>'amount'=${String(row.amount)}
       and o.plan->>'total'=i.body->>'amount' and d.body->>'approvedTotal'=i.body->>'amount'`
   check(plan,409)
-  const info={test:true,ownerPlan:true,simulation:true,amount:row.amount,invoice:row.sale,salon:plan.salon,owner:'Test customer',phone:''}
+  const info={summary:orderSummary(plan.approved_plan,row.amount),test:true,ownerPlan:true,simulation:true,amount:row.amount,invoice:row.sale,salon:plan.salon,owner:'Test customer',phone:''}
   if(row.review)return {...info,status:'review'}
   if(row.payment_id)return {...info,status:'paid',reference:row.payment_id,date:row.paid_at}
   const amount=row.amount*100

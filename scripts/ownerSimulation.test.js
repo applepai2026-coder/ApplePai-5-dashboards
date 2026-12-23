@@ -1,3 +1,4 @@
+import {orderSummary} from '../server/orderSummary.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -22,7 +23,7 @@ test('Owner checkout uses approved total, records test capture once and leaves f
    await pg.exec(readFileSync('supabase/migrations/'+m+'.sql','utf8'))
  await pg.exec(`create schema vault; create table vault.decrypted_secrets(name text,decrypted_secret text);
  insert into auth.users values('11111111-1111-1111-1111-111111111111');
- insert into applepai_ops.salon_owners(sale,seller,owner_id,plan) values('s','rep','11111111-1111-1111-1111-111111111111','{"total":63000}');
+ insert into applepai_ops.salon_owners(sale,seller,owner_id,plan) values('s','rep','11111111-1111-1111-1111-111111111111','{"total":63000,"branches":"2–5 branches","years":3,"domain":3000,"database":0,"designCode":"AP0001","designFee":0}');
  insert into applepai_ops.records(kind,id,body,position) values
  ('invoices','s','{"amount":63000}',0),('leads','l','{"name":"Test"}',0),
  ('deals','s','{"status":"Approved","ownerRequired":true,"planConfirmed":true,"approvedTotal":63000,"lead":"l"}',0);`)
@@ -42,7 +43,9 @@ test('Owner checkout uses approved total, records test capture once and leaves f
    }
    return Response.json(url.endsWith('/payments')?{items:[]}:pay)
  })
- assert.equal((await call('order',{amount:1})).order,pay.order_id)
+ const order=await call('order',{amount:1})
+ assert.equal(order.order,pay.order_id)
+ assert.deepEqual(order.summary,{base:60000,branches:'2–5 branches',years:3,domain:3000,database:0,designName:'Plum Atelier',designCode:'AP0001',designFee:0})
  await assert.rejects(call('verify',{payment:pay.id,signature:'bad'}),{status:403})
  const raw=Buffer.from(JSON.stringify({event:'payment.captured',payload:{payment:{entity:pay}}}))
  const sig=createHmac('sha256','webhook').update(raw).digest('hex')
@@ -55,4 +58,12 @@ test('Owner checkout uses approved total, records test capture once and leaves f
  await sql`update vault.decrypted_secrets set decrypted_secret=${JSON.stringify({...keys,RAZORPAY_KEY_ID:'rzp_live_mock'})}`
  await assert.rejects(call('order'),{status:503})
  }finally{await pg.close()}
+})
+
+test('checkout uses approved line items only when they reconcile with the invoice',()=>{
+ const plan={total:85200,branches:'6–10 branches',years:2,domain:1200,database:20000,designCode:'NO4006',designFee:4000}
+ assert.equal(orderSummary(plan,85200).designName,'Noir Reserve')
+ assert.equal(orderSummary({total:63000},63000),null)
+ assert.equal(orderSummary(plan,60000),null)
+ assert.equal(orderSummary({...plan,domain:800},85200),null)
 })

@@ -1,0 +1,74 @@
+
+.coPage {
+  --ink:#191735; --muted:#65647c; --edge:#e6e5f1; --card:#fff;
+  --accent:#5633d9; --wash:#f3efff; --green:#08775e;
+  background:radial-gradient(ellipse at top left,#e7e2ff,transparent 56%),#f6f7fc;
+  min-height:100svh; padding:22px 12px calc(20px + env(safe-area-inset-bottom));
+  font:14px/1.45 'DM Sans Variable',sans-serif; color:var(--ink); display:flex;
+}
+.coWrap { width:min(100%,470px); margin:auto; min-width:0 }
+.coPage :is(h1,h2,p,dl,dd,footer,header) { margin:0; padding:0; font:inherit; color:inherit; letter-spacing:normal }
+.coPage svg { width:18px; height:18px; flex:none }
+.coHeader,.coHeader span,.coBadge,.coSalon,.coNote,.coIncludes :is(summary,p),.coSummary :is(h2,dl>div,dt),.coTotal,.coActions :is(button,a),.coProvider {
+  display:flex; align-items:center; gap:8px
+}
+.coPage .coHeader { justify-content:space-between; margin:0 6px 16px }
+.coHeader span:first-child { font-size:21px; font-weight:850; letter-spacing:-.05em }
+.coHeader img { width:26px;height:26px }
+.coHeader span:last-child,.coProvider { font-size:12px; font-weight:550; color:var(--muted); gap:5px }
+.coHeader svg,.coProvider svg { width:15px;height:15px }
+.coCard {
+  background:var(--card); border:1px solid var(--edge); padding:10px; border-radius:30px;
+  box-shadow:0 18px 60px #32236b12,0 3px 9px #32236b05; overflow-wrap:anywhere;
+}
+.coHero {
+  padding:18px 20px; color:white; border-radius:22px;
+  background:repeating-radial-gradient(circle at 103% -15%,transparent 0 19px,#ffffff13 20px,transparent 21px),
+    radial-gradient(ellipse at top right,#956dff,transparent 64%),linear-gradient(120deg,#281780,#5934ed);
+  box-shadow:0 9px 20px -12px #4524ba90;
+}
+.coBadge { justify-content:space-between; font-weight:750 }
+.coBadge b { border-radius:30px; padding:4px 10px; font-size:10px; letter-spacing:.09em; text-transform:uppercase; background:#fff1ca; color:#724400 }
+.coHero h1 { font-size:13px; color:#ebe7ff; margin-top:16px }
+.coHero strong { display:block; font-size:clamp(30px,9vw,42px); line-height:1.16; letter-spacing:-.045em; white-space:nowrap; font-weight:780 }
+.coSalon { border-top:1px solid #ffffff40; padding-top:13px; margin-top:14px; gap:11px; font-weight:700 }
+.coSalon svg { background:#ffffff20; border:1px solid #ffffff30; width:36px;height:36px; padding:8px; border-radius:12px }
+.coSalon small,.coSummary small { display:block; font-size:12px; font-weight:450; margin-top:1px; color:#e8e5ff }
+.coIntro .coNote { align-items:flex-start; font-size:12px; font-weight:550; background:#fff7e1; color:#754904; padding:11px; margin:14px 4px 0; border-radius:14px }
+.coIncludes { margin:0 10px; border-bottom:1px solid var(--edge) }
+.coIncludes summary { cursor:pointer; justify-content:space-between; min-height:46px; font-weight:650; font-size:13px; color:var(--accent) }
+.coIncludes summary::-webkit-details-marker {display:none}
+.coIncludes[open] summary svg {transform:rotate(180deg)}
+.coIncludes p { align-items:flex-start; margin-bottom:12px; font-size:13px }
+.coIncludes p svg {color:var(--green)}
+.coSummary { padding:16px 10px 0 }
+.coSummary h2 { font-size:19px; font-weight:760; letter-spacing:-.035em; margin-bottom:6px }
+.coSummary h2 svg { color:var(--accent); width:21px; height:21px }
+.coSummary dl>div,.coTotal { justify-content:space-between; padding:11px 0; font-weight:700 }
+.coSummary dl>div+div { border-top:1px solid var(--edge) }
+.coSummary dt { font-weight:650; min-width:0 }
+.coSummary dt span { display:grid; place-items:center; flex:none; width:33px; height:33px; background:var(--wash); color:var(--accent); border-radius:11px }
+.coSummary small,.coSummary .coFoot,.coActions small { color:var(--muted); font-size:12px }
+.coSummary .coFree { color:var(--green); font-size:12px; font-weight:650 }
+.coTotal { border-top:1px dashed var(--edge); padding-bottom:4px; font-size:16px }
+.coTotal strong { font-size:24px; letter-spacing:-.04em; color:var(--accent) }
+.coTotal strong,.coSummary dd { white-space:nowrap; font-variant-numeric:tabular-nums }
+.coPage .coActions { padding:16px 10px 0; text-align:center; display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+.coActions button,.coActions a { justify-content:center; min-height:44px; font:inherit; font-weight:700; color:var(--accent); cursor:pointer }
+.coActions button { width:100%; min-height:50px; padding:10px; background:linear-gradient(110deg,#6844f8,#4826cb); color:#fff; border:0; border-radius:15px; font-size:15px; box-shadow:0 7px 15px -7px #5739de99 }
+.coActions button:hover { filter:brightness(1.08) }
+.coActions [role=alert] { font-weight:650; color:var(--accent) }
+.coProvider { justify-content:center; margin-top:16px }
+@media(min-width:800px){
+  .coWrap { width:min(94%,900px) }
+  .coCard:has(.coIntro) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 28px; padding:24px }
+  .coHero { padding:24px }
+  .coSummary { grid-area:1/2/3/3; padding:6px 4px 0 28px; border-left:1px solid var(--edge) }
+  .coSummary dl>div { padding:17px 0 }
+  .coSummary h2 { font-size:22px }
+  .coPage .coActions { padding-bottom:0; align-self:end }
+}
+[data-theme=dark] .coPage {
+  --ink:#f9f8ff; --card:#1d1c31; --edge:#393750; --muted:#bebcd6; --accent:#baaaff; --wash:#302854; --green:#71e6bf;
+  background:linear-gradient(140deg,#231e44,#111121)
+}
