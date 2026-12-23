@@ -143,7 +143,7 @@ test('PostgreSQL checkout, gateway reconciliation, replay and submitted-project 
    return pg.query(query,args).then(r=>r.rows)
  }
  sql.json=JSON.stringify
- const settings={APPLEPAI_PAYMENT_MODE:'test',VERCEL_ENV:'preview',APPLEPAI_TEST_PROJECT:'abcdefghijklmnopqrst',VITE_SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co',DATABASE_URL:'postgres://postgres.abcdefghijklmnopqrst@example.pooler.supabase.com/postgres',RAZORPAY_KEY_ID:'rzp_test_fixture',RAZORPAY_KEY_SECRET:'fixture',RAZORPAY_WEBHOOK_SECRET:'fixture',APPLEPAI_CHECKOUT_ENABLED:'true',APPLEPAI_VAULT_KEY:randomBytes(32).toString('base64')}
+ const settings={APPLEPAI_PAYMENT_MODE:'test',VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_test_fixture',APPLEPAI_TEST_PROJECT:'abcdefghijklmnopqrst',VITE_SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co',DATABASE_URL:'postgres://postgres.abcdefghijklmnopqrst@example.pooler.supabase.com/postgres',RAZORPAY_KEY_ID:'rzp_test_fixture',RAZORPAY_KEY_SECRET:'fixture',RAZORPAY_WEBHOOK_SECRET:'fixture',APPLEPAI_CHECKOUT_ENABLED:'true',APPLEPAI_VAULT_KEY:randomBytes(32).toString('base64')}
  const old={...process.env}
  let payment=null,calls=0
  t.mock.method(globalThis,'fetch',async(url,options)=>{

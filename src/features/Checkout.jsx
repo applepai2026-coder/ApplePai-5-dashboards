@@ -60,10 +60,11 @@ export default function Checkout(){
  return <main className="pjCheckout"><article>
  <strong>ApplePai · Salon CRM</strong>
  {data?.test&&<strong className="pjTest" role="status">TEST MODE · Simulated payment only. No money moves.</strong>}
- <h1>{paid?'Payment received':data?.salon||'Secure payment'}</h1>
+ <h1>{paid?(data.test?'Test payment successful':'Payment received'):data?.salon||'Secure payment'}</h1>
  {data&&<>
- <p>{paid&&data.salon+' · '}{data.owner} · {data.phone}</p>
- <div className="pjMoney"><div>{paid?'Paid in full':'One-time purchase'}<strong>{data?moneyIN(data.amount):"…"}</strong></div></div>
+ <p>{paid&&data.salon+' · '}{data.owner}{data.phone?' · '+data.phone:''}</p>
+ <div className="pjMoney"><div>{data.simulation?'Test amount':paid?'Paid in full':'One-time purchase'}<strong>{data?moneyIN(data.amount):"…"}</strong></div></div>
+ {data.simulation&&<p>Test only. This does not pay your invoice or start delivery.</p>}
  <div>What’s included<ul><li>Admin, Manager, Staff and public website apps</li><li>On-site setup and delivery within three working days of payment</li><li>Four dashboard QR codes</li><li>One month of free bug fixes and technical support</li></ul></div>
  <p>Payments are non-refundable except where required by law.</p>
  {paid&&data.reference&&<><p>Reference · {data.reference}</p><button onClick={()=>download(data)}>{data.test?'Download test receipt':'Download receipt'}</button></>}

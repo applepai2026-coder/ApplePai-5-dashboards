@@ -1,3 +1,5 @@
+import {ownerSimulator} from '../server/paymentMode.js'
+import {simulate} from '../server/ownerTestCheckout.js'
 import postgres from 'postgres'
 import {signedEvent,processEvent} from '../server/paymentEvents.js'
 import {checkout,enabled} from '../server/checkout.js'
@@ -16,6 +18,11 @@ export async function serveCheckout(req,res,database){
   for await(const chunk of req){size+=chunk.length;check(size<131072,413);chunks.push(chunk)}
   const raw=Buffer.concat(chunks)
   const sig=req.headers['x-razorpay-signature']
+  if(ownerSimulator()){
+    pool??=postgres(process.env.DATABASE_URL,{prepare:false,ssl:'require',max:2,idle_timeout:10})
+    const result=await pool.begin(tx=>simulate(tx,raw,sig))
+    return send(200,sig?{received:true}:result)
+  }
   if(sig)check(enabled(),503)
   const body=sig?signedEvent(raw,sig,process.env.RAZORPAY_WEBHOOK_SECRET):JSON.parse(raw.toString())
   if(sig&&!body)return send(200,{ignored:true})

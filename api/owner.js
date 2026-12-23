@@ -6,7 +6,8 @@ import {randomUUID,createHash} from 'node:crypto'
 import {v2 as cloud} from 'cloudinary'
 import {check} from '../server/domain.js'
 import {imageUrls} from '../server/ownerPortal.js'
-import {paymentMode} from '../server/paymentMode.js'
+import {ownerTestLink,testKeys} from '../server/ownerTestCheckout.js'
+import {ownerSimulator,paymentMode} from '../server/paymentMode.js'
 import {enabled} from '../server/checkout.js'
 import {businessDate} from '../src/features/projectRules.js'
 import {supportUntil,validPassword,validPlan} from '../src/features/ownerRules.js'
@@ -80,13 +81,16 @@ async function workspace(tx,b,user){
  check(r,403)
  const {deal,project}=r
  const paid=!!deal.paidAt&&!deal.paymentHold
+ const simulation=ownerSimulator()&&deal.ownerRequired&&!!r.approved_at&&!paid&&!deal.captured&&!deal.paymentHold&&!r.invoice.paymentReview
+ const testOnline=simulation&&['load','checkout'].includes(b.op)&&!!(await testKeys(tx))
  const handover=paid?project?.handover:null
  const until=handover&&r.confirmed_at?supportUntil(businessDate(new Date(r.confirmed_at))):null
  if(b.op==='load'){
   const receipts=await tx`select body->>'date' date,body->>'reference' reference,body->>'amount' amount,body->'test' test from applepai_ops.records where kind='receipts' and body->>'invoice'=${r.sale} and body->>'status'='Verified'`
   const [{rates}]=await tx`select rates from applepai_ops.owner_pricing where singleton`
-  return {rates,notifications:r.notifications,readAt:r.read_at,visit:r.visit,salon:r.lead.name,owner:r.lead.owner,id:r.sale,amount:r.invoice.amount,date:r.invoice.date,paid,paidAt:deal.paidAt,review:!!deal.paymentHold,captured:deal.captured,receipts,plan:r.plan,approved:r.approved_at,
-    online:enabled(),test:paymentMode()==='test'||!!r.invoice.testPayment,requirements:r.requirements,images:imageUrls(r),status:project?.status,handover,until,free:!!handover&&(!until||businessDate()<until),setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,
+  const [attempt]=testOnline?await tx`select paid_at,review from applepai_ops.owner_test_checkout where sale=${r.sale}`:[]
+  return {simulation:testOnline,testComplete:!!attempt?.paid_at,testReview:!!attempt?.review,rates,notifications:r.notifications,readAt:r.read_at,visit:r.visit,salon:r.lead.name,owner:r.lead.owner,id:r.sale,amount:r.invoice.amount,date:r.invoice.date,paid,paidAt:deal.paidAt,review:!!deal.paymentHold,captured:deal.captured,receipts,plan:r.plan,approved:r.approved_at,
+    online:testOnline||enabled(),test:testOnline||!!r.invoice.testPayment||(!paid&&paymentMode()==='test'),requirements:r.requirements,images:imageUrls(r),status:project?.status,handover,until,free:!!handover&&(!until||businessDate()<until),setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,
     tickets:r.tickets.map(t=>{const bug=project?.bugs?.find(x=>x.id===t.bug);return {...t,status:bug?.closedAt?'Resolved':bug?.fixedAt?'Under review':bug?'Assigned':t.paid?'Quote requested':'Reported'}})}
  }
  if(b.op==='plan'){
@@ -100,7 +104,8 @@ async function workspace(tx,b,user){
   await tx`update applepai_ops.salon_owners set read_at=now() where sale=${r.sale} and notifications->0->>'id'=${b.latest}`
   return {saved:true}
  }else if(b.op==='checkout'){
-  check(r.approved_at&&deal.ownerRequired&&deal.planConfirmed&&r.invoice.amount===deal.approvedTotal&&r.plan?.total===deal.approvedTotal&&!r.invoice.paymentReview&&enabled()&&!paid&&!deal.paymentHold&&!deal.captured,409)
+  check(r.approved_at&&deal.ownerRequired&&deal.planConfirmed&&r.invoice.amount===deal.approvedTotal&&r.plan?.total===deal.approvedTotal&&!r.invoice.paymentReview&&(testOnline||enabled())&&!paid&&!deal.paymentHold&&!deal.captured,409)
+  if(testOnline)return ownerTestLink(tx,r.sale,r.invoice.amount)
   await tx`insert into applepai_ops.checkout(sale) values(${r.sale}) on conflict do nothing`
   const [row]=await tx`select link from applepai_ops.checkout where sale=${r.sale} and payment_id is null`
   check(row,409)

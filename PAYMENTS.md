@@ -1,6 +1,6 @@
 # Phase 01 · Razorpay testing
 
-Production stays disabled. Never use customer details or transfer real funds during testing.
+Live payments stay disabled. The applepai2026 production project allows only a simulated checkout for authenticated owners with approved, unpaid plans. Apply 202612300003_owner_test_checkout.sql and configure the applepai_owner_test JSON secret in Supabase Vault with test credentials and a dedicated webhook secret. Removing that secret disables simulation. Test results are stored in owner_test_checkout, separate from real financial records. The production test webhook targets /api/checkout on the public origin. Never use customer details or transfer real funds during testing.
 
 ## Local test checkout
 

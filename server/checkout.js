@@ -18,9 +18,9 @@ export function captured(payment,order,expected=amount){
  return !!order&&payment?.order_id===order&&/^pay_[a-zA-Z0-9]+$/.test(payment.id)&&payment.amount===expected&&
  payment.currency==='INR'&&payment.status==='captured'&&payment.captured===true&&!payment.amount_refunded
 }
-export async function gateway(path,body){
+export async function gateway(path,body,credentials=env){
  const res=await fetch('https://api.razorpay.com/v1/'+path,{method:body?'POST':'GET',signal:AbortSignal.timeout(9000),
- headers:{Authorization:'Basic '+Buffer.from(env.RAZORPAY_KEY_ID+':'+env.RAZORPAY_KEY_SECRET).toString('base64'),'Content-Type':'application/json'},
+ headers:{Authorization:'Basic '+Buffer.from(credentials.RAZORPAY_KEY_ID+':'+credentials.RAZORPAY_KEY_SECRET).toString('base64'),'Content-Type':'application/json'},
  body:body?JSON.stringify(body):undefined})
  check(res.ok,502)
  return res.json()

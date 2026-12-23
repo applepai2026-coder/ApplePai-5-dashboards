@@ -19,7 +19,7 @@ export function Purchase({d,save,busy}){
  const db=plan?.database??(branches===ranges[2]?d.rates.large:0)
  const unchanged=plan&&d.plan&&designCode===(d.plan.designCode??defaultCode)&&plan.total===d.plan.total&&plan.years===d.plan.years&&plan.branches===d.plan.branches
  return <>
- {d.test&&<div className="owNote" role="status"><strong>Razorpay · Test mode</strong>Simulated purchase only. No money will be transferred. Use test details only.</div>}
+ {d.test&&<div className="owNote" role="status"><strong>Razorpay · Test mode</strong><span>{d.testReview?'Test payment under review.':d.testComplete?'Test payment successful. Your real invoice remains unpaid.':'No money moves. Use only Razorpay test details.'}</span></div>}
  <div className="owCost"><strong>Salon CRM</strong><b>₹60,000</b></div>
  <small>Admin, Manager, Staff and Public website web apps</small>
  {d.approved?<strong>{d.plan.branches} · {d.plan.years} year domain · Approved</strong>:<>
@@ -37,7 +37,7 @@ export function Purchase({d,save,busy}){
  {d.review&&<p role="alert">Payment under review. Please contact ApplePai before paying again.</p>}
  {d.captured&&!d.paid&&!d.review&&<p role="status">Payment received. Your invoice will be available after Admin confirmation.</p>}
  {d.approved&&!d.paid&&!d.review&&!d.captured&&<>
- <button className="owPrimary" disabled={busy||!d.online} onClick={()=>save('checkout')}>{d.test?'Test payment':'Pay'} · {moneyIN(d.amount)} {d.online?'with Razorpay':''}</button>
+ <button className="owPrimary" disabled={busy||!d.online} onClick={()=>save('checkout')}>{d.testReview?'Review test payment':d.testComplete?'View test receipt':(d.test?'Test payment':'Pay')+' · '+moneyIN(d.amount)+(d.online?' with Razorpay':'')}</button>
  {!d.online&&<p>Online payments are disabled. Contact ApplePai for verified bank transfer instructions.</p>}</>}
  </>
 }

@@ -1,6 +1,11 @@
-// Only the isolated runner can supply the in-memory database. Hosted test
-// deployments must use a separate Supabase project for both Auth and SQL.
+// The production owner simulator is separate from the business checkout.
+const productionId='prj_uKCtd435qhyx7LWW2FIRHuRg2llN'
+export function ownerSimulator(env=process.env) {
+  return env.VERCEL_ENV==='production' && env.VERCEL_PROJECT_ID===productionId &&
+    env.VITE_SUPABASE_URL==='https://ztxacdiqmmihcjeawkwi.supabase.co'
+}
 export function paymentMode(env=process.env) {
+  if(env.VERCEL_PROJECT_ID===productionId || env.VITE_SUPABASE_URL==='https://ztxacdiqmmihcjeawkwi.supabase.co')return 'disabled'
   const mode=env.APPLEPAI_PAYMENT_MODE
   if(env.APPLEPAI_CHECKOUT_ENABLED!=='true'||!env.RAZORPAY_KEY_SECRET?.trim()||!env.RAZORPAY_WEBHOOK_SECRET?.trim())return 'disabled'
   // The isolated staging project needs a stable public URL for test webhooks.
