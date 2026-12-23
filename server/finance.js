@@ -37,8 +37,8 @@ export function personalFinance(db,me){
       if(!p.direct)legacy.add(p.id+'Partner')
     }
   }
-  const transfers=db.a.payouts.filter(r=>r.payee===me.id||(!r.payee&&legacy.has(r.item))).map(({id,item,name,amount,date,reference,method,reason,mediaId})=>
-    ({id,item,name,amount,date,reference,method,reason,...(mediaId?{mediaId}:{})}))
+  const transfers=db.a.payouts.filter(r=>r.payee===me.id||(!r.payee&&legacy.has(r.item))).map(({id,item,name,amount,date,reference,method,reason,mediaId,message})=>
+    ({id,item,name,amount,date,reference,method,reason,...(message?{message}:{}),...(mediaId?{mediaId}:{})}))
   return {expenses,transfers}
 }
 function notify(db,member,message){
@@ -148,6 +148,7 @@ export function checkFinance(previous,db,actor){
     requireValid(isTest===(r.method==='Test'),422)
     if(isTest)requireValid(r.method==='Test'&&r.mediaId&&/^TEST-.+/.test(r.reference),422)
     if(isTest)r.test=true
+    if(r.message!==undefined)requireValid(text(r.message,500),422)
     const legacy=line.source&&!line.source.direct&&r.amount>0
     const group=legacy?line.source.id:null
     requireValid(!groupItems.has(r.item))
@@ -158,7 +159,7 @@ export function checkFinance(previous,db,actor){
     r.recordedBy=actor.id
     r.date??=businessDate()
     if(r.amount<0)requireValid(text(r.reason,600))
-    if(!line.user.startsWith('owner:')&&(!legacy||r.amount<0))notify(db,line.user,(r.amount>0?'Payment recorded':'Recovery recorded')+' · ₹'+Math.abs(r.amount)+' · '+r.reference)
+    if(!line.user.startsWith('owner:')&&(!legacy||r.amount<0))notify(db,line.user,(isTest?'TEST · ':'')+(r.message|| (r.amount>0?'Payment recorded':'Recovery recorded')+' · ₹'+Math.abs(r.amount))+' · '+r.reference+' · View payment proof')
   }
   const reserved=new Map()
   for(const r of a.requests){

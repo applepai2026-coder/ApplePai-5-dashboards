@@ -32,7 +32,7 @@ export function scope(db,me,prefs){
     exampleProjects:prefs.developerExamples?.[me.id],
     adminPhone:mobile(db.a.users.find(u=>u.role==='Admin'&&u.status==='Active'&&mobile(u.phone))?.phone),
     finance:personalFinance(db,me),
-    projects:d.projects.filter(p=>p.developer===me.id).map(({handover,owner,phone,email,contact,client,distributor,partner,...p})=>({...p,...projectLocks(by(s.deals,p.sale))})),notices:d.notices.filter(n=>n.developer===me.id),profiles:{[me.id]:d.profiles[me.id]||{}},read:own.read||[],profile:me}
+    projects:d.projects.filter(p=>p.developer===me.id).map(({setupSeal,handover,owner,phone,email,contact,client,distributor,partner,...p})=>({...p,...projectLocks(by(s.deals,p.sale))})),notices:d.notices.filter(n=>n.developer===me.id),profiles:{[me.id]:d.profiles[me.id]||{}},read:own.read||[],profile:me}
   const partner=me.role==='Partner'
   check(partner||me.role==='Distributor',403)
   const teams=s.teams.filter(t=>partner?t.id===me.team:t.distributor===me.id)
@@ -152,7 +152,7 @@ function authorize(key,old,r,me,view,next){
     }else check((!old||['Assigned','Accepted','In progress'].includes(old.status))&&['Assigned','Cancelled',old?.status].includes(r.status))
   }else if(key==='visits')check(partner&&!old&&by(next.tasks,r.task)?.status==='Completed'&&by(view.tasks,r.task)?.status==='In progress')
   else if(key==='meetings')check(['Proposed','Confirmed','Held','No show','Cancelled'].includes(r.status))
-  else if(key==='deals')check(!old&&r.status==='Pending'&&!r.paidAt&&!r.captured&&r.approvedTotal===undefined&&!r.ownerRequired&&!r.planConfirmed&&!r.handoverVerified&&!r.marketing&&['basePrice','referrer','upstream','upstreamRole'].every(k=>r[k]===undefined)&&r.price===CRM.price)
+  else if(key==='deals')check(!old&&r.status==='Pending'&&!r.paidAt&&!r.captured&&r.approvedTotal===undefined&&!r.ownerRequired&&!r.planConfirmed&&!r.handoverVerified&&!r.marketing&&['basePrice','referrer','upstream','upstreamRole','planState','requestKey','setupReadyAt','setupScheduledAt','outForSetupAt'].every(k=>r[k]===undefined)&&r.price===CRM.price)
   else check(false,403)
 }
 function finances(before,db){
@@ -175,7 +175,7 @@ function finances(before,db){
   for(const sale of s.deals){
     const old=by(before.s.deals,sale.id)
     check(sale.captured===old?.captured)
-    for(const key of ['approvedTotal','ownerRequired','planConfirmed','handoverVerified','basePrice','referrer','upstream','upstreamRole'])check(sale[key]===old?.[key],403)
+    for(const key of ['approvedTotal','ownerRequired','planConfirmed','handoverVerified','basePrice','referrer','upstream','upstreamRole','planState','requestKey','setupReadyAt','setupScheduledAt','outForSetupAt'])check(sale[key]===old?.[key],403)
     if(sale.ownerRequired&&!sale.planConfirmed)check(!sale.paidAt&&!a.receipts.some(r=>r.invoice===sale.id&&r.amount>0),409)
     if(sale.status==='Approved'){
       check(!sold.has(sale.lead))

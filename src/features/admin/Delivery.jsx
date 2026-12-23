@@ -154,7 +154,8 @@ export function Delivery({p,sale,lead,choose}){
       <div className="axButtons">
         {sale?.status==='Approved'&&!sale.paidAt&&<button onClick={()=>choose('Finance')}>Review payment</button>}
         {p.status!=='Completed'&&<button onClick={()=>choose('Development')}>Review development</button>}
-        {ready&&remote?.project&&<button className="acPrimary" onClick={handover}>{sale?.ownerRequired?'Save dashboard links':'Confirm handover'}</button>}
+        {ready&&p.setupSeal&&<p>Setup form received. Choose Ready for setup in Sales to notify the seller.</p>}
+        {ready&&!p.setupSeal&&remote?.project&&<button className="acPrimary" onClick={handover}>{sale?.ownerRequired?'Save dashboard links':'Confirm handover'}</button>}
       </div></>}
     <button onClick={()=>choose('Bugs')}>Support issues · {(p.bugs||[]).filter(b=>!b.closedAt).length} unresolved</button>
   </div>

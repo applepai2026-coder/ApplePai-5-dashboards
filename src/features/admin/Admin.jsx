@@ -47,7 +47,7 @@ const menu = [
   ['settings', 'Settings', Settings],
 ]
 const areas = {
-  sells:{sells:['Sells',Settlement]},pending:{pending:['Pending',Settlement]},
+  sells:{sells:['Sales',Settlement]},pending:{pending:['Pending',Settlement]},
   owners:{owners:['Salon owners',SalonOwners]},
   more: { more: ['More', More] },
   bugs: { bugs: ['Bugs', ProjectTools] },
@@ -196,6 +196,16 @@ export default function Admin({remote}) {
     users = people(db),
     { a, s, d } = db
   const directory=useOwners(remote)
+  const inboxKey='applepai-sales-seen-'+(remote?.me.id||'admin')
+  const [seen,markSeen]=useState(()=>localStorage.getItem(inboxKey)||'')
+  const news=s.alerts.filter(x=>x.sale&&x.recipient===(remote?.me.id||'admin')&&x.at>seen)
+  const latestNotice=news.reduce((time,x)=>x.at>time?x.at:time,seen)
+  useEffect(()=>{
+    if(page==='approvals'&&latestNotice>seen){
+      markSeen(latestNotice)
+      localStorage.setItem(inboxKey,latestNotice)
+    }
+  },[page,inboxKey,latestNotice,seen])
   const count = directory.owners.filter(o=>o.plan&&!o.approved_at||o.confirmed_at&&!o.verified_at||o.needs_quote).length + d.projects.flatMap(p=>p.bugs||[]).filter(b=>(b.ownerTicket||b.fixedAt)&&!b.closedAt).length + queues(db).reduce((n, q) => n + q[2].length, 0)
   const candidates = users.filter((u) => u.role !== 'Admin' && u.status === 'Active')
   useEffect(() => {
@@ -379,7 +389,7 @@ export default function Admin({remote}) {
                       {(area==='sales'?'projects':area) === slug && <motion.i layoutId="rail" className="acPill" />}
                       <Icon />
                       <span>{label}</span>
-                      {slug === 'approvals' && count > 0 && <em>{count}</em>}
+                      {slug === 'approvals' && count > 0 && <em>{count+news.length}</em>}
                     </button>
                   </div>
                 ))}
@@ -436,7 +446,7 @@ export default function Admin({remote}) {
                 <ThemeSwitch />
                 <button aria-label="Approval inbox" onClick={() => go('approvals')}>
                   <Bell />
-                  <em>{count}</em>
+                  <em>{count+news.length}</em>
                 </button>
                 <button className="acAvatar" aria-label="Admin settings" onClick={() => go('settings')}>
                   {(remote?.me.name || by(a.users, 'admin')?.name || 'Admin').split(' ')

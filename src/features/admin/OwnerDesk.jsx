@@ -25,8 +25,8 @@ export function useOwners(remote){
  },[active,remote?.revision,remote?.me?.id,key])
  return active?{...data,reload:()=>bump(k=>k+1)}:{owners:[]}
 }
-function Tabs({items,value,select}){
- return <div className="odTabs">{items.map(t=><button key={t} aria-pressed={value===t} onClick={e=>{select(t);e.currentTarget.scrollIntoView({inline:'center',block:'nearest'})}}>{t}</button>)}</div>
+function Tabs({items,value,select,counts={}}){
+ return <div className="odTabs">{items.map(t=><button key={t} aria-pressed={value===t} onClick={e=>{select(t);e.currentTarget.scrollIntoView({inline:'center',block:'nearest'})}}>{t}{counts[t]!=null&&<b> · {counts[t]}</b>}</button>)}</div>
 }
 function Rates({rates}){
  const {remote,directory,tell}=useAdmin()
@@ -41,6 +41,22 @@ function Rates({rates}){
  return <form className="odCard" onSubmit={save}><strong>CRM · ₹38,000 single · ₹60,000 for 2–5 · ₹70,000 for 6–10</strong><p>One domain is required. Up to five branches include database hosting. Existing approved plans keep their prices.</p>
  {['Domain · 1 year','Domain · 2 years','Domain · 3 years','Supabase · 6–10 branches per year'].map((t,i)=><label key={t}>{t} (₹)<input name={'fee'+i} defaultValue={i===3?rates.large:rates.domain[i]} type="number" min="0" max="1000000" required/></label>)}
  <button disabled={saving} className="odMain">Save prices</button></form>
+}
+function PlanReview({sale,plan,outdated}){
+ const {remote,directory,tell}=useAdmin()
+ const [busy,set]=useState(false)
+ async function decide(action){
+  if(busy||action==='reject'&&!confirm('Reject this purchase request and ask the owner to resubmit?'))return
+  set(true)
+  try{
+   await remote.owner(sale.id,action,{plan,requestKey:sale.requestKey})
+   await remote.refresh()
+   directory.reload()
+   tell(action==='approve'?'Purchase plan confirmed':'Purchase plan rejected')
+  }catch(e){tell(e.message)}finally{set(false)}
+ }
+ return <div className="odRow"><button className="odMain" disabled={busy||outdated} onClick={()=>decide('approve')}>Confirm plan</button>
+ <button disabled={busy} onClick={()=>decide('reject')}>Reject plan</button></div>
 }
 function Record({o,access=false}){
  const {remote,db,directory,go,tell}=useAdmin()
@@ -62,6 +78,7 @@ function Record({o,access=false}){
  {o.reports?.map(t=><p key={t.id}>{t.status} · {t.title} · {t.description}</p>)}
  {plan&&<div>{plan.branches} · {plan.years} yr domain · {moneyIN(plan.total??sale.approvedTotal)} · {sale.testPayment?'Test purchase · No funds transferred':sale.paidAt?'Paid':o.test_at?'Test purchase · No funds transferred':o.approved_at?'Approved':'Awaiting review'}</div>}
  {plan&&designFor(plan.designCode)&&<div><b>{designFor(plan.designCode).name} · {designFor(plan.designCode).code} · {moneyIN(plan.designFee??0)}</b><DesignLink design={designFor(plan.designCode)}/></div>}
+ {plan&&!o.approved_at&&!access&&<PlanReview sale={sale} plan={plan} outdated={outdated}/>}
  {outdated&&<strong>Ask the owner to resubmit at current prices before approving.</strong>}
  {o.confirmed_at&&!o.verified_at&&<b>Owner confirmed · Call to verify setup</b>}
  {o.needs_quote&&<b>Review support request</b>}
@@ -99,7 +116,8 @@ export function SalonOwners(){
 }
 const tabs=['Registration link','Purchase plan','Project Handover','Project Developed','Bugs fixes','Pending payments','Other approvals']
 export function ApprovalTabs({children}){
- const {db,directory,go}=useAdmin(),[params,change]=useSearchParams()
+ const {db,directory,go,remote}=useAdmin()
+ const alerts=db.s.alerts.filter(a=>a.sale&&a.recipient===(remote?.me.id||'admin')).sort((a,b)=>String(b.at).localeCompare(String(a.at))),[params,change]=useSearchParams()
  const tab=params.has('queue')?tabs[6]:params.get('review')||tabs[0]
  const index=tabs.indexOf(tab)
  const rows=directory.owners.filter(o=>[
@@ -108,7 +126,8 @@ export function ApprovalTabs({children}){
  const projects=db.d.projects.filter(p=>index===3?p.status==='Submitted':index===4&&p.bugs?.some(b=>(b.ownerTicket||b.fixedAt)&&!b.closedAt))
  const deals=index===0?db.s.deals.filter(s=>s.status==='Pending'):[]
  const due=index===5?ledger(db).filter(l=>l.amount>l.received):[]
- return <div className="odStack"><Tabs items={tabs} value={tab} select={review=>change({review})}/>
+ return <div className="odStack"> {alerts.length>0&&<details className="odCard"><summary>{alerts[0].text}</summary>{alerts.map(a=><p key={a.id}>{a.date} · {a.text}</p>)}<button onClick={()=>go('sells')}>Open Sales</button></details>}
+ <Tabs counts={{[tabs[1]]:directory.owners.filter(o=>o.plan&&!o.approved_at).length}} items={tabs} value={tab} select={review=>change({review})}/>
  {index===6?children:<>
  {index!==1&&directory.owners.some(o=>o.plan&&!o.approved_at)&&<button onClick={()=>change({review:tabs[1]})}>Purchase requests awaiting approval · {directory.owners.filter(o=>o.plan&&!o.approved_at).length}</button>}
  {index!==2&&directory.owners.some(o=>o.confirmed_at&&!o.verified_at)&&<button onClick={()=>change({review:tabs[2]})}>Owner confirmed handover · Verify by phone</button>}

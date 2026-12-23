@@ -1,7 +1,9 @@
+import {setupDetails,protectSetup} from './setup.js'
 import {businessAsset} from './businessAsset.js'
 import {bank,referrals} from './referrals.js'
 import {allocation} from '../src/features/projectRules.js'
-import {notifyOwner} from './ownerUpdates.js'
+import {businessDate,plusWorkdays} from '../src/features/projectRules.js'
+import {notifyOwner,saleAlert} from './ownerUpdates.js'
 import {validRates,quote} from '../src/features/ownerPricing.js'
 import {isDeepStrictEqual as same} from 'node:util'
 import {v2 as cloud} from 'cloudinary'
@@ -65,9 +67,9 @@ export async function sellerPortal(sql,me,body,db,rows,log){
     if(test&&(!o.paid_at||s.captured||o.stage===6)||!test&&o.verified_at)continue
     const lead=db.s.leads.find(l=>l.id===s.lead)
     const seller=db.s.partners.find(p=>p.id===s.partner)||db.a.users.find(u=>u.id===s.partner)
-    items.push({id:s.id,partner:s.partner,ownerRequired:true,paidAt:s.paidAt,at:s.paidAt||o.paid_at,
+    items.push({setupReadyAt:s.setupReadyAt,setupScheduledAt:s.setupScheduledAt,outForSetupAt:s.outForSetupAt,id:s.id,partner:s.partner,ownerRequired:true,paidAt:s.paidAt,at:s.paidAt||o.paid_at,
      name:lead?.name,seller:seller?.name||s.marketing,test,testPayment:s.testPayment,stage:test?o.stage:null,visit:test?null:o.visit,
-     status:o.confirmed_at?'Verify owner call':o.setup_at?'Awaiting owner confirmation':o.visit?'Visit scheduled':db.d.projects.some(p=>p.sale===s.id&&p.handover)?'Ready for setup':'Development'})
+     status:o.confirmed_at?'Verify owner call':o.setup_at?'Awaiting owner confirmation':o.visit?(o.visit.phase==='scheduled'?'Ready for setup · Visit scheduled':'Out for setup'):s.setupReadyAt?'Ready for setup':db.d.projects.some(p=>p.sale===s.id&&p.status==='Completed')?'Development ready':'Development'})
    }
    return {items}
   }
@@ -95,7 +97,8 @@ export async function sellerPortal(sql,me,body,db,rows,log){
    return {saved:true}
   }
   const owners=await sql`select o.sale,email,registered_at,plan,approved_at,setup_at,confirmed_at,verified_at,visit,activity_at,
-   o.profile,o.owner_id,o.ui_request,t.paid_at test_at,t.stage,t.reports,
+   o.profile,o.owner_id,o.ui_request,
+   (jsonb_array_length(o.images)>0 or exists(select 1 from jsonb_each_text(o.requirements) x where trim(x.value)<>'')) as has_brief,t.paid_at test_at,t.stage,t.reports,
    exists(select 1 from jsonb_array_elements(tickets) t where t->>'bug' is null) as needs_quote
    from applepai_ops.salon_owners o left join applepai_ops.owner_test_checkout t on t.sale=o.sale and not t.review
     and t.amount::text=o.plan->>'total' and t.paid_at is not null
@@ -113,7 +116,7 @@ export async function sellerPortal(sql,me,body,db,rows,log){
  if(action==='brief'||action==='request'||action==='message'){
   check((admin||developer)&&r.owner_id,403)
   const lead=db.s.leads.find(l=>l.id===deal.lead)
-  if(action==='brief')return {phone:lead?.phone,requirements:r.requirements,images:imageUrls(r)}
+  if(action==='brief')return {phone:r.profile?.phone||lead?.phone,requirements:r.requirements,images:imageUrls(r)}
   check(typeof body.text==='string'&&body.text.trim()&&body.text.length<=2000)
   await notifyOwner(sql,r.sale,body.text.trim(),action==='request'?'Requirements':'Home')
   await log('Owner message · '+r.sale)
@@ -124,13 +127,42 @@ export async function sellerPortal(sql,me,body,db,rows,log){
   await log('Viewed owner workspace · '+r.sale)
   return {preview:true,notifications:r.notifications,visit:r.visit,plan:r.plan,requirements:r.requirements,images:imageUrls(r),tickets:r.tickets,handover:project?.handover}
  }
- if(action==='schedule'){
-  check(admin&&r.owner_id&&project?.handover&&deal.paidAt&&!deal.paymentHold&&!r.setup_at,409)
-  check(typeof body.name==='string'&&body.name.trim()&&body.name.length<=100&&/^[6-9]\d{9}$/.test(body.phone)&&Number.isFinite(Date.parse(body.time))&&Date.parse(body.time)>Date.now())
-  const visit={name:body.name.trim(),phone:body.phone,time:new Date(body.time).toISOString()}
-  await sql`update applepai_ops.salon_owners set visit=${sql.json(visit)} where sale=${r.sale}`
-  await notifyOwner(sql,r.sale,'Out for setup · '+visit.name+' will visit your salon.','Delivery')
-  await log('Setup visit scheduled · '+r.sale)
+ if(['ready','schedule','dispatch'].includes(action)){
+  check(r.owner_id&&r.approved_at&&project?.status==='Completed'&&deal.paidAt&&!deal.paymentHold&&!r.setup_at&&!r.verified_at&&!deal.outForSetupAt,409)
+  const now=new Date().toISOString()
+  if(action==='ready'){
+   check(admin&&!deal.setupReadyAt&&!r.visit,409)
+   if(!project.setupSeal&&!project.handover){
+    // Pre-upgrade projects did not collect setup information at submission.
+    project.setupSeal=protectSetup(body.setup,project.id)
+    project.handover={...setupDetails(body.setup),owner:r.profile?.owner||r.email,date:businessDate(),by:me.id}
+   }else if(project.setupSeal){
+    const details=setupDetails(project.deliveries[0])
+    project.handover={...details,owner:r.profile?.owner||r.email,date:businessDate(),by:me.id}
+   }
+   check(project.handover?.links?.length===4,409)
+   deal.setupReadyAt=now
+   await saleAlert(sql,deal,'Ready for setup · Schedule the salon visit')
+   await notifyOwner(sql,r.sale,'Ready for setup. Your representative will contact you.','Delivery')
+  }else{
+   check(me.id===r.seller&&deal.setupReadyAt,403)
+   if(action==='schedule'){
+    const deadline=plusWorkdays(businessDate(new Date(deal.paidAt)))
+    check(!r.visit&&!deal.setupScheduledAt&&typeof body.name==='string'&&body.name.trim()&&body.name.length<=100&&typeof body.phone==='string'&&/^[6-9]\d{9}$/.test(body.phone))
+    check(typeof body.time==='string'&&Date.parse(body.time)>Date.now()&&businessDate(new Date(body.time))<=deadline,409)
+    deal.setupScheduledAt=now
+    const visit={name:body.name.trim(),phone:body.phone,time:new Date(body.time).toISOString(),phase:'scheduled'}
+    await sql`update applepai_ops.salon_owners set visit=${sql.json(visit)} where sale=${r.sale}`
+    await notifyOwner(sql,r.sale,'Setup scheduled · '+visit.name+' will visit your salon.','Delivery')
+   }else{
+    check(deal.setupScheduledAt&&r.visit?.phase==='scheduled',409)
+    deal.outForSetupAt=now
+    await sql`update applepai_ops.salon_owners set visit=${sql.json({...r.visit,phase:'out',departedAt:now})} where sale=${r.sale}`
+    await notifyOwner(sql,r.sale,'Out for setup · '+r.visit.name+' is on the way.','Delivery')
+   }
+  }
+  await sync(sql,db,rows)
+  await log('Setup · '+action+' · '+r.sale)
   return {saved:true}
  }
  if(action==='invite'){
@@ -141,7 +173,7 @@ export async function sellerPortal(sql,me,body,db,rows,log){
   }
   return {link:r.nonce}
  }
- if(action==='info')return {visit:r.visit,registered:!!r.owner_id,approved:r.approved_at,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,delivered:!!project?.handover,
+ if(action==='info')return {requestKey:deal.requestKey,phone:r.profile?.phone||db.s.leads.find(l=>l.id===deal.lead)?.phone,visit:r.visit,registered:!!r.owner_id,approved:r.approved_at,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,delivered:!!project?.handover,
   ...(admin?{plan:r.plan,email:r.email,requirements:r.requirements,images:imageUrls(r),tickets:r.tickets}: {})}
  if(action==='forward'){
   check(admin&&project?.handover&&deal.paidAt&&!deal.paymentHold,403)
@@ -153,6 +185,17 @@ export async function sellerPortal(sql,me,body,db,rows,log){
   bug.ownerTicket=t.id
   await sql`update applepai_ops.salon_owners set tickets=${sql.json(r.tickets)} where sale=${r.sale}`
  }else{
+  if(action==='reject'||action==='approve'){
+   check(allowedStep(r,'approve',me,deal)&&same(body.plan,r.plan)&&body.requestKey===deal.requestKey&&!deal.captured&&!deal.planConfirmed,409)
+   if(action==='reject'){
+    await sql`update applepai_ops.salon_owners set plan=null,activity_at=now() where sale=${r.sale}`
+    deal.planState='Rejected'
+    await notifyOwner(sql,r.sale,'Purchase plan rejected. Please review and submit a new request.','Purchase')
+    await sync(sql,db,rows)
+    await log('Rejected purchase plan · '+r.sale)
+    return {saved:true}
+   }
+  }
   check(allowedStep(r,action,me,deal,project?.handover),409)
   if(action==='approve'){
    check(same(body.plan,r.plan)&&!deal.captured,409)
@@ -173,8 +216,9 @@ export async function sellerPortal(sql,me,body,db,rows,log){
    await notifyOwner(sql,r.sale,'Purchase approved · ₹'+total.toLocaleString('en-IN')+' due','Purchase')
    await sql`update applepai_ops.salon_owners set approved_at=now(),approved_by=${me.id} where sale=${r.sale}`
    deal.planConfirmed=true
+   deal.planState='Approved'
   }else if(action==='setup'){
-   check(r.visit,409)
+   check(r.visit&&r.visit.phase!=='scheduled',409)
    await notifyOwner(sql,r.sale,'Setup complete. Please confirm your handover.','Delivery')
    await sql`update applepai_ops.salon_owners set setup_at=now() where sale=${r.sale}`
   }else{

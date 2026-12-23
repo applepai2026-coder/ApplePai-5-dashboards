@@ -1,3 +1,4 @@
+import './ownerDesk.css'
 import {assemblePages,knownParts,projectBase} from './businessSnapshot'
 
 import {ShieldCheck,X} from 'lucide-react'
@@ -272,6 +273,7 @@ export default function Business({role,children}){
   if(inspection)return <InspectDashboard inspection={inspection} exit={()=>{inspect(null);refresh()}}/>
   return <>
     {cloneElement(children,{remote})}
+    {['Partner','Distributor','Developer'].includes(role)&&<PayoutWelcome key={snapshot.me.id} remote={remote}/>}
     <dialog ref={retryDialog} className="apDialog" aria-label="Connection interrupted" onCancel={e=>{e.preventDefault();finishRetry(false)}}>
       <strong>Waiting for confirmation</strong>
       <p>The connection dropped before we could confirm this change. Retry the same request safely, or check the latest records before submitting again.</p>
@@ -290,4 +292,34 @@ export default function Business({role,children}){
       {!offline&&!busy&&<button aria-label="Dismiss status" onClick={()=>{say('');note('')}}><X size={16}/></button>}
     </div>}
   </>
+}
+
+function PayoutWelcome({remote}){
+ const box=useRef(),[error,tell]=useState(''),[busy,set]=useState(false)
+ const key='applepai-bank-'+remote.me.id
+ useEffect(()=>{
+  let active=true
+  if(!localStorage.getItem(key))remote.network().then(r=>{
+   if(!active||!r)return
+   if(r.bank)localStorage.setItem(key,'saved')
+   else box.current?.showModal()
+  }).catch(()=>{})
+  return ()=>{active=false}
+ },[key])
+ async function save(e){
+  e.preventDefault();set(true)
+  try{
+   await remote.owner('network','bank',{details:Object.fromEntries(new FormData(e.currentTarget))})
+   localStorage.setItem(key,'saved')
+   box.current.close()
+  }catch(e){tell(e.message)}finally{set(false)}
+ }
+ return <dialog ref={box} className="odDialog" aria-label="Payout details">
+ <form className="odCard" onSubmit={save}><strong>Where should we send your earnings?</strong>
+ <label>Bank account name<input required name="name" maxLength={90} defaultValue={remote.me.name}/></label>
+ <label>UPI ID<input required name="upi" placeholder="name@bank"/></label>
+ <label>GPay / PhonePe mobile<input required name="phone" pattern="[6-9][0-9]{9}" defaultValue={String(remote.me.phone||'').slice(-10)}/></label>
+ <small role="alert">{error}</small>
+ <button className="odMain" disabled={busy}>Save payout details</button>
+ <button type="button" onClick={()=>box.current.close()}>Set up later</button></form></dialog>
 }

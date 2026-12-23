@@ -28,6 +28,7 @@ export function Purchase({d,save,busy}){
  <DesignPicker value={designCode} upgrade requested={d.upgrade?.code} onSelect={code=>{if(!busy&&confirm('Request '+code+' for Admin review?'))save('upgrade',{code})}}/>
  </>:<>
  {d.test&&<div className="owNote" role="status"><strong>Razorpay · Test mode</strong><span>{d.testReview?'Test payment under review.':d.testComplete?'Test payment successful. Your real invoice remains unpaid.':'No money moves. Use only Razorpay test details.'}</span></div>}
+ {d.planState==="Rejected"&&<p role="status">Plan rejected by Admin. Review your choices and submit a new request.</p>}
  <div className="owCost"><strong>Salon CRM</strong><b>{moneyIN(d.approved?plan.base??60000:basePrice(branches))}</b></div>
  <small>Admin, Manager, Staff and Public website web apps</small>
  {d.approved?<strong>{d.plan.branches} · {d.plan.years} year domain · Approved</strong>:<>

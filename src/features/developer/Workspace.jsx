@@ -338,7 +338,9 @@ function Submission({ p, update, drafts }) {
   const cached = drafts.current.get(p.id) || {}
   function remember(e) {
     const form = e.currentTarget
-    drafts.current.set(p.id, Object.fromEntries(new FormData(form)))
+    const values=new FormData(form)
+    values.delete('activation')
+    drafts.current.set(p.id,Object.fromEntries(values))
   }
   const previous = p.deliveries[0]
   const ready = progress(p) === 100 && !p.blockers.some((b) => !b.closed)
@@ -380,6 +382,12 @@ function Submission({ p, update, drafts }) {
                 {s}
               </label>
             ))}
+            <h3>Project setup form</h3>
+            <p>Use four distinct HTTPS dashboard addresses without query strings. Generate a single-use setup link on the Admin domain.</p>
+            {['admin','manager','staff','client','expiry','activation'].map((key,i)=><label key={key}>
+              {['Admin URL','Manager URL','Staff URL','Public site URL','Domain expiry','One-time Admin password setup URL'][i]}
+              <input required name={key} type={i===4?'date':'url'} pattern={i===4?undefined:'https://.+'} autoComplete="off" defaultValue={cached[key]??previous?.[key]}/>
+            </label>)}
             <label>
               Live project URL
               <input

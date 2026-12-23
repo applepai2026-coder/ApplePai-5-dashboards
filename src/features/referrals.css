@@ -15,3 +15,18 @@
 .rfHero .rfActions :is(button,a){background:white;color:#4e30be}
 .rfPanel button:disabled{opacity:.65}
 @media(max-width:650px){.ahIntro:has(.rfActions){flex-wrap:wrap;gap:12px}.ahIntro .rfActions button{padding:8px 10px;font-size:12px}.rfEntry{padding:12px}.rfTabs{max-width:100%}}
+
+.apSale{gap:14px;padding:clamp(14px,2vw,22px);box-shadow:0 6px 24px #35247709}
+.apSaleTop,.apPeople>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.apSaleTop>div:last-child,.apPeople b{flex:none;text-align:right}
+.apSaleTop small{font-size:12px;font-weight:650;opacity:.8}
+.apSaleTop strong,.apSaleTop h3{display:block;margin:3px 0 0;font-size:clamp(17px,2vw,21px);line-height:1.2}
+.apSaleTop strong{color:var(--accent,#7351eb);white-space:nowrap}
+.apPeople{display:grid;gap:8px;border-radius:14px;background:#8366ed10;padding:12px;font-size:13px}
+.apSale details{border-block:1px solid #9985cf30;padding:12px 0}
+.apSale details p{margin:10px 0}
+.apSaleButtons{display:flex;gap:8px;flex-wrap:wrap}
+.apSaleButtons button{flex:1 1 140px}
+.apSale .apSaleButtons button:not(:first-child):not(.apReady),.apSale .pjActions button:not(.pjPrimary){background:#8366ed16;color:inherit}
+.apSale .apSaleButtons:empty{display:none}
+.odDialog input{width:100%;min-width:0}

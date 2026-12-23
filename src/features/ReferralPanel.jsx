@@ -50,7 +50,7 @@ function Panel({remote,owner,api}){
  <span>{(x.test?'TEST · No transfer · ':'')+(tab===2?'Paid '+moneyIN(x.received):x.amount?moneyIN(x.amount-x.received)+(x.verified?' pending':' · Awaiting verified handover'):'Awaiting plan approval')}</span></article>)}
  </>}
  {!!transfers.length&&<details className="rfEntry" open={tab===2}><summary>Payment notifications · {transfers.length}</summary>
- {transfers.map((p,i)=><div className="rfEntry" key={i}><b>{moneyIN(Number(p.amount))} · {p.date}</b><small>Transaction ID · {p.reference}</small>
+ {transfers.map((p,i)=><div className="rfEntry" key={i}><b>{moneyIN(Number(p.amount))} · {p.date}</b>{p.message&&<span>{p.message}</span>}<small>Transaction ID · {p.reference}</small>
  {p.proof?<a href={p.proof} target="_blank" rel="noreferrer">Payment screenshot</a>:p.mediaId&&<button onClick={()=>proof(p)}>Payment screenshot</button>}</div>)}</details>}
  </>}
  </div>

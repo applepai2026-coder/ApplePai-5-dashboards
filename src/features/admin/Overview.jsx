@@ -99,6 +99,8 @@ export function Overview(){
   const requested=params.get('period')
   const period=/^[1-9]\d{3}(-(0[1-9]|1[0-2]))?$/.test(requested)?requested:day().slice(0,7)
   const yearly=period.length===4
+  const tests=new Set(directory.owners.filter(o=>o.test_at).map(o=>o.sale))
+  const salesCount=db.s.deals.filter(s=>s.status==='Approved'&&!s.paymentHold&&(s.paidAt||!s.captured&&tests.has(s.id))).length
   const lists=workQueues(db)
   for(const o of directory.owners){
    if(!o.test_at||o.stage>2)continue
@@ -123,7 +125,7 @@ export function Overview(){
   const year=Number(day().slice(0,4))
   return <>
     <div className="ahIntro"><div><p>Good {hour<12?'morning':hour<17?'afternoon':'evening'}, {first}</p><h1>Overview</h1></div>
-      <div className="rfActions"><button onClick={()=>go('pending')}>Pending</button><button onClick={()=>go('sells')}>Sells</button>
+      <div className="rfActions"><button onClick={()=>go('pending')}>Pending</button><button onClick={()=>go('sells')}>Sales <b>{salesCount}</b></button>
       <button onClick={()=>go('approvals')}>Approvals <b>{count}</b><ChevronRight/></button></div></div>
     <div className="ahPeriod">
       <div>{['Monthly','Yearly'].map((label,i)=><button key={label} aria-pressed={yearly===!!i} onClick={()=>setPeriod(i?period.slice(0,4):yearly?period+day().slice(4,7):period)}>{label}</button>)}</div>

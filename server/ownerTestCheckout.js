@@ -2,7 +2,7 @@ import {orderSummary} from './orderSummary.js'
 import {check} from './domain.js'
 import {gateway,captured,verifySignature} from './checkout.js'
 import {signedEvent,holdPayment} from './paymentEvents.js'
-import {notifyOwner} from './ownerUpdates.js'
+import {notifyOwner,saleAlert} from './ownerUpdates.js'
 
 export async function testKeys(sql){
   const [row]=await sql`select decrypted_secret from vault.decrypted_secrets where name='applepai_owner_test'`
@@ -45,6 +45,7 @@ export async function postTestPurchase(sql,row){
   await sql`update applepai_ops.records set body=body||${sql.json({paidAt:date,testPayment:true,captured:true})}::jsonb where kind='deals' and id=${row.sale}`
   await sql`update applepai_ops.records set body=body||${sql.json({paidAt:date,testPayment:true})}::jsonb where kind='invoices' and id=${row.sale}`
   await sql`update applepai_ops.records set body=body||'{"lockReason":"Awaiting verified handover"}'::jsonb where kind='payments' and body->>'sale'=${row.sale}`
+  await saleAlert(sql,d,'TEST purchase · ₹'+row.amount.toLocaleString('en-IN')+' · No funds transferred')
   await notifyOwner(sql,row.sale,'Test purchase confirmed. Track development in Delivery. No funds transferred.','Delivery')
   await sql`update applepai_ops.workspace set revision=revision+1 where singleton`
   return true

@@ -464,7 +464,7 @@ export function Sales() {
   )
 }
 
-export function Projects() {
+export function useProjectEditor(stay=false) {
   const {remote}=useAdmin()
   const {
     db,
@@ -544,10 +544,15 @@ export function Projects() {
           logProject(project, 'Assigned to ' + (by(people, v.developer)?.name || 'Admin'))
           if (!p) d.projects.unshift(project)
         })
-        go('projects', project.id)
+        if(!stay)go('projects', project.id)
       },
     )
   }
+  return edit
+}
+export function Projects(){
+  const edit=useProjectEditor()
+  const {remote,db,db:{s,d,a},people,form,commit,go}=useAdmin()
   function change(p, status) {
     const submit = ({ reason } = {}) =>
       commit(p.name + ' · ' + status, () => {
@@ -568,6 +573,7 @@ export function Projects() {
       return <div className="adBlock">
         <strong>Submitted · {dateText(v.date)}</strong>
         <p>{v.notes} {v.proof}</p>
+        {v.expiry&&<details><summary>Project setup form · Expires {v.expiry}</summary>{['admin','manager','staff','client'].map(k=><p key={k}>{k} · {v[k]}</p>)}</details>}
         <div className="axButtons">{['live','demo'].map(k=>/^https:\/\//i.test(v[k])&&
           <a key={k} href={v[k]} target="_blank" rel="noreferrer">{k==='live'?'Open live project':'View demo'}</a>)}</div>
       </div>
@@ -598,7 +604,7 @@ export function Projects() {
             logProject(p,'Development started')
           })}>Start development</button>}
           {canDevelop(by(s.deals,p.sale))&&p.selfDevelopment&&['In progress','Revision requested'].includes(p.status)&&
-              <button onClick={()=>form('Submit my development', [['live','Live URL','url'],['notes','Completion notes','textarea']],v=>commit('Self development submitted',()=>{
+              <button onClick={()=>form('Submit my development', [['live','Live URL','url'],['notes','Completion notes','textarea'],['admin','Admin URL','url'],['manager','Manager URL','url'],['staff','Staff URL','url'],['client','Public site URL','url'],['expiry','Domain expiry','date'],['activation','One-time setup URL on Admin domain','url']],v=>commit('Self development submitted',()=>{
                 check(v.live.startsWith('https://'),'Use a secure project URL.')
                 check(p.blockers.every(b=>b.closed),'Resolve open blockers before submitting.')
                 p.steps.forEach(t=>t.done=true)

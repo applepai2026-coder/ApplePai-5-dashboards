@@ -1,3 +1,7 @@
+import {prepareSetup} from '../server/setup.js'
+import {workspace} from '../api/owner.js'
+import {assemble} from '../server/domain.js'
+import {deliveryStep} from '../src/features/ownerPricing.js'
 import {sellerPortal} from '../server/ownerPortal.js'
 import {orderSummary} from '../server/orderSummary.js'
 import test from 'node:test'
@@ -26,8 +30,10 @@ test('Owner checkout uses approved total, records test capture once and posts a 
  insert into auth.users values('11111111-1111-1111-1111-111111111111');
  insert into applepai_ops.salon_owners(sale,seller,owner_id,plan) values('s','rep','11111111-1111-1111-1111-111111111111','{"total":63000,"branches":"2–5 branches","years":3,"domain":3000,"database":0,"designCode":"AP0001","designFee":0}');
  insert into applepai_ops.records(kind,id,body,position) values
- ('invoices','s','{"id":"s","amount":63000}',0),('leads','l','{"name":"Test"}',0),
- ('deals','s','{"id":"s","status":"Approved","ownerRequired":true,"planConfirmed":true,"approvedTotal":63000,"lead":"l"}',0);`)
+ ('invoices','s','{"id":"s","amount":63000}',0),('leads','l','{"id":"l","name":"Test"}',0),
+ ('users','admin','{"id":"admin","role":"Admin","status":"Active"}',0),
+ ('teams','t','{"id":"t","distributor":"dist"}',0),
+ ('deals','s','{"id":"s","partner":"rep","team":"t","status":"Approved","ownerRequired":true,"planConfirmed":true,"approvedTotal":63000,"lead":"l"}',0);`)
  assert.equal(await testKeys(sql),null)
  const keys={RAZORPAY_KEY_ID:'rzp_test_mock',RAZORPAY_KEY_SECRET:'fixture',RAZORPAY_WEBHOOK_SECRET:'webhook'}
  await sql`insert into vault.decrypted_secrets values('applepai_owner_test',${JSON.stringify(keys)})`
@@ -67,11 +73,54 @@ test('Owner checkout uses approved total, records test capture once and posts a 
  await portal('Partner','rep',3)
  await assert.rejects(portal('Partner','rep',3),{status:409})
  const rows=await sql`select * from applepai_ops.records order by kind`
- assert.equal(rows.length,before.length+1)
+ assert.equal(rows.length,before.length+4)
+ assert.deepEqual(rows.filter(r=>r.kind==='alerts').map(r=>r.body.recipient).sort(),['admin','dist','rep'])
  assert(rows.find(r=>r.kind==='deals').body.testPayment)
  assert(rows.find(r=>r.kind==='invoices').body.paidAt)
  assert.equal(rows.find(r=>r.kind==='receipts').body.reference,pay.id)
  assert.equal((await sql`select notifications from applepai_ops.salon_owners`)[0].notifications.length,5)
+ const user={id:'11111111-1111-1111-1111-111111111111',email:'owner@example.org'}
+ await sql`update applepai_ops.salon_owners set email=${user.email}`
+ const form={admin:'https://admin.example.org',manager:'https://manager.example.org',staff:'https://staff.example.org',client:'https://example.org',expiry:'2099-12-31',activation:'https://admin.example.org/setup?token=fictional'}
+ const project={id:'p',sale:'s',name:'Sample',developer:'dev',status:'Submitted',deliveries:[form],events:[],payment:'Eligible'}
+ const previousKey=process.env.APPLEPAI_VAULT_KEY
+ process.env.APPLEPAI_VAULT_KEY=Buffer.alloc(32,3).toString('base64')
+ t.after(()=>{if(previousKey)process.env.APPLEPAI_VAULT_KEY=previousKey;else delete process.env.APPLEPAI_VAULT_KEY})
+ assert.throws(()=>prepareSetup({...project,deliveries:[{}]},null,{ownerRequired:true}))
+ const original=form.activation
+ prepareSetup(project,null,{ownerRequired:true})
+ assert(!JSON.stringify(project).includes(original))
+ project.status='Completed'
+ await sql`insert into applepai_ops.records(kind,id,body,position) values('projects','p',${sql.json(project)},0)`
+ const owner=op=>workspace(sql,{op,confirm:true},user)
+ const run=async(role,id,action,args={})=>{
+  const records=await sql`select * from applepai_ops.records`
+  return sellerPortal(sql,{role,id},{id:'s',action,...args},structuredClone(assemble(records,{})),records,async()=>{})
+ }
+ const admin=action=>run('Admin','admin',action)
+ const rep=(action,args)=>run('Partner','rep',action,args)
+ await assert.rejects(rep('ready'))
+ await admin('ready')
+ await assert.rejects(admin('ready'))
+ await assert.rejects(rep('dispatch'))
+ const visit={name:'Seller',phone:'9999999999',time:new Date(Date.now()+3600000).toISOString()}
+ await assert.rejects(run('Distributor','dist','schedule',visit))
+ await assert.rejects(admin('schedule'))
+ await assert.rejects(rep('schedule',{...visit,time:new Date(Date.now()+9*86400000).toISOString()}))
+ await rep('schedule',visit)
+ const step=async()=>deliveryStep((await sql`select visit from applepai_ops.salon_owners`)[0])
+ assert.equal(await step(),3)
+ await assert.rejects(owner('activation'))
+ await assert.rejects(owner('handover'))
+ await assert.rejects(admin('dispatch'))
+ await rep('dispatch')
+ assert.equal(await step(),4)
+ assert.equal((await owner('activation')).url,original)
+ await assert.rejects(owner('activation'))
+ await owner('handover')
+ await assert.rejects(owner('handover'))
+ assert.equal((await sql`select body from applepai_ops.records where kind='deals'`)[0].body.handoverVerified,true)
+ await assert.rejects(rep('dispatch'))
  const refund=Buffer.from(JSON.stringify({event:'refund.processed',payload:{payment:{entity:pay},refund:{entity:{id:'rf_mock',payment_id:pay.id}}}}))
  await simulate(sql,refund,createHmac('sha256','webhook').update(refund).digest('hex'))
  assert.equal((await call('status')).status,'review')

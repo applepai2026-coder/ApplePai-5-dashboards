@@ -71,3 +71,11 @@
  .owCheckout .owCost{flex:0 0 auto}
  .owCheckout button{font-size:13px;padding:9px}
 }
+
+.owAppHead{display:flex;align-items:center;gap:12px;min-width:0}
+.owAppHead span{background:linear-gradient(135deg,#795cf5,#3b24be);border-radius:16px;color:white;display:grid;place-items:center;width:48px;height:48px;flex:none}
+.owApp h3{margin:0 0 4px}
+.owApp>img{justify-self:center;width:144px;height:144px;border-radius:12px}
+.owAppBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.owAppBtns :is(a,button){display:flex;align-items:center;justify-content:center;text-align:center;gap:4px;padding:10px 5px;border-radius:14px;font-size:13px}
+@media print{.owAppBtns,.owApp~.owPanel button{display:none}.owApp{break-inside:avoid}}

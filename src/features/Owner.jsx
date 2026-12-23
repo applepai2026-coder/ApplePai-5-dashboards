@@ -1,6 +1,6 @@
 import {downloadReceipt} from './receipt'
 import ReferralPanel from './ReferralPanel'
-import {Gift,Home,ShoppingBag,ClipboardList,Truck,LifeBuoy,User} from 'lucide-react'
+import {Shield,Briefcase,Users,Globe,Gift,Home,ShoppingBag,ClipboardList,Truck,LifeBuoy,User} from 'lucide-react'
 import {Purchase,Tracking,OwnerHero,Inbox} from './OwnerExperience'
 import {useState,useEffect} from 'react'
 import {createClient} from '@supabase/supabase-js'
@@ -69,7 +69,11 @@ function Access({login}){
  {step==='validate'&&<><strong className="owNote">Use the registration link from an owner, partner, distributor or ApplePai Admin.</strong><label>Registration link<input required type="url" value={link} onChange={e=>setLink(e.target.value)} placeholder="Paste your invitation here"/></label></>}
  {['login','send'].includes(step)&&<label>Email address<input type="email" required autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
  {step==='verify'&&<label>Code sent to {email}<input required autoComplete="one-time-code" inputMode="numeric" name="code" pattern="[0-9]{6,10}"/></label>}
- {step==='password'&&!reset&&<ProfileFields/>}
+ {step==='password'&&!reset&&<><ProfileFields/><details><summary>Receive referral payments · Optional</summary>
+ <label>Bank account name<input name="bankName" maxLength={90}/></label>
+ <label>UPI ID<input name="upi" placeholder="name@bank"/></label>
+ <label>GPay / PhonePe mobile<input name="bankPhone" pattern="[6-9][0-9]{9}"/></label>
+ <small>You can also set these up later in Refer & Earn.</small></details></>}
  {['password','login'].includes(step)&&<label>Password<input type="password" required name="password" autoComplete={step==='login'?'current-password':'new-password'}/>{step==='password'&&<small>At least 8 characters with a letter, number and special character.</small>}</label>}
  <button className="owPrimary" disabled={busy}>{busy?'Please wait…':({login:'Log in',validate:'Register',send:'Send email code',verify:'Verify code',password:'Save password'})[step]}<ArrowRight size={17}/></button>
  </form>
@@ -82,9 +86,34 @@ function Access({login}){
 function QR({role,link}){
  const [image,set]=useState('')
  useEffect(()=>{import('qrcode').then(q=>q.default.toDataURL(link,{width:960})).then(set).catch(()=>set('error'))},[link])
- return <article className="owPanel"><b>{role==='client'?'Public website':role}</b>
- {image&&image!=='error'&&<><img width="160" src={image} alt={role+' QR code'}/><a href={image} download={'ApplePai-'+role+'.png'}><Download size={16}/> Download QR</a></>}
- <a href={link} target="_blank" rel="noreferrer">{link}</a></article>
+ const Icon={admin:Shield,manager:Briefcase,staff:Users,client:Globe}[role]||Globe
+ const label=role==='client'?'Public site':role[0].toUpperCase()+role.slice(1)
+ const [hint,note]=useState('')
+ async function share(){
+  try{
+   if(navigator.share)await navigator.share({title:label,url:link})
+   else{await navigator.clipboard.writeText(link);note('Copied link')}
+  }catch(e){if(e.name!=='AbortError')note('Copy the address above to share it.')}
+ }
+ return <article className="owPanel owApp">
+ <div className="owAppHead"><span><Icon/></span><div><h3>{label}</h3><small>{link}</small></div></div>
+ {image&&image!=='error'&&<img width="144" height="144" src={image} alt={label+' QR code'}/>}
+ <div className="owAppBtns"><a className="owPrimary" href={link} target="_blank" rel="noreferrer">Visit website</a>
+ <button onClick={()=>note('Open the app below. On Android, choose Install app from the browser menu. On iPhone, use Share → Add to Home Screen.')}>Install app</button>
+ <button onClick={share}>Share link</button>
+ {image&&image!=='error'?<a href={image} download={'ApplePai-'+role+'.png'}><Download size={16}/>Download QR</a>:<small>{image?'QR unavailable':'Preparing QR…'}</small>}</div>
+ {hint&&<small role="status">{hint}{hint.startsWith('Open the app')&&<a href={link} target="_blank" rel="noreferrer">Open {label} to install ↗</a>}</small>}</article>
+}
+function SetupPassword(){
+ const [busy,set]=useState(false),[error,tell]=useState('')
+ async function open(){
+  if(busy||!confirm('Only the salon owner should open this link. It can be retrieved once. Continue?'))return
+  set(true)
+  try{const {url}=await api('activation');location.replace(url)}
+  catch(e){tell(e.message);set(false)}
+ }
+ return <section className="owPanel"><h3>Admin password</h3><p>Owner only · Open once to create your private password.</p>
+ <button className="owPrimary" disabled={busy} onClick={open}>Set Admin password</button>{error&&<small>{error}</small>}</section>
 }
 function receipt(d){
  downloadReceipt({...d,invoice:d.id,reference:d.receipts.map(r=>r.reference).join(', '),date:d.paidAt||d.date,
@@ -145,10 +174,13 @@ function Workspace({logout}){
  <button disabled={busy}>Upload photo</button></form><div className="owGrid">{d.images.map((src,i)=><img key={i} alt={'Salon photo '+(i+1)} src={src}/>)}</div></section>}
  {page==='Delivery'&&<><section className="owPanel"><Tracking d={d}/>
  {d.testStage===4&&<button className="owPrimary" disabled={busy} onClick={()=>confirm('Confirm this simulated handover?')&&save('testConfirm',{confirm:true})}>Confirm test handover</button>}
- {d.handover&&<><p>Domain expires {d.handover.expiry}{d.until&&' · Free support ends '+d.until}</p>
- {d.paid&&d.setup&&!d.confirmed?<button disabled={busy} className="owPrimary" onClick={()=>{if(confirm('Have all four apps been set up and demonstrated at your salon?'))save('confirm',{confirm:true})}}><CheckCircle2/> Handover completed successfully</button>:<p>{d.confirmed?notice:'Your sales representative will confirm on-site setup.'}</p>}
+ {d.handover&&<><h2>Project setup form</h2><p>Domain expires {d.handover.expiry}{d.until&&' · Free support ends '+d.until}</p>
  <button onClick={()=>window.print()}><Printer/> Print QR codes</button></>}</section>
- <div className="owGrid">{d.handover?.links.map(x=><QR key={x.role} {...x}/>)}</div></>}
+ {d.handover&&<><div className="owGrid">{d.handover.links.map(x=><QR key={x.role} {...x}/>)}</div>
+ {d.hasActivation&&<SetupPassword/>}
+ <SalonCRM embedded/>
+ <section className="owPanel">{d.paid&&(d.dispatched||d.setup)&&!d.confirmed?<><p>Review all four apps with the salon owner. Confirming completes delivery and releases eligible payouts for Admin review.</p>
+ <button disabled={busy} className="owPrimary" onClick={()=>{if(confirm('Have all four apps been set up and demonstrated with the salon owner present?'))save(d.dispatched?'handover':'confirm',{confirm:true})}}><CheckCircle2/> Mark as handover</button></>:<p>{d.confirmed?notice:'Waiting for the setup visit.'}</p>}</section></>}</>}
  {page==='Support'&&<section className="owPanel"><h2>Bug reports</h2>{d.testComplete&&<strong>Test support · Simulated reports only</strong>}{!d.until?<p>Free bug fixes start at handover and last one month.</p>:<form onSubmit={submit('bug')}>
  <strong>{!d.until?'Setup issues are free. Your month of support starts when you confirm handover.':d.free?'One month of free fixes · Ends '+d.until+' (IST)':'Paid support · Request a quote before work starts'}</strong>
  <label>Issue<input name="title" maxLength={120} required/></label><label>How can we reproduce it?<textarea name="description" maxLength={2000} required/></label>

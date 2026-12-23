@@ -167,7 +167,7 @@ export function handover(db,me,body){
   const project=by(db.d.projects,body.id)
   check(me.role==='Admin'&&project,403)
   const deal=by(db.s.deals,project.sale)
-  check(deal?.paidAt&&!deal.paymentHold&&project.status==='Completed'&&!project.handover,409)
+  check(deal?.paidAt&&!deal.paymentHold&&project.status==='Completed'&&!project.handover&&!project.setupSeal,409)
   const links=['admin','manager','staff','client'].map(role=>{
     const link=field(body[role],500)
     let url

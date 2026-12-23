@@ -1,3 +1,8 @@
+import {activation} from '../server/setup.js'
+import {assemble} from '../server/domain.js'
+import {readWorkspace,sync} from '../server/records.js'
+import {reconcile} from '../src/features/business.js'
+import {saleAlert} from '../server/ownerUpdates.js'
 import {bank,referrals,referralAttempt,createReferral} from '../server/referrals.js'
 import {notifyOwner,developmentNotice} from '../server/ownerUpdates.js'
 import {quote} from '../src/features/ownerPricing.js'
@@ -44,6 +49,7 @@ async function onboarding(tx,b){
   check(user,403)
   if(!r.owner_id){
    const profile=profileOf(b)
+   if(b.bankName||b.bankPhone||b.upi)await bank(tx,'owner:'+r.sale,{name:b.bankName,phone:b.bankPhone,upi:b.upi})
    if(r.referred_by)await createReferral(tx,r,profile)
    await tx`update applepai_ops.salon_owners set profile=${tx.json(profile)} where sale=${r.sale}`
   }
@@ -96,14 +102,22 @@ export async function workspace(tx,b,user){
  const paid=!!deal.paidAt&&!deal.paymentHold
  const simulation=ownerSimulator()&&deal.ownerRequired&&!!r.approved_at&&!paid&&!deal.captured&&!deal.paymentHold&&!r.invoice.paymentReview
  const testOnline=simulation&&['load','checkout'].includes(b.op)&&!!(await testKeys(tx))
- const handover=paid?project?.handover:null
+ const dispatched=!!deal.outForSetupAt&&r.visit?.phase==='out'
+ const handover=paid&&(dispatched||r.setup_at||(!deal.setupReadyAt&&!project?.setupSeal))?project?.handover:null
+ if(b.op==='activation'){
+  check(paid&&handover&&dispatched&&project.status==='Completed',403)
+  const url=activation(project)
+  await tx`update applepai_ops.records set body=body-'setupSeal' where kind='projects' and id=${project.id}`
+  await changed(tx)
+  return {url}
+ }
  const [attempt]=simulation?await tx`select paid_at,review,stage,accepted_at,reports from applepai_ops.owner_test_checkout where sale=${r.sale} and amount=${r.invoice.amount}`:[]
  const simulated=!!attempt?.paid_at&&!attempt.review
  const accepted=simulated?attempt.accepted_at:handover&&r.confirmed_at
  const until=accepted?supportUntil(businessDate(new Date(accepted))):null
  const purchasedAt=paid?deal.paidAt:simulated?attempt.paid_at:null
  if(b.op==='referrals'||b.op==='bank'){
-  const transfers=await tx`select p.body->>'reference' reference,p.body->>'amount' amount,p.body->>'date' date,m.url
+  const transfers=await tx`select p.body->>'message' message,p.body->>'reference' reference,p.body->>'amount' amount,p.body->>'date' date,m.url
     from applepai_ops.records p left join applepai_ops.media m on m.id::text=p.body->>'mediaId' and m.folder='payouts'
     where p.kind='payouts' and p.body->>'payee'=${'owner:'+r.sale} order by p.position`
   return {transfers:transfers.map(({url,...p})=>({...p,proof:url?imageUrls({images:[{url}]})[0]:null})),code:r.referral_code,rows:await referrals(tx,r.sale,true),bank:await bank(tx,'owner:'+r.sale,b.op==='bank'?b.details:null)}
@@ -113,8 +127,8 @@ export async function workspace(tx,b,user){
   const [{rates}]=await tx`select rates from applepai_ops.owner_pricing where singleton`
   return {profile:r.profile||{salon:r.lead.name,owner:r.lead.owner,phone:r.lead.phone,address:r.lead.area},email:r.email,ownerId:r.owner_id,
     target:purchasedAt?plusWorkdays(businessDate(new Date(purchasedAt))):null,upgrade:r.ui_request?.test===simulated?r.ui_request:null,
-    testStage:simulated?attempt.stage:null,simulation:simulated||testOnline,testComplete:simulated,testReview:!!attempt?.review,rates,notifications:r.notifications,readAt:r.read_at,visit:r.visit,salon:r.lead.name,owner:r.lead.owner,id:r.sale,amount:r.invoice.amount,date:r.invoice.date,paid,paidAt:deal.paidAt,review:!!deal.paymentHold,captured:deal.captured,receipts,plan:r.plan,approved:r.approved_at,
-    online:testOnline||enabled(),test:simulated||testOnline||!!r.invoice.testPayment||(!paid&&paymentMode()==='test'),requirements:r.requirements,images:imageUrls(r),status:project?.status||(deal.testPayment&&r.legacy_started?'In progress':undefined),handover,until,free:!!until&&businessDate()<until,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,
+    testStage:simulated?attempt.stage:null,simulation:simulated||testOnline,testComplete:simulated,testReview:!!attempt?.review,rates,notifications:r.notifications,readAt:r.read_at,setupReadyAt:deal.setupReadyAt,planState:deal.planState,visit:r.visit,salon:r.lead.name,owner:r.lead.owner,id:r.sale,amount:r.invoice.amount,date:r.invoice.date,paid,paidAt:deal.paidAt,review:!!deal.paymentHold,captured:deal.captured,receipts,plan:r.plan,approved:r.approved_at,
+    online:testOnline||enabled(),test:simulated||testOnline||!!r.invoice.testPayment||(!paid&&paymentMode()==='test'),requirements:r.requirements,images:imageUrls(r),status:project?.status||(deal.testPayment&&r.legacy_started?'In progress':undefined),dispatched,hasActivation:!!(handover&&project?.setupSeal),handover,until,free:!!until&&businessDate()<until,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,
     tickets:simulated?attempt.reports:r.tickets.map(t=>{const bug=project?.bugs?.find(x=>x.id===t.bug);return {...t,status:bug?.closedAt?'Resolved':bug?.fixedAt?'Under review':bug?'Assigned':t.paid?'Quote requested':'Reported'}})}
  }
  if(b.op==='profile'){
@@ -143,6 +157,7 @@ export async function workspace(tx,b,user){
   const [{rates}]=await tx`select rates from applepai_ops.owner_pricing where singleton`
   const plan=quote(b,rates)
   check(plan&&plan.total===b.total&&!paid&&!deal.captured,409)
+  await tx`update applepai_ops.records set body=body||${tx.json({planState:'Requested',requestKey:randomUUID()})}::jsonb where kind='deals' and id=${r.sale}`
   await tx`update applepai_ops.salon_owners set plan=${tx.json(plan)},activity_at=now() where sale=${r.sale}`
   await notifyOwner(tx,r.sale,'Purchase request sent to Admin','Purchase')
  }else if(b.op==='read'){
@@ -166,7 +181,23 @@ export async function workspace(tx,b,user){
   const url=asset.secure_url.replace(/\/s--[\w-]+--\//,'/')
   imageUrls({images:[{url}]})
   await tx`update applepai_ops.salon_owners set activity_at=now(),images=${tx.json([...r.images,{url}])} where sale=${r.sale}`
+ }else if(b.op==='handover'){
+  check(b.confirm===true&&paid&&dispatched&&handover?.links?.length===4&&project.status==='Completed'&&r.approved_at&&!r.confirmed_at&&!deal.handoverVerified,409)
+  const rows=await readWorkspace(tx)
+  const db=assemble(structuredClone(rows),{})
+  const sale=db.s.deals.find(s=>s.id===r.sale)
+  sale.handoverVerified=true
+  reconcile(db)
+  check(sale.paidAt,409)
+  const p=db.d.projects.find(x=>x.id===project.id)
+  p.handover.confirmedDate=businessDate()
+  await tx`update applepai_ops.salon_owners set setup_at=coalesce(setup_at,now()),confirmed_at=now(),verified_at=now(),verified_by=${'owner:'+user.id} where sale=${r.sale}`
+  await sync(tx,db,rows)
+  await developmentNotice(tx,p,'Handover confirmed by the salon account')
+  await saleAlert(tx,sale,'Handover complete · Review pending payouts')
+  await notifyOwner(tx,r.sale,'Handover complete. Your month of free support has started.','Delivery')
  }else if(b.op==='confirm'){
+  check(!dispatched,409)
   check(paid&&handover&&r.setup_at&&!r.confirmed_at&&b.confirm===true,409)
   const [confirmed]=await tx`update applepai_ops.salon_owners set confirmed_at=now() where sale=${r.sale} returning confirmed_at`
   project.handover.confirmedDate=businessDate(new Date(confirmed.confirmed_at))

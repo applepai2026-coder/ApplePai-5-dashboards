@@ -7,7 +7,7 @@ export function Contact({phone,text=''}) {
  if(n.length!==10)return null
  return <div className="odRow"><a href={'tel:+91'+n}>Call {n}</a><a target="_blank" rel="noreferrer" href={'https://wa.me/91'+n+'?text='+encodeURIComponent(text)}>WhatsApp ↗</a></div>
 }
-export function Brief({remote,sale,admin=false}){
+export function Brief({remote,sale,admin=false,received=false}){
  const ref=useRef(),[data,set]=useState(),[text,type]=useState(''),[note,tell]=useState(''),[busy,wait]=useState(false)
  async function run(action){
   wait(true);tell('')
@@ -28,7 +28,8 @@ export function Brief({remote,sale,admin=false}){
   }catch{tell('Open the photo to save it, or refresh for a new download link.')}
  }
  const content=Object.entries(data?.requirements||{}).filter(([,v])=>v).map(([k,v])=>k+'\n'+v).join('\n\n')
- return <><button type="button" className="dvBtn" onClick={()=>{set(null);ref.current.showModal();run('brief')}}>Send requirement request</button>
+ return <><button type="button" className="dvBtn" onClick={()=>{set(null);ref.current.showModal();run('brief')}}>{admin?'Request requirements':'Send requirement request'}</button>
+ {received&&<button onClick={()=>{set(null);ref.current.showModal();run('brief')}}>View requirements</button>}
  {createPortal(<dialog ref={ref} aria-label="Salon requirements" className="odDialog"><div className="odCard">
  <div className="odRow"><strong>Salon requirements</strong><button onClick={()=>ref.current.close()}>Close</button></div>
  {data&&<><textarea maxLength={2000} value={text} onChange={e=>type(e.target.value)} aria-label="Message" placeholder="What do you need from the salon?"/>

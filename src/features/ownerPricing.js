@@ -16,7 +16,7 @@ export function quote(p,r){
  return {base,years:p.years,branches:p.branches,domain,database,designCode:design.code,designFee:design.fee,total:base+domain+database+design.fee}
 }
 export function deliveryStep(d){
- return d.confirmed?5:d.visit||d.setup?4:d.handover?3:d.status==='Completed'?2:['In progress','Submitted','Revision requested','Revision required'].includes(d.status)?1:d.paid?0:-1
+ return d.confirmed?5:d.setup||(d.visit&&d.visit.phase!=='scheduled')?4:d.setupReadyAt||d.visit?3:d.status==='Completed'?2:['In progress','Submitted','Revision requested','Revision required'].includes(d.status)?1:d.paid?0:-1
 }
 export const steps=['Payment paid','Under development','Development ready','Ready for setup','Out for setup','Handover successful']
 export function canRelease(sale){

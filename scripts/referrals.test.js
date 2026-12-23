@@ -5,6 +5,7 @@ import {checkoutFixture} from './checkoutFixture.js'
 import {quote,defaults} from '../src/features/ownerPricing.js'
 import {allocation} from '../src/features/projectRules.js'
 import {bank,referrals,createReferral,referralAttempt} from '../server/referrals.js'
+import {workspace} from '../api/owner.js'
 import {sellerPortal} from '../server/ownerPortal.js'
 import {assemble,merge} from '../server/domain.js'
 import {reconcile} from '../src/features/business.js'
@@ -43,11 +44,21 @@ test('Owner referrals bind to seller, stay private and settle only after verifie
  const profile={phone:'7777777777',owner:'New owner',salon:'Sample',address:'Mumbai'}
  await createReferral(sql,attempt,profile)
  const plan=quote({years:1,branches:'Single branch'},defaults)
- await sql`update applepai_ops.salon_owners set plan=${sql.json(plan)},profile=${sql.json(profile)},registered_at=now(),owner_id=(select id from auth.users where id not in(select owner_id from applepai_ops.salon_owners where owner_id is not null)) where sale='child'`
- const rows=await sql`select * from applepai_ops.records`
- const db=assemble(rows,{})
+ await sql`update applepai_ops.salon_owners set email='child@example.org',profile=${sql.json(profile)},registered_at=now(),owner_id=(select id from auth.users where id not in(select owner_id from applepai_ops.salon_owners where owner_id is not null)) where sale='child'`
  const actor={role:'Admin',id:'admin'}
- await sellerPortal(sql,actor,{id:'child',action:'approve',plan},db,rows,async()=>{})
+ const [owner]=await sql`select owner_id id,email from applepai_ops.salon_owners where sale='child'`
+ const submit=()=>workspace(sql,{op:'plan',...plan},owner)
+ await submit()
+ const initial=await sql`select * from applepai_ops.records`
+ const requestKey=initial.find(r=>r.kind==='deals'&&r.id==='child').body.requestKey
+ const review={id:'child',action:'reject',plan,requestKey}
+ await sellerPortal(sql,actor,review,structuredClone(assemble(initial,{})),initial,async()=>{})
+ assert.equal((await sql`select plan from applepai_ops.salon_owners where sale='child'`)[0].plan,null)
+ await submit()
+ const rows=await sql`select * from applepai_ops.records`
+ const db=structuredClone(assemble(rows,{}))
+ await assert.rejects(sellerPortal(sql,actor,review,db,rows,async()=>{}))
+ await sellerPortal(sql,actor,{id:'child',action:'approve',plan,requestKey:db.s.deals.find(s=>s.id==='child').requestKey},db,rows,async()=>{})
  assert.equal((await referrals(sql,'s',true))[0].amount,4000)
  assert.equal((await referrals(sql,'partner'))[0].amount,2000)
  assert.equal((await referrals(sql,'other')).length,0)
