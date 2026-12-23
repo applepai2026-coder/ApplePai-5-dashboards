@@ -67,14 +67,14 @@ export default function SaleActions({row,openAssigned}){
         {status!=='Not interested'&&decision('Not interested')}
         {['Negotiating','Interested'].includes(status)&&<button className="acPrimary" onClick={()=>confirm('Ready for payment','quote',[
           ['scope','Agreed scope','textarea','Salon CRM · Admin, Manager, Staff and public website',{maxLength:1500}],
-          ['confirm','Owner agreed to the base price of '+money(CRM.price)+' plus a required domain and selected add-ons','checkbox']
+          ['confirm','Owner agreed to branch pricing of ₹38,000 / ₹60,000 / ₹70,000 plus a required domain and selected add-ons','checkbox']
         ])}>Ready for payment</button>}
       </>}
     </>}
     {sale?.status==='Pending'&&<>
       <button className="acPrimary" onClick={()=>form('Approve conversion · '+l.name,[
         ['scope','Scope','textarea',sale.scope||CRM.name,{readOnly:true}],
-        ['price','Confirmed CRM base price (₹)','number',CRM.price,{readOnly:true}]
+        ['price','Provisional 2–5 branch rate (₹) · Final price by owner plan','number',CRM.price,{readOnly:true}]
       ],()=>commit('Approved conversion · '+l.name,()=>approveSale(db,sale)),'Approve owner registration')}>Approve conversion</button>
       <button onClick={()=>form('Reject conversion · '+l.name,[note],({reason})=>commit('Rejected conversion · '+l.name,()=>{
         Object.assign(sale,{status:'Rejected',reason})

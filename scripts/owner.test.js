@@ -2,7 +2,7 @@ import {quote,defaults,canRelease} from '../src/features/ownerPricing.js'
 import {notifyOwner} from '../server/ownerUpdates.js'
 test('Owner pricing and payout gates',()=>{
  for(const [i,branches] of ranges.entries())for(const years of [1,2,3]){
-  assert.equal(quote({branches,years},defaults)?.total,i===3?undefined:60000+defaults.domain[years-1]+(i===2?20000:0))
+  assert.equal(quote({branches,years},defaults)?.total,i===3?undefined:[38000,60000,70000][i]+defaults.domain[years-1]+(i===2?20000:0))
  }
  const sale={ownerRequired:true,paidAt:'2026-12-21'}
  assert(!canRelease(sale))
@@ -15,12 +15,12 @@ test('Public site choices have stable IDs, server prices and legacy compatibilit
  const p={years:2,branches:ranges[2]}
  assert.equal(new Set(designs.map(d=>d.code)).size,6)
  assert.equal(quote(p,defaults).designCode,defaultCode)
- assert.equal(quote(p,defaults).total,81200)
+ assert.equal(quote(p,defaults).total,91200)
  for(const [i,d] of designs.entries()){
   assert.match(d.code,/^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{6}$/)
   assert(i?d.fee>=1000&&d.fee<=4000:d.fee===0)
   const q=quote({...p,designCode:d.code,designFee:-1000,total:1},defaults)
-  assert.equal(q.total,81200+d.fee)
+  assert.equal(q.total,91200+d.fee)
   assert.equal(q.designFee,d.fee)
  }
  for(const designCode of ['BAD123',null,{},''])assert.equal(quote({...p,designCode},defaults),null)
@@ -82,7 +82,7 @@ test('Migration protects pending sales and only their assigned seller can share'
  await pg.exec(activation);await pg.exec(activation)
  const db=assemble(await sql`select * from applepai_ops.records`,{})
  assert(db.s.deals[0].ownerRequired)
- for(const m of ['202612300003_owner_test_checkout','202612310001_owner_delivery'])
+ for(const m of ['202612300003_owner_test_checkout','202612310001_owner_delivery','202701010001_referrals'])
   await pg.exec(readFileSync('supabase/migrations/'+m+'.sql','utf8'))
  const directory=role=>sellerPortal(sql,{role},{action:'directory'},db)
  await assert.rejects(directory('Developer'))

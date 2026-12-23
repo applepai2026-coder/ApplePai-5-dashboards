@@ -1,3 +1,4 @@
+import {bank,referrals,referralAttempt,createReferral} from '../server/referrals.js'
 import {notifyOwner,developmentNotice} from '../server/ownerUpdates.js'
 import {quote} from '../src/features/ownerPricing.js'
 import postgres from 'postgres'
@@ -36,13 +37,14 @@ async function onboarding(tx,b){
  if(b.op==='password'){
   check(uuid(b.ticket)&&validPassword(b.password))
   await tx`select revision from applepai_ops.workspace where singleton for update`
-  const [r]=await tx`select * from applepai_ops.salon_owners where ticket_hash=${hash(b.ticket)} and ticket_until>now() and sale in (select id from applepai_ops.records where kind='deals' and body->>'status'='Approved') for update`
+  const [r]=await tx`select * from applepai_ops.salon_owners where ticket_hash=${hash(b.ticket)} and ticket_until>now() and ((referred_by is not null and owner_id is null) or sale in (select id from applepai_ops.records where kind='deals' and body->>'status'='Approved')) for update`
   check(r&&(!r.owner_id||r.owner_id===r.ticket_uid),403)
   const [user]=await tx`select id from auth.users where id=${r.ticket_uid} and lower(email)=${r.ticket_email} and email_confirmed_at is not null
     and not exists(select 1 from applepai_ops.identities where user_id=${r.ticket_uid})`
   check(user,403)
   if(!r.owner_id){
    const profile=profileOf(b)
+   if(r.referred_by)await createReferral(tx,r,profile)
    await tx`update applepai_ops.salon_owners set profile=${tx.json(profile)} where sale=${r.sale}`
   }
   const {error}=await auth(true).admin.updateUserById(user.id,{password:b.password})
@@ -58,7 +60,8 @@ async function onboarding(tx,b){
  const email=String(b.email||'').toLowerCase().trim()
  if(b.op!=='validate')check(email.length<255&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&!email.endsWith('.invalid'))
  if(!reset)check(uuid(b.invite),403)
- const [r]=await tx`select o.* from applepai_ops.salon_owners o join applepai_ops.records d on d.kind='deals' and d.id=o.sale where d.body->>'status'='Approved'
+ const attempt=reset?null:await referralAttempt(tx,b,email,'ref-'+hash(b.invite+'|'+email))
+ const [r]=attempt?[attempt]:await tx`select o.* from applepai_ops.salon_owners o join applepai_ops.records d on d.kind='deals' and d.id=o.sale where d.body->>'status'='Approved'
  and ${reset?tx`o.email=${email} and o.owner_id is not null`:tx`o.nonce=${b.invite} and o.owner_id is null and o.expires_at>now()`} for update of o`
  if(reset&&!r&&b.op==='send')return {sent:true}
  check(r,403)
@@ -99,6 +102,12 @@ async function workspace(tx,b,user){
  const accepted=simulated?attempt.accepted_at:handover&&r.confirmed_at
  const until=accepted?supportUntil(businessDate(new Date(accepted))):null
  const purchasedAt=paid?deal.paidAt:simulated?attempt.paid_at:null
+ if(b.op==='referrals'||b.op==='bank'){
+  const transfers=await tx`select p.body->>'reference' reference,p.body->>'amount' amount,p.body->>'date' date,m.url
+    from applepai_ops.records p left join applepai_ops.media m on m.id::text=p.body->>'mediaId' and m.folder='payouts'
+    where p.kind='payouts' and p.body->>'payee'=${'owner:'+r.sale} order by p.position`
+  return {transfers:transfers.map(({url,...p})=>({...p,proof:url?imageUrls({images:[{url}]})[0]:null})),code:r.referral_code,rows:await referrals(tx,r.sale,true),bank:await bank(tx,'owner:'+r.sale,b.op==='bank'?b.details:null)}
+ }
  if(b.op==='load'){
   const receipts=await tx`select body->>'date' date,body->>'reference' reference,body->>'amount' amount,body->'test' test from applepai_ops.records where kind='receipts' and body->>'invoice'=${r.sale} and body->>'status'='Verified'`
   const [{rates}]=await tx`select rates from applepai_ops.owner_pricing where singleton`

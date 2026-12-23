@@ -199,7 +199,7 @@ export function SalesPortfolio({overview=false,create=false,db,remote,go,partner
  {['meeting','partner'].includes(mode)&&<label>{mode==='meeting'?'Meeting date':'Assignment deadline'}<input name="date" type="date" min={day()} defaultValue={dialog.row.meeting?.date>=day()?dialog.row.meeting.date:day()} required/></label>}
  {mode==='meeting'&&<label>Time<input type="time" name="time" defaultValue={dialog.row.meeting?.time} required/></label>}
  {mode==='stage'&&<label>Visit notes<textarea required name="notes" maxLength={1500}/></label>}
- {mode==='quote'&&<><label>Agreed scope<textarea name="scope" defaultValue="Salon CRM · Admin, Manager, Staff and public website" required/></label><label><input type="checkbox" required/> Owner agreed to ₹60,000 plus a required domain and selected add-ons. Request Admin approval for the registration link.</label></>}
+ {mode==='quote'&&<><label>Agreed scope<textarea name="scope" defaultValue="Salon CRM · Admin, Manager, Staff and public website" required/></label><label><input type="checkbox" required/> Owner agreed to branch pricing (₹38,000 / ₹60,000 / ₹70,000) plus a required domain and selected add-ons. Request Admin approval for the registration link.</label></>}
  {mode==='reject'&&<label>Rejection closes this project and disables any unpaid link. Give a reason<textarea required name="reason" maxLength={600}/></label>}
  {error&&<p role="alert">{error}</p>}
  <button disabled={busy||mode==='partner'&&!partners.length}>{busy?'Saving…':mode==='reject'?'Confirm rejection':mode==='quote'?'Request approval':prompts[mode]}</button>

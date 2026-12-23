@@ -72,7 +72,7 @@ const faqs = [
   ],
   [
     'How much does ApplePai cost?',
-    'The ₹60,000 base price excludes the required domain, database fees for 6–10 branches and optional paid designs. It includes four web apps, four QR codes, on-site setup and one month of bug fixes.',
+    'The branch-based (₹38,000 for one, ₹60,000 for 2–5, ₹70,000 for 6–10) base price excludes the required domain, database fees for 6–10 branches and optional paid designs. It includes four web apps, four QR codes, on-site setup and one month of bug fixes.',
   ],
 ]
 

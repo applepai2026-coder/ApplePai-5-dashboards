@@ -1,9 +1,12 @@
 import {CRM,successful} from './business.js'
 export const stages=['Non-Assigned','Assigned','Meeting scheduled','Visited','Interested','Not-interested','Ready for Payment','Paid']
 export function allocation(sale){
+  const single=sale.basePrice===38000
+  const amount=single?2000:CRM.distributor,partnerAmount=single?4000:CRM.partner
+  if(sale.referrer)return {amount:sale.upstream?amount:0,partnerAmount}
   if(sale.marketing==='admin')return {amount:0,partnerAmount:0}
-  if(sale.marketing==='distributor')return {amount:CRM.distributor+CRM.partner,partnerAmount:0}
-  return {amount:CRM.distributor,partnerAmount:CRM.partner}
+  if(sale.marketing==='distributor')return {amount:amount+partnerAmount,partnerAmount:0}
+  return {amount,partnerAmount}
 }
 export function pipeline(s){
   const indexed=(rows,filter=()=>true)=>{

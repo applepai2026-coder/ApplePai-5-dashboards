@@ -336,10 +336,10 @@ export function Expenses() {
 export function Rules() {
   return (
     <>
-      <h2>Salon CRM base · {money(CRM.price)}</h2>
-      <p>Distributor {money(CRM.distributor)} · Partner {money(CRM.partner)} · Developer {money(CRM.developer)}</p>
+      <h2>CRM · ₹38,000 / ₹60,000 / ₹70,000 by branch count</h2>
+      <p>Distributor ₹2,000–3,000 · Partner ₹4,000–7,000 · Developer {money(CRM.developer)}</p>
       <p>Verify the full invoice and mark the project paid. Owner-linked payouts also require a verified handover.
-        Pay the partner directly on new sales. Distributor self-sales retain ₹10,000. Admin self-sales have no marketing fee.</p>
+        Pay the partner directly on new sales. Distributor self-sales retain ₹6,000 for one branch or ₹10,000 for multiple branches. Admin self-sales have no marketing fee.</p>
       <p>Developer fees require delivery approval. Owner-linked fees also require verified handover.</p>
     </>
   )

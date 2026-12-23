@@ -1,0 +1,17 @@
+.rfPanel,.rfEntry,.rfPanel form,.rfPanel label,.rfHero{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.rfPanel{padding:12px 0;font-size:14px;line-height:1.5}
+.rfEntry{border:1px solid #8279cb38;border-radius:19px;padding:16px;background:var(--card,var(--surface,#8374ee08))}
+.rfEntry summary{cursor:pointer;font-weight:700}
+.rfEntry form{padding-top:12px}
+.rfPanel input{padding:12px;border:1px solid #8279cb55;border-radius:13px;font:inherit;color:inherit;background:#9987dc0d;width:100%;min-width:0}
+.rfHero{padding:clamp(16px,4vw,30px);background:radial-gradient(circle at 100% 0,#9766ff,transparent 65%),linear-gradient(130deg,#291474,#5638cd);color:white;border-radius:24px}
+.rfPanel .rfHero p,.rfPanel .rfHero h2{margin:0;color:white}
+.rfHero input[readonly]{color:white;background:#ffffff19}
+.rfTabs,.rfActions,.ahIntro .rfActions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex-direction:row}
+.rfTabs{padding:5px;border-radius:18px;background:#8279cb15;overflow:auto;flex-wrap:nowrap;scrollbar-width:none}
+.rfPanel button,.rfPanel a,.ahIntro .rfActions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:10px 14px;border-radius:13px;background:linear-gradient(120deg,#6947f1,#4528bb);font-size:13px;font-weight:650;cursor:pointer;color:white}
+.rfPanel .rfTabs button{flex:1;white-space:nowrap}
+.rfPanel .rfTabs button[aria-pressed=false]{background:none;color:inherit}
+.rfHero .rfActions :is(button,a){background:white;color:#4e30be}
+.rfPanel button:disabled{opacity:.65}
+@media(max-width:650px){.ahIntro:has(.rfActions){flex-wrap:wrap;gap:12px}.ahIntro .rfActions button{padding:8px 10px;font-size:12px}.rfEntry{padding:12px}.rfTabs{max-width:100%}}

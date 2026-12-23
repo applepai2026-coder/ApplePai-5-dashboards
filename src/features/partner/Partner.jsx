@@ -1,3 +1,4 @@
+import ReferralPanel from '../ReferralPanel'
 import Handovers from '../Handovers'
 import {appUrl} from '../../pwa'
 import {SharePayment,SiteActions,Tabs,downloadStatement} from '../ProjectUI'
@@ -475,7 +476,8 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
           <main key={section}>
             {remote?.modeSwitch}
             {unavailable && <p role="alert">Storage unavailable. Changes will be lost on reload.</p>}
-            {(home||section==='projects')&&<Handovers remote={remote}/>}
+            {(home||section==='projects')&&<ReferralPanel remote={remote}/>}
+              {(home||section==='projects')&&<Handovers remote={remote}/>}
             {home ? (
               <>
                 <SalesPortfolio overview db={personal} partner={partner} remote={remote} go={go}/>
@@ -500,7 +502,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
             ) : section === 'opportunities' ? (
               <>
                 <h1>My sales</h1>
-                <p>{money(CRM.price)} base plus a required domain and selected add-ons. Your {money(CRM.partner)} commission unlocks after full payment and verified handover.</p>
+                <p>₹38,000–70,000 by branch count plus a required domain and selected add-ons. Your ₹4,000 single or ₹7,000 multi-branch commission unlocks after full payment and verified handover.</p>
                 <Segmented label="Sales stage" values={['Ready', 'Pending', 'Paid', 'Rejected']} value={stage} change={setStage} />
                 {stage === 'Ready' ? (
                   <>
@@ -734,7 +736,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                   {lead && <b>{lead.name}</b>}
                   {title === 'Conversion request' ? (
                     <>
-                      <Field name="price" label="CRM base price (₹)" type="number" defaultValue={CRM.price} readOnly />
+                      <Field name="price" label="Provisional 2–5 branch rate (₹) · Final price by owner plan" type="number" defaultValue={CRM.price} readOnly />
                       <Field name="scope" label="Project scope" type="textarea" />
                       <Field
                         name="confirmed"

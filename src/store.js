@@ -3,9 +3,9 @@ const query = matchMedia('(prefers-color-scheme: dark)')
 const key = 'applepai-theme'
 function read() {
   try {
-    return localStorage.getItem(key) || 'system'
+    return localStorage.getItem(key) || 'light'
   } catch {
-    return 'system'
+    return 'light'
   }
 }
 function apply(mode) {

@@ -1,3 +1,4 @@
+import {Settlement} from './Settlement'
 import Handovers from '../Handovers'
 import {checkpoint} from './formSave'
 import PreviewStorage from './PreviewStorage'
@@ -46,6 +47,7 @@ const menu = [
   ['settings', 'Settings', Settings],
 ]
 const areas = {
+  sells:{sells:['Sells',Settlement]},pending:{pending:['Pending',Settlement]},
   owners:{owners:['Salon owners',SalonOwners]},
   more: { more: ['More', More] },
   bugs: { bugs: ['Bugs', ProjectTools] },
@@ -145,7 +147,7 @@ export default function Admin({remote}) {
   const route = routes.find(r => r.slug === (aliases[page] || page)) || routes[0]
   const { area, Page } = route
   const mobileArea = area === 'sales' ? 'projects' : menu.slice(0,4).some(([id])=>id===area) ? area : 'more'
-  const title = menu.find(([slug]) => slug === area)?.[1] || (area==='sales'?'Sales records':'Settings')
+  const title = ['sells','pending'].includes(area)?route.name:menu.find(([slug]) => slug === area)?.[1] || (area==='sales'?'Sales records':'Settings')
   const sections = Object.entries(areas[area])
   useEffect(() => {
     if (page === 'view' || config) return

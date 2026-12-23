@@ -92,8 +92,8 @@ export function SalonCRM({embedded=false}) {
       <article><h3>Inside each branch</h3><p>Plan shifts around upcoming services and review discounts before closing the register.</p></article>
       <article><h3>Public booking</h3><p>Clients choose their preferred branch, service and time. The team sees the booking in its calendar.</p></article>
     </div>}
-    <div className="quote"><h2>Salon CRM base · <em>₹60,000</em></h2>
-      <p>A domain is required and charged separately. Database fees apply for 6–10 branches. Paid designs are optional. The base price includes the Admin, Manager, Staff and Client web apps, four QR codes and on-site setup within three working days of full payment. We include one month of bug fixes from handover. Purchases are non-refundable.</p>
+    <div className="quote"><h2>Salon CRM from <em>₹38,000</em></h2>
+      <p>Single branch ₹38,000 · 2–5 branches ₹60,000 · 6–10 branches ₹70,000. A domain is required and charged separately. Database fees apply for 6–10 branches. Paid designs are optional. The base price includes the Admin, Manager, Staff and Client web apps, four QR codes and on-site setup within three working days of full payment. We include one month of bug fixes from handover. Purchases are non-refundable.</p>
       <div className="buttons"><Button asChild><Link to="/#contact">Request a demo</Link></Button><Button asChild variant="outline"><Link to="/?topic=Pricing%20quote#contact">Request a quote</Link></Button></div>
     </div>
   </section>
@@ -170,7 +170,7 @@ function Notice({privacy}) {
   ] : [
     ['Using this preview','Explore the public pages and sample software using fictional information. Submitting an enquiry contacts our team and does not create a booking or contract.'],
     ['Example content','The portfolio and recordings show ApplePai software using sample salons, customers and figures.'],
-    ['Pricing and delivery','The ₹60,000 base covers four web apps and four QR codes. Add a required domain, database fees for 6–10 branches and any optional paid design. We deliver and set up the apps on site within three working days of full payment. Bug fixes are included for one month from handover. Purchases are non-refundable. The demo is free.']
+    ['Pricing and delivery','The branch-based (₹38,000 for one, ₹60,000 for 2–5, ₹70,000 for 6–10) base covers four web apps and four QR codes. Add a required domain, database fees for 6–10 branches and any optional paid design. We deliver and set up the apps on site within three working days of full payment. Bug fixes are included for one month from handover. Purchases are non-refundable. The demo is free.']
   ]
   return <section className="wrap inner reading"><div className="eyebrow">ApplePai</div>
     <h1>{privacy?'Privacy notice':'Terms of use'}</h1>

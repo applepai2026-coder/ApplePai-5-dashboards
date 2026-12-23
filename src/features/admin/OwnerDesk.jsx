@@ -38,7 +38,7 @@ function Rates({rates}){
   try{await remote.owner('directory','pricing',{rates:{domain:[a,b,c],large},previous:rates});directory.reload();tell('Purchase prices saved')}
   catch(err){tell(err.message)}finally{wait(false)}
  }
- return <form className="odCard" onSubmit={save}><strong>CRM · ₹60,000 fixed</strong><p>One domain is required. Up to five branches include database hosting. Existing approved plans keep their prices.</p>
+ return <form className="odCard" onSubmit={save}><strong>CRM · ₹38,000 single · ₹60,000 for 2–5 · ₹70,000 for 6–10</strong><p>One domain is required. Up to five branches include database hosting. Existing approved plans keep their prices.</p>
  {['Domain · 1 year','Domain · 2 years','Domain · 3 years','Supabase · 6–10 branches per year'].map((t,i)=><label key={t}>{t} (₹)<input name={'fee'+i} defaultValue={i===3?rates.large:rates.domain[i]} type="number" min="0" max="1000000" required/></label>)}
  <button disabled={saving} className="odMain">Save prices</button></form>
 }

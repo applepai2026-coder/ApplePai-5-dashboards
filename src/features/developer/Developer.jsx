@@ -1,3 +1,4 @@
+import ReferralPanel from '../ReferralPanel'
 import ProjectBatch from '../ProjectBatch'
 import {exportRows} from '../financeRules'
 import { headerOffset } from '../tabOffsets'
@@ -411,6 +412,7 @@ export default function Developer({ preview, remote }) {
               </button>
             </div>
             <div className="dvContent" key={section + (id || '')}>
+              {section==='settings'&&<ReferralPanel remote={remote}/>}
               {section==='settings'&&remote?.account}
               <div className="dvTrail">
                 <Link to={root}>Workspace</Link> /{' '}

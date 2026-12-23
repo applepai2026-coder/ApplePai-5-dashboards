@@ -130,9 +130,10 @@ export function checkFinance(previous,db,actor){
   requireValid(!expenses.size)
   const lines=new Map()
   for(const p of s.payments){
-    const owner=s.teams.find(t=>t.id===p.team)?.distributor
+    const sale=s.deals.find(sale=>sale.id===p.sale)
+    const owner=sale?.referrer?sale.upstream:s.teams.find(t=>t.id===p.team)?.distributor
     lines.set(p.id+'Distributor',{user:owner,available:p.eligible-p.paid,source:p})
-    lines.set(p.id+'Partner',{user:p.direct?p.partner:owner,available:p.partnerEligible-p.partnerFunded,source:p})
+    lines.set(p.id+'Partner',{user:sale?.referrer?'owner:'+sale.referrer:p.direct?p.partner:owner,available:p.partnerEligible-p.partnerFunded,source:p})
   }
   for(const p of d.projects){
     const paid=p.payment==='Received'?p.fee:p.partial||0
@@ -153,7 +154,7 @@ export function checkFinance(previous,db,actor){
     r.recordedBy=actor.id
     r.date??=businessDate()
     if(r.amount<0)requireValid(text(r.reason,600))
-    if(!legacy||r.amount<0)notify(db,line.user,(r.amount>0?'Payment recorded':'Recovery recorded')+' · ₹'+Math.abs(r.amount)+' · '+r.reference)
+    if(!line.user.startsWith('owner:')&&(!legacy||r.amount<0))notify(db,line.user,(r.amount>0?'Payment recorded':'Recovery recorded')+' · ₹'+Math.abs(r.amount)+' · '+r.reference)
   }
   const reserved=new Map()
   for(const r of a.requests){

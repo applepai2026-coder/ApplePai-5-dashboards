@@ -1,3 +1,5 @@
+import {bank,referrals} from './referrals.js'
+import {allocation} from '../src/features/projectRules.js'
 import {notifyOwner} from './ownerUpdates.js'
 import {validRates,quote} from '../src/features/ownerPricing.js'
 import {isDeepStrictEqual as same} from 'node:util'
@@ -34,6 +36,16 @@ export function imageUrls(row){
 
 export async function sellerPortal(sql,me,body,db,rows,log){
  const admin=me.role==='Admin',action=body.action||'invite'
+ if(action==='payee'){
+  check(admin&&typeof body.id==='string',403)
+  return {bank:await bank(sql,body.id)}
+ }
+ if(action==='network'||action==='bank'){
+  check(['Distributor','Partner','Developer'].includes(me.role),403)
+  const details=await bank(sql,me.id,action==='bank'?body.details:null)
+  if(action==='bank')await log('Updated own payout details')
+  return {bank:details,rows:me.role==='Developer'?[]:await referrals(sql,me.id)}
+ }
  if(action==='deliveries'||action==='advanceTest'){
   check(['Admin','Partner','Distributor'].includes(me.role),403)
   const teams=new Set(db.s.teams.filter(t=>t.distributor===me.id).map(t=>t.id))
@@ -148,8 +160,14 @@ export async function sellerPortal(sql,me,body,db,rows,log){
    check(invoice&&!invoice.paidAt&&!db.a.receipts.some(x=>x.invoice===r.sale&&x.status!=='Rejected'),409)
    check(!((await sql`select sale from applepai_ops.checkout where sale=${r.sale} and order_id is not null`).length),409)
    const [{rates}]=await sql`select rates from applepai_ops.owner_pricing where singleton`
-   const total=quote(r.plan,rates)?.total
+   const current=quote(r.plan,rates)
+   const total=current?.total
    check(total&&total===r.plan.total&&deal.ownerRequired&&(!r.plan.designCode||quote(r.plan,rates).designFee===r.plan.designFee),409)
+   deal.basePrice=current.base
+   deal.price=current.base
+   const row=db.s.payments.find(p=>p.sale===deal.id)
+   check(row&&!row.paid&&!row.partnerPaid&&!row.partnerFunded,409)
+   Object.assign(row,allocation(deal))
    invoice.amount=total
    deal.approvedTotal=total
    await notifyOwner(sql,r.sale,'Purchase approved · ₹'+total.toLocaleString('en-IN')+' due','Purchase')

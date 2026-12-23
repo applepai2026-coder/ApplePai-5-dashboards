@@ -162,14 +162,16 @@ export function ledger({ s, d, a }) {
       const amount = partner ? p.partnerAmount : p.amount
       if(!amount)continue
       const received = partner ? p.partnerFunded : p.paid
-      const user = partner ? p.partner : by(s.teams, p.team)?.distributor
+      const sale=by(s.deals,p.sale)
+      const user=sale?.referrer?(partner?'owner:'+sale.referrer:sale.upstream):partner?p.partner:by(s.teams,p.team)?.distributor
+      const recipient=sale?.referrer?(partner?'Owner':sale.upstreamRole):role
       rows.push({
         direct:p.direct,
         id: p.id + role,
         source: p.id,
-        role,
+        role:recipient,slot:role,
         user,
-        name: title + ' · ' + (partner&&!p.direct ? 'Partner share via distributor' : role),
+        name: title + ' · ' + (partner&&!p.direct ? 'Partner share via distributor' : recipient),
         lockReason: p.lockReason,
         confirmed: partner ? p.partnerPaid : undefined,
         amount,
@@ -359,7 +361,7 @@ export function recordTransfer(db,l,n,reference,details={}){
       logProject(p, reference + ' · ' + money(n))
     } else {
       const p = by(s.payments, l.source)
-      if (l.role === 'Partner') {
+      if ((l.slot||l.role) === 'Partner') {
         if(!p.direct&&received<p.partnerPaid+(p.transfer?.amount||0))throw Error( 'Reconcile transferred funds before recovery.')
         if(p.direct){p.partnerPaid=received;p.partnerPaidAt=date;p.partnerReference=reference}
         p.partnerFunded = received

@@ -15,6 +15,10 @@ export async function developmentNotice(tx,project,text){
 }
 export async function workflowEvents(sql,db,prior){
  const old=new Map(prior.map(r=>[r.kind+':'+r.id,r.body]))
+ for(const p of db.a.payouts||[]){
+  if(old.has('payouts:'+p.id)||!p.payee?.startsWith('owner:'))continue
+  await notifyOwner(sql,p.payee.slice(6),(p.amount>0?'Referral payment':'Referral recovery')+' · ₹'+Math.abs(p.amount)+' · '+p.reference+' · View proof in Refer & Earn','Refer & Earn')
+ }
  for(const sale of db.s.deals){
   if(!sale.ownerRequired)continue
   const was=old.get('deals:'+sale.id)

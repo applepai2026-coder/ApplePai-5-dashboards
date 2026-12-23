@@ -239,7 +239,7 @@ export function ProjectBoard({db,remote,role,extra,openTask,trigger=0,initialLea
  {mode==='meeting'&&<label>Time<input type="time" name="time" defaultValue={dialog.row?.meeting?.time} required/></label>}
  {mode==='stage'&&<><input type="hidden" name="status" value="Visited"/><label>Visit notes<textarea name="notes" required/></label></>}
  {mode==='reject'&&<label>Reason for rejecting this project<textarea name="reason" maxLength={600} required/></label>}
- {mode==='quote'&&<><label>Agreed scope<textarea name="scope" defaultValue="Salon CRM · Admin, Manager, Staff and public website" required/></label><label><input type="checkbox" required/> Owner agreed to ₹60,000 plus a required domain and selected add-ons</label></>}
+ {mode==='quote'&&<><label>Agreed scope<textarea name="scope" defaultValue="Salon CRM · Admin, Manager, Staff and public website" required/></label><label><input type="checkbox" required/> Owner agreed to branch pricing (₹38,000 / ₹60,000 / ₹70,000) plus a required domain and selected add-ons</label></>}
  {error&&<p role="alert">{error}</p>}<button disabled={busy}>{busy?'Saving…':mode==='reject'?'Confirm rejection':mode==='quote'?'Request Admin approval':mode==='meeting'?'Save meeting':mode==='stage'?'Mark visited':'Save project'}</button><button type="button" disabled={busy} onClick={()=>box.current.close()}>Cancel</button></form>}
  </dialog></section>
 }

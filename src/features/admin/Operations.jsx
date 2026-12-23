@@ -270,7 +270,7 @@ export function Sales() {
         ['partner', 'Partner', choices, s.tasks.find((t) => t.lead === l.id)?.partner],
         ...(quote
           ? [
-              ['price', 'CRM base price (₹)', 'number', CRM.price, { readOnly: true }],
+              ['price', 'Provisional 2–5 branch rate (₹) · Final price by owner plan', 'number', CRM.price, { readOnly: true }],
               ['scope', 'Project scope', 'textarea'],
             ]
           : [
@@ -312,7 +312,7 @@ export function Sales() {
   function review(r, yes) {
     form(
       yes ? 'Approve conversion' : 'Reject conversion',
-      yes ? [['price', 'Confirm CRM base price (₹)', 'number', CRM.price, { readOnly: true }]] : [note],
+      yes ? [['price', 'Confirm Provisional 2–5 branch rate (₹) · Final price by owner plan', 'number', CRM.price, { readOnly: true }]] : [note],
       (v) => {
         commit((yes ? 'Approved' : 'Rejected') + ' conversion · ' + salon(r).name, () => {
           if (yes) {

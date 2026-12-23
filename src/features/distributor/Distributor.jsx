@@ -1,3 +1,4 @@
+import ReferralPanel from '../ReferralPanel'
 import Handovers from '../Handovers'
 import {PersonalFinance} from '../PersonalFinance'
 import { load } from '../admin/model'
@@ -408,7 +409,8 @@ export default function Distributor({ preview, remote }) {
                       change={tab => go(salesPages[salesTabs.indexOf(tab)])} label="Salon activity" />
                   </div>
                 )}
-                {(page==='Overview'||type==='projects'||page==='Notifications')&&<Handovers remote={remote} expanded={page==='Notifications'}/>}
+                {(page==='Overview'||type==='projects')&&<ReferralPanel remote={remote}/>}
+              {(page==='Overview'||type==='projects'||page==='Notifications')&&<Handovers remote={remote} expanded={page==='Notifications'}/>}
                 {(page==='Overview'||type==='projects')&&<Portfolio key={location.key} overview={page==='Overview'} create={location.state?.new}/>}
                 {type==='projects'&&<div className="pjActions">{salesPages.map((x,i)=><button key={x} onClick={()=>go(x)}>{salesTabs[i]}</button>)}</div>}
                 {type==='payments'&&<Earnings/>}

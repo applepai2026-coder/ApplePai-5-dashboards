@@ -1,5 +1,6 @@
 import {downloadReceipt} from './receipt'
-import {Home,ShoppingBag,ClipboardList,Truck,LifeBuoy,User} from 'lucide-react'
+import ReferralPanel from './ReferralPanel'
+import {Gift,Home,ShoppingBag,ClipboardList,Truck,LifeBuoy,User} from 'lucide-react'
 import {Purchase,Tracking,OwnerHero,Inbox} from './OwnerExperience'
 import {useState,useEffect} from 'react'
 import {createClient} from '@supabase/supabase-js'
@@ -25,7 +26,7 @@ async function api(op,values={},secure=true){
 function invitation(text){
  const u=new URL(text.trim())
  if(u.origin!==location.origin||u.pathname!=='/owner'||!u.hash)throw Error('Use your ApplePai registration link.')
- return u.hash.slice(1)
+ return u.hash.slice(1).split('/')[0]
 }
 const titles={login:'Welcome back',validate:'Register as salon owner',send:'Verify your email',verify:'Enter your email code',password:'Create a password'}
 function Access({login}){
@@ -47,7 +48,7 @@ function Access({login}){
     }
     const {data,error}=await auth.signInWithPassword({email:email.trim(),password})
     if(error)throw Error('Check your email and password.')
-    history.replaceState(null,'',location.search==='?tab=purchase'?'/owner?tab=purchase':'/owner');login(data.session)
+    history.replaceState(null,'',['?tab=purchase','?tab=referrals'].includes(location.search)?'/owner'+location.search:'/owner');login(data.session)
    }else{
     const data=await api(step,{email,code,reset,invite:reset?undefined:invitation(link)},false)
     if(step==='validate'){
@@ -65,7 +66,7 @@ function Access({login}){
  <div className="owMark"><Store/></div><small>Salon owner</small>
  <h1>{reset&&step==='send'?'Reset password':titles[step]}</h1>
  <form key={step} onSubmit={submit}>
- {step==='validate'&&<><strong className="owNote">Use the registration link from your partner, distributor or ApplePai Admin.</strong><label>Registration link<input required type="url" value={link} onChange={e=>setLink(e.target.value)} placeholder="Paste your invitation here"/></label></>}
+ {step==='validate'&&<><strong className="owNote">Use the registration link from an owner, partner, distributor or ApplePai Admin.</strong><label>Registration link<input required type="url" value={link} onChange={e=>setLink(e.target.value)} placeholder="Paste your invitation here"/></label></>}
  {['login','send'].includes(step)&&<label>Email address<input type="email" required autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
  {step==='verify'&&<label>Code sent to {email}<input required autoComplete="one-time-code" inputMode="numeric" name="code" pattern="[0-9]{6,10}"/></label>}
  {step==='password'&&!reset&&<ProfileFields/>}
@@ -95,7 +96,7 @@ function ProfileFields({p={}}){
 }
 
 function Workspace({logout}){
- const [d,set]=useState(null),[page,select]=useState(()=>new URLSearchParams(location.search).get('tab')==='purchase'?'Purchase':'Home'),[message,tell]=useState(''),[busy,wait]=useState(false)
+ const [d,set]=useState(null),[page,select]=useState(()=>location.search==='?tab=referrals'?'Refer & Earn':new URLSearchParams(location.search).get('tab')==='purchase'?'Purchase':'Home'),[message,tell]=useState(''),[busy,wait]=useState(false)
  useEffect(()=>{
   let active=true,seq=0
   async function refresh(){
@@ -126,8 +127,8 @@ function Workspace({logout}){
  const notice=d&&(d.review?'Payment under review':d.verified?'Handover verified':d.confirmed?'Your setup confirmation is with Admin':d.setup?'Please confirm your salon setup':d.handover?'Your dashboard links are ready':d.paid?'Paid · ₹'+d.amount.toLocaleString('en-IN')+' · '+(d.status||'Awaiting development'):d.captured?'Payment received · Awaiting Admin confirmation':d.testReview?'Test payment under review':d.testComplete?'Test purchase · '+['Awaiting development','Under development','Development ready','Ready for setup','Confirm handover','Handover confirmed','Handover verified'][d.testStage]:d.approved?'Plan confirmed · Ready to purchase':d.plan?'Waiting for plan confirmation':'Select your CRM plan')
  return <div className="owShell adl"><div className="owBar"><Brand/><Inbox {...{d,select,save}}/><ThemeSwitch/><button onClick={logout}><LogOut size={16}/> Sign out</button></div>
  <main className="owBody"><OwnerHero {...{d,notice,select}}/>
- <nav aria-label="Owner dashboard">{['Home','Purchase','Requirements','Delivery','Support','Account'].map((x,i)=>{
- const Icon=[Home,ShoppingBag,ClipboardList,Truck,LifeBuoy,User][i]
+ <nav aria-label="Owner dashboard">{['Home','Purchase','Requirements','Delivery','Support','Refer & Earn','Account'].map((x,i)=>{
+ const Icon=[Home,ShoppingBag,ClipboardList,Truck,LifeBuoy,Gift,User][i]
  return <button key={x} aria-pressed={page===x} onClick={()=>{select(x);tell('');window.scrollTo(0,0)}}><Icon size={18}/>{x}</button>})}</nav>
  <div role="status">{busy?'Saving…':message}</div>
  {d&&<>
@@ -154,6 +155,7 @@ function Workspace({logout}){
  {!d.free&&<label><input type="checkbox" required name="quote"/> I understand this is a paid support request.</label>}
  <button disabled={busy} className="owPrimary">Report bug</button></form>}
  {d.tickets.map(t=><p key={t.id}>{t.date} · {t.title} · <strong>{t.status}</strong></p>)}</section>}
+ {page==='Refer & Earn'&&<ReferralPanel api={api} owner={d}/>}
  {page==='Account'&&<section className="owPanel"><h2>{d.profile?.owner||d.owner}</h2><small style={{overflowWrap:'anywhere'}}>Owner ID · {d.ownerId}</small><p>{d.email}</p>
  <form key={d.ownerId} onSubmit={submit('profile')}><ProfileFields p={d.profile}/><button disabled={busy} className="owPrimary">Save details</button></form><p>Sign out and use “Forgot password?” to verify your email and create a new password.</p><button onClick={logout}>Sign out to reset password</button></section>}
  </>}

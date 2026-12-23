@@ -53,8 +53,8 @@
 .owShell{padding:0 10px calc(108px + env(safe-area-inset-bottom))}
 .owHero{margin-bottom:14px}
 .owBar{gap:6px}.owBar>button:last-child{padding-inline:8px}
-.owBody>nav{position:fixed;top:auto;bottom:calc(7px + env(safe-area-inset-bottom));left:5px;right:5px;margin:0;gap:1px;padding:4px;box-shadow:0 4px 30px #16123320;display:grid;grid-template-columns:1fr 1.2fr 1.62fr 1fr 1fr 1fr;z-index:40}
-.owBody>nav button{flex-direction:column;gap:5px;min-height:56px;min-width:0;padding:6px 0;font-size:clamp(9px,2.55vw,12px);letter-spacing:-.03em;overflow-wrap:anywhere}
+.owBody>nav{position:fixed;top:auto;bottom:calc(7px + env(safe-area-inset-bottom));left:5px;right:5px;margin:0;gap:1px;padding:4px;box-shadow:0 4px 30px #16123320;display:grid;grid-template-columns:.8fr 1.14fr 1.66fr 1fr 1fr 1.25fr 1fr;z-index:40}
+.owBody>nav button{flex-direction:column;gap:5px;min-height:56px;min-width:0;padding:6px 0;font-size:clamp(8px,2.32vw,12px);letter-spacing:-.03em;overflow-wrap:anywhere}
 .owSlide{min-height:156px}
 .owPanel input,.owPanel select,.owPanel textarea{min-width:0;font-size:16px;scroll-margin-bottom:110px}
 }

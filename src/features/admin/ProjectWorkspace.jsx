@@ -84,7 +84,7 @@ function Details({row:r,back,choose,panel,delivery,assign,openAssigned}){
       {current==='Overview'&&<>
         <Identity row={r} label={r.standalone?p.status:r.status}/>
         <Facts items={[['Branches',l.branches],['Source',l.source],['Marketing',ownerOf(r)],['Distributor',r.distributor?.name],
-          ['Team',r.team?.name],['Developer',devOf(r)],['Development',p?.status],['CRM base price',money(CRM.price)],['Approved total',sale?.approvedTotal && money(sale.approvedTotal)],
+          ['Team',r.team?.name],['Developer',devOf(r)],['Development',p?.status],['CRM base price',sale?.basePrice?money(sale.basePrice):sale?.planConfirmed?money(sale.price):'₹38,000–70,000 by branch count'],['Approved total',sale?.approvedTotal && money(sale.approvedTotal)],
           ['Enquiry reference',r.enquiry?.id],['Preferred time (IST)',r.enquiry?.time],['Email',r.enquiry?.email],['Scope',sale?.scope],['Notes',l.notes],['Reason',l.rejection||sale?.reason||r.enquiry?.reason]]}/>
         <div className="axButtons">
           <SaleActions row={r} openAssigned={openAssigned}/>

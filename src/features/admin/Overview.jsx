@@ -123,7 +123,8 @@ export function Overview(){
   const year=Number(day().slice(0,4))
   return <>
     <div className="ahIntro"><div><p>Good {hour<12?'morning':hour<17?'afternoon':'evening'}, {first}</p><h1>Overview</h1></div>
-      <button onClick={()=>go('approvals')}>Approvals <b>{count}</b><ChevronRight/></button></div>
+      <div className="rfActions"><button onClick={()=>go('pending')}>Pending</button><button onClick={()=>go('sells')}>Sells</button>
+      <button onClick={()=>go('approvals')}>Approvals <b>{count}</b><ChevronRight/></button></div></div>
     <div className="ahPeriod">
       <div>{['Monthly','Yearly'].map((label,i)=><button key={label} aria-pressed={yearly===!!i} onClick={()=>setPeriod(i?period.slice(0,4):yearly?period+day().slice(4,7):period)}>{label}</button>)}</div>
       {yearly?<select aria-label="Year" value={period} onChange={e=>setPeriod(e.target.value)}>{Array.from({length:12},(_,i)=><option key={i}>{year-i}</option>)}</select>:

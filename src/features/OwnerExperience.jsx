@@ -3,7 +3,7 @@ import {Bell,ChevronRight,Pause,Play,ChevronLeft,Phone,Check} from 'lucide-react
 import {DesignPicker} from './DesignPicker'
 import {defaultCode} from './siteDesigns'
 import {ranges} from './ownerRules'
-import {quote,moneyIN,deliveryStep,steps} from './ownerPricing'
+import {basePrice,quote,moneyIN,deliveryStep,steps} from './ownerPricing'
 export function Tracking({d}){
  const current=d.testComplete?[0,1,2,3,4,5,5][d.testStage]:deliveryStep(d)
  return <><h2>Delivery tracking</h2>{d.testComplete&&<div className="owNote">Test delivery · No real order or shipment. {d.testStage===6?'Verified by Admin':d.testStage===4?'Setup simulated. Confirm below.':''}</div>}
@@ -28,7 +28,7 @@ export function Purchase({d,save,busy}){
  <DesignPicker value={designCode} upgrade requested={d.upgrade?.code} onSelect={code=>{if(!busy&&confirm('Request '+code+' for Admin review?'))save('upgrade',{code})}}/>
  </>:<>
  {d.test&&<div className="owNote" role="status"><strong>Razorpay · Test mode</strong><span>{d.testReview?'Test payment under review.':d.testComplete?'Test payment successful. Your real invoice remains unpaid.':'No money moves. Use only Razorpay test details.'}</span></div>}
- <div className="owCost"><strong>Salon CRM</strong><b>₹60,000</b></div>
+ <div className="owCost"><strong>Salon CRM</strong><b>{moneyIN(d.approved?plan.base??60000:basePrice(branches))}</b></div>
  <small>Admin, Manager, Staff and Public website web apps</small>
  {d.approved?<strong>{d.plan.branches} · {d.plan.years} year domain · Approved</strong>:<>
  <label>Salon branches<select value={branches} onChange={e=>setBranch(e.target.value)}>{ranges.slice(0,3).map(x=><option key={x}>{x}</option>)}</select></label>
@@ -61,7 +61,7 @@ export function OwnerHero({d,notice,select}){
  <div className="owSlide" key={index}>{[
  <><h1>{notice||'Your workspace'}</h1>{recent&&<button onClick={()=>select(recent.page)}>{recent.text.slice(0,90)} <ChevronRight size={17}/></button>}</>,
  <><h1>Four apps, one salon</h1><span>Manage appointments, staff and billing. Let clients book through your public website.</span></>,
- <><h1>Salon CRM base · ₹60,000</h1><button onClick={()=>select('Purchase')}>Choose your design and add-ons <ChevronRight size={16}/></button></>,
+ <><h1>Salon CRM from ₹38,000</h1><button onClick={()=>select('Purchase')}>Choose your design and add-ons <ChevronRight size={16}/></button></>,
  <><h1>Explore ApplePai</h1><div className="owTools"><button onClick={()=>open('#owner-demo')}>Start preview</button><button onClick={()=>open('#owner-guide')}>Watch CRM guide</button></div></>
  ][index]}</div>
  <div className="owTools"><button aria-label="Previous slide" onClick={()=>set((index+3)%4)}><ChevronLeft size={16}/></button>

@@ -18,7 +18,7 @@ function fixture(total){
 test('Approved plan revenue includes required domain, database and design exactly once',()=>{
   for(const branches of ranges.slice(0,3))for(const years of [1,2,3])for(const designCode of [undefined,'NO4006']){
     const {total}=quote({branches,years,designCode},defaults)
-    assert.equal(total,60000+defaults.domain[years-1]+(branches===ranges[2]?20000:0)+(designCode?4000:0))
+    assert.equal(total,[38000,60000,70000][ranges.indexOf(branches)]+defaults.domain[years-1]+(branches===ranges[2]?20000:0)+(designCode?4000:0))
     const db=fixture(total)
     const invoice=db.a.invoices[0]
     db.a.receipts[0].amount-=1
