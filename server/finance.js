@@ -38,7 +38,7 @@ export function personalFinance(db,me){
     }
   }
   const transfers=db.a.payouts.filter(r=>r.payee===me.id||(!r.payee&&legacy.has(r.item))).map(({id,item,name,amount,date,reference,method,reason,mediaId})=>
-    ({id,item,name,amount,date,reference,method,reason,...(me.role==='Developer'&&legacy.has(item)&&mediaId?{mediaId}:{})}))
+    ({id,item,name,amount,date,reference,method,reason,...(mediaId?{mediaId}:{})}))
   return {expenses,transfers}
 }
 function notify(db,member,message){

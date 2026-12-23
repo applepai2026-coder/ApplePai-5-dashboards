@@ -1,3 +1,4 @@
+import {businessAsset} from './businessAsset.js'
 import {bank,referrals} from './referrals.js'
 import {allocation} from '../src/features/projectRules.js'
 import {notifyOwner} from './ownerUpdates.js'
@@ -23,14 +24,13 @@ export async function provisionOwners(sql,previous,db){
 }
 
 export function imageUrls(row){
- if(row.images.length){
-  const url=new URL(process.env.CLOUDINARY_URL)
-  cloud.config({cloud_name:url.hostname,api_key:decodeURIComponent(url.username),api_secret:decodeURIComponent(url.password),secure:true})
- }
+ if(!row.images.length)return []
+ const config=new URL(process.env.CLOUDINARY_URL)
+ cloud.config({cloud_name:config.hostname,api_key:decodeURIComponent(config.username),api_secret:decodeURIComponent(config.password),secure:true})
  return row.images.map(({url})=>{
-  const id=url.match(/\/authenticated\/v\d+\/([\w-]+)\.(png|jpg|webp|jpeg)$/)
-  check(id,409)
-  return cloud.utils.private_download_url(id[1],id[2],{type:'authenticated',resource_type:'image',expires_at:Math.floor(Date.now()/1000)+300})
+  const asset=businessAsset(url,config.hostname)
+  check(asset?.type==='image'&&['png','jpg','jpeg','webp'].includes(asset.format),409)
+  return cloud.utils.private_download_url(asset.id,asset.format,{type:'authenticated',resource_type:'image',expires_at:Math.floor(Date.now()/1000)+300})
  })
 }
 

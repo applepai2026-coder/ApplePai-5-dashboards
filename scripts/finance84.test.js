@@ -142,11 +142,13 @@ test('PostgreSQL role reads preserve payment references and proofs only for thei
   assert.throws(()=>applyChanges('Admin',other,delta))
   db=pay(next,'Distributor',1100,'three')
   db=pay(db,'Developer',5600,'four')
+  for(const row of db.a.payouts)row.mediaId='proof-'+row.reference
   await sync(sql,db,[])
   for(const user of [d,p,v]){
     const rows=await readRecords(sql,user)
     const view=scope(assemble(rows,{}),user,{})
     assert.equal(view.finance.transfers.length,1)
+    assert.equal(view.finance.transfers[0].mediaId,'proof-'+(user===p?'one':user===d?'three':'four'))
     assert.equal(view.finance.transfers[0].reference,user===p?'one':user===d?'three':'four')
     assert.equal(view.finance.expenses.length,user===p?1:0)
     if(user===p)assert(!view.payments[0].reference)
