@@ -28,7 +28,7 @@ export default function Website() {
     const tag=document.createElement('link')
     const indexable=pathname==='/'||Object.hasOwn(pages,pathname)
     tag.rel='canonical'
-    tag.href='https://applepai2026.vercel.app'+pathname
+    tag.href='https://applepai.shop'+pathname
     const robots=document.createElement('meta')
     robots.name='robots'
     robots.content='noindex, nofollow'
