@@ -82,6 +82,8 @@ test('Migration protects pending sales and only their assigned seller can share'
  await pg.exec(activation);await pg.exec(activation)
  const db=assemble(await sql`select * from applepai_ops.records`,{})
  assert(db.s.deals[0].ownerRequired)
+ for(const m of ['202612300003_owner_test_checkout','202612310001_owner_delivery'])
+  await pg.exec(readFileSync('supabase/migrations/'+m+'.sql','utf8'))
  const directory=role=>sellerPortal(sql,{role},{action:'directory'},db)
  await assert.rejects(directory('Developer'))
  const {rates}=await directory('Admin')

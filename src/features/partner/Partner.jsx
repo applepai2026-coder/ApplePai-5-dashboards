@@ -1,3 +1,4 @@
+import Handovers from '../Handovers'
 import {appUrl} from '../../pwa'
 import {SharePayment,SiteActions,Tabs,downloadStatement} from '../ProjectUI'
 import {SalesPortfolio,Period,Summary,Chart} from '../distributor/SalesPortfolio'
@@ -474,6 +475,7 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
           <main key={section}>
             {remote?.modeSwitch}
             {unavailable && <p role="alert">Storage unavailable. Changes will be lost on reload.</p>}
+            {(home||section==='projects')&&<Handovers remote={remote}/>}
             {home ? (
               <>
                 <SalesPortfolio overview db={personal} partner={partner} remote={remote} go={go}/>
@@ -697,11 +699,11 @@ function Workspace({ db, setDb, me, active, preview, remote, unavailable }) {
                   )}
                 </>
               ) : title === 'Notifications' ? (
-                alerts.length ? (
+                <><Handovers remote={remote} expanded/>{alerts.length ? (
                   alerts.map((a, i) => <p key={i}>{a}</p>)
                 ) : (
-                  <p>You’re all caught up.</p>
-                )
+                  null
+                )}</>
               ) : title === 'Confirm payment' ? (
                 <>
                   <h3>{lead.name} · {money(row.transfer.amount)}</h3>

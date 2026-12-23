@@ -28,7 +28,7 @@ export function DesignLink({design}){
  <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(link);set('Copied')}catch{set(link)}}}><Copy size={14}/>Copy Codex link</button>
  <small role="status">{status}</small></div>
 }
-export function DesignPicker({value,onSelect,owners,locked=false}){
+export function DesignPicker({value,onSelect,owners,locked=false,upgrade=false,requested}){
  const admin=!!owners
  const [search,filter]=useState(''),[preview,open]=useState(null)
  const modal=useRef(null)
@@ -49,15 +49,15 @@ export function DesignPicker({value,onSelect,owners,locked=false}){
  <div className="dpTitle"><strong>{d.name}</strong><b>{price(d)}</b></div>
  <code>{d.code}</code>
  <div className="dpButtons">
- {!locked&&<button type="button" aria-pressed={active} className="dpPrimary" onClick={()=>choose(d)}>{active&&<Check size={15}/>}{active?'Selected':'Select'}</button>}
+ {!locked&&<button type="button" disabled={upgrade&&(active||requested===d.code)} aria-pressed={active} className="dpPrimary" onClick={()=>choose(d)}>{active&&<Check size={15}/>}{active?(upgrade?'Current':'Selected'):requested===d.code?'Requested':upgrade?'Upgrade':'Select'}</button>}
  <button type="button" onClick={()=>open(d)}>Preview</button></div>
  {admin&&<><DesignLink design={d}/><details><summary>{sold.length} purchases</summary>{sold.map(o=><p key={o.sale}>{o.salon}</p>)}</details></>}
  </article>})}</div>
  {!list.length&&<p>No matching design</p>}
- {preview&&createPortal(<dialog ref={modal} className="dpModal" aria-label={preview.name+' mobile preview'} onClose={()=>open(null)}>
+ {preview&&createPortal(<dialog ref={modal} className={admin?"dpModal":"dpModal dpFull"} aria-label={preview.name+' mobile preview'} onClose={()=>open(null)}>
  <div className="dpPreview"><div className="dpHeading"><strong>{preview.name} · {price(preview)}<br/><code>{preview.code}</code></strong><button type="button" onClick={()=>modal.current.close()} aria-label="Close preview"><X size={18}/></button></div>
  <iframe title={preview.name+' interactive mobile preview'} src={demo(preview)} sandbox="allow-scripts allow-same-origin allow-forms allow-popups"/>
- {!locked&&<button type="button" className="dpPrimary" onClick={()=>choose(preview)}>Select {preview.name}</button>}
+ {!locked&&!(upgrade&&(preview===selected||requested===preview.code))&&<button type="button" className="dpPrimary" onClick={()=>choose(preview)}>{upgrade?"Upgrade to":"Select"} {preview.name}</button>}
  {admin&&<DesignLink design={preview}/>}</div></dialog>,document.body)}
  </section>
 }

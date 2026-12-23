@@ -9,7 +9,8 @@ import {imageUrls} from '../server/ownerPortal.js'
 import {ownerTestLink,testKeys} from '../server/ownerTestCheckout.js'
 import {ownerSimulator,paymentMode} from '../server/paymentMode.js'
 import {enabled} from '../server/checkout.js'
-import {businessDate} from '../src/features/projectRules.js'
+import {designFor} from '../src/features/siteDesigns.js'
+import {businessDate,plusWorkdays} from '../src/features/projectRules.js'
 import {supportUntil,validPassword,validPlan} from '../src/features/ownerRules.js'
 
 let pool
@@ -26,6 +27,11 @@ function auth(server=false){
 async function changed(tx){
  await tx`update applepai_ops.workspace set revision=revision+1 where singleton`
 }
+function profileOf(b){
+ const profile={owner:clean(b.owner,100),salon:clean(b.salon,120),phone:clean(b.phone,10),address:clean(b.address,300)}
+ check(profile.owner&&profile.salon&&profile.address&&/^[6-9][0-9]{9}$/.test(profile.phone),422)
+ return profile
+}
 async function onboarding(tx,b){
  if(b.op==='password'){
   check(uuid(b.ticket)&&validPassword(b.password))
@@ -35,6 +41,10 @@ async function onboarding(tx,b){
   const [user]=await tx`select id from auth.users where id=${r.ticket_uid} and lower(email)=${r.ticket_email} and email_confirmed_at is not null
     and not exists(select 1 from applepai_ops.identities where user_id=${r.ticket_uid})`
   check(user,403)
+  if(!r.owner_id){
+   const profile=profileOf(b)
+   await tx`update applepai_ops.salon_owners set profile=${tx.json(profile)} where sale=${r.sale}`
+  }
   const {error}=await auth(true).admin.updateUserById(user.id,{password:b.password})
   check(!error,422)
   await tx`update applepai_ops.salon_owners set owner_id=${user.id},email=ticket_email,registered_at=coalesce(registered_at,now()),nonce=gen_random_uuid(),ticket_hash=null,ticket_uid=null,ticket_email=null,challenge=null where sale=${r.sale}`
@@ -84,16 +94,42 @@ async function workspace(tx,b,user){
  const simulation=ownerSimulator()&&deal.ownerRequired&&!!r.approved_at&&!paid&&!deal.captured&&!deal.paymentHold&&!r.invoice.paymentReview
  const testOnline=simulation&&['load','checkout'].includes(b.op)&&!!(await testKeys(tx))
  const handover=paid?project?.handover:null
- const until=handover&&r.confirmed_at?supportUntil(businessDate(new Date(r.confirmed_at))):null
+ const [attempt]=simulation?await tx`select paid_at,review,stage,accepted_at,reports from applepai_ops.owner_test_checkout where sale=${r.sale} and amount=${r.invoice.amount}`:[]
+ const simulated=!!attempt?.paid_at&&!attempt.review
+ const accepted=simulated?attempt.accepted_at:handover&&r.confirmed_at
+ const until=accepted?supportUntil(businessDate(new Date(accepted))):null
+ const purchasedAt=paid?deal.paidAt:simulated?attempt.paid_at:null
  if(b.op==='load'){
   const receipts=await tx`select body->>'date' date,body->>'reference' reference,body->>'amount' amount,body->'test' test from applepai_ops.records where kind='receipts' and body->>'invoice'=${r.sale} and body->>'status'='Verified'`
   const [{rates}]=await tx`select rates from applepai_ops.owner_pricing where singleton`
-  const [attempt]=testOnline?await tx`select paid_at,review from applepai_ops.owner_test_checkout where sale=${r.sale}`:[]
-  return {simulation:testOnline,testComplete:!!attempt?.paid_at,testReview:!!attempt?.review,rates,notifications:r.notifications,readAt:r.read_at,visit:r.visit,salon:r.lead.name,owner:r.lead.owner,id:r.sale,amount:r.invoice.amount,date:r.invoice.date,paid,paidAt:deal.paidAt,review:!!deal.paymentHold,captured:deal.captured,receipts,plan:r.plan,approved:r.approved_at,
-    online:testOnline||enabled(),test:testOnline||!!r.invoice.testPayment||(!paid&&paymentMode()==='test'),requirements:r.requirements,images:imageUrls(r),status:project?.status,handover,until,free:!!handover&&(!until||businessDate()<until),setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,
-    tickets:r.tickets.map(t=>{const bug=project?.bugs?.find(x=>x.id===t.bug);return {...t,status:bug?.closedAt?'Resolved':bug?.fixedAt?'Under review':bug?'Assigned':t.paid?'Quote requested':'Reported'}})}
+  return {profile:r.profile||{salon:r.lead.name,owner:r.lead.owner,phone:r.lead.phone,address:r.lead.area},email:r.email,ownerId:r.owner_id,
+    target:purchasedAt?plusWorkdays(businessDate(new Date(purchasedAt))):null,upgrade:r.ui_request?.test===simulated?r.ui_request:null,
+    testStage:simulated?attempt.stage:null,simulation:simulated||testOnline,testComplete:simulated,testReview:!!attempt?.review,rates,notifications:r.notifications,readAt:r.read_at,visit:r.visit,salon:r.lead.name,owner:r.lead.owner,id:r.sale,amount:r.invoice.amount,date:r.invoice.date,paid,paidAt:deal.paidAt,review:!!deal.paymentHold,captured:deal.captured,receipts,plan:r.plan,approved:r.approved_at,
+    online:testOnline||enabled(),test:simulated||testOnline||!!r.invoice.testPayment||(!paid&&paymentMode()==='test'),requirements:r.requirements,images:imageUrls(r),status:project?.status,handover,until,free:!!until&&businessDate()<until,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,
+    tickets:simulated?attempt.reports:r.tickets.map(t=>{const bug=project?.bugs?.find(x=>x.id===t.bug);return {...t,status:bug?.closedAt?'Resolved':bug?.fixedAt?'Under review':bug?'Assigned':t.paid?'Quote requested':'Reported'}})}
  }
- if(b.op==='plan'){
+ if(b.op==='profile'){
+  const profile=profileOf(b)
+  await tx`update applepai_ops.salon_owners set profile=${tx.json(profile)} where sale=${r.sale}`
+ }else if(b.op==='upgrade'){
+  const design=designFor(b.code)
+  check((paid||simulated)&&r.plan&&typeof b.code==='string'&&design&&design!==designFor(r.plan.designCode)&&!deal.paymentHold,409)
+  const request={code:design.code,name:design.name,fee:design.fee,test:simulated,at:new Date().toISOString()}
+  check(r.ui_request?.code!==b.code||r.ui_request?.test!==simulated,409)
+  await tx`update applepai_ops.salon_owners set ui_request=${tx.json(request)},activity_at=now() where sale=${r.sale}`
+  await notifyOwner(tx,r.sale,'UI upgrade requested · '+design.name+'. No charge yet.','Purchase')
+ }else if(b.op==='testConfirm'){
+  check(simulated&&attempt.stage===4&&b.confirm===true,409)
+  const [ok]=await tx`update applepai_ops.owner_test_checkout set stage=5,accepted_at=now() where sale=${r.sale} and not review and stage=4 returning sale`
+  check(ok,409)
+  await notifyOwner(tx,r.sale,'Test handover confirmed. One month of simulated support has started.','Support')
+ }else if(b.op==='bug'&&simulated){
+  const title=clean(b.title,120),description=clean(b.description,2000)
+  check(accepted&&title&&description&&attempt.reports.length<100&&(businessDate()<until||b.quote===true),409)
+  const report={id:randomUUID(),title,description,date:businessDate(),status:businessDate()<until?'Test report':'Test quote requested'}
+  await tx`update applepai_ops.owner_test_checkout set reports=${tx.json([report,...attempt.reports])} where sale=${r.sale}`
+  await notifyOwner(tx,r.sale,'Test report submitted · '+title,'Support')
+ }else if(b.op==='plan'){
   check(!r.approved_at&&!paid&&validPlan(b),409)
   const [{rates}]=await tx`select rates from applepai_ops.owner_pricing where singleton`
   const plan=quote(b,rates)
@@ -128,7 +164,7 @@ async function workspace(tx,b,user){
   await developmentNotice(tx,project,'Owner confirmed handover')
  }else if(b.op==='bug'){
   const title=clean(b.title,120),description=clean(b.description,2000)
-  check(paid&&handover&&title&&description&&r.tickets.length<100)
+  check(paid&&handover&&r.confirmed_at&&title&&description&&r.tickets.length<100)
   const charge=!!until&&businessDate()>=until
   check(!charge||b.quote===true,409)
   check(!r.tickets.some(t=>t.title===title&&t.description===description),409)

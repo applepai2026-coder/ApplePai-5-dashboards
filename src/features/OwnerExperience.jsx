@@ -5,12 +5,14 @@ import {defaultCode} from './siteDesigns'
 import {ranges} from './ownerRules'
 import {quote,moneyIN,deliveryStep,steps} from './ownerPricing'
 export function Tracking({d}){
- const current=deliveryStep(d)
- return <><h2>Delivery tracking</h2><p>Target · Three working days from full payment</p>
- {d.review?<strong>Payment under review</strong>:<ol className="owSteps">{steps.map((s,i)=><li key={s} data-on={i<=current} aria-current={i===current?'step':undefined}><span>{i<current?<Check size={16}/>:i+1}</span>{s}</li>)}</ol>}
+ const current=d.testComplete?[0,1,2,3,4,5,5][d.testStage]:deliveryStep(d)
+ return <><h2>Delivery tracking</h2>{d.testComplete&&<div className="owNote">Test delivery · No real order or shipment. {d.testStage===6?'Verified by Admin':d.testStage===4?'Setup simulated. Confirm below.':''}</div>}
+ <p>Target · {d.target||'Three working days from full payment'}</p>
+ {d.review?<strong>Payment under review</strong>:<ol className="owSteps">{steps.map((s,i)=><li key={s} data-on={i<=current} aria-current={i===current?'step':undefined}><span>{i<current?<Check size={16}/>:i+1}</span>{d.testComplete&&i===0?'Test payment received':s}</li>)}</ol>}
  {d.visit&&<div className="owNote">Setup visit · {new Date(d.visit.time).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})} IST<a href={'tel:+91'+d.visit.phone}><Phone size={16}/>{d.visit.name} · {d.visit.phone}</a></div>}</>
 }
 export function Purchase({d,save,busy}){
+ const [upgrade,showUpgrade]=useState(false)
  const [branches,setBranch]=useState(ranges.slice(0,3).includes(d.plan?.branches)?d.plan.branches:ranges[0])
  const [years,setYear]=useState(d.plan?.years||0)
  const [choice,choose]=useState(d.plan?.designCode??defaultCode)
@@ -19,6 +21,12 @@ export function Purchase({d,save,busy}){
  const db=plan?.database??(branches===ranges[2]?d.rates.large:0)
  const unchanged=plan&&d.plan&&designCode===(d.plan.designCode??defaultCode)&&plan.total===d.plan.total&&plan.years===d.plan.years&&plan.branches===d.plan.branches
  return <>
+ {(d.testComplete||d.paid)&&<div className="owSwitch">{['Your purchase plan','Upgrade UI'].map((label,i)=><button key={label} aria-pressed={upgrade===!!i} onClick={()=>showUpgrade(!!i)}>{label}</button>)}</div>}
+ {upgrade&&(d.testComplete||d.paid)?<>
+ <p>{d.testComplete?'Test request · ':''}Choose a new website design for Admin review. No automatic charge or change to your original purchase.</p>
+ {d.upgrade&&<strong role="status">Requested · {d.upgrade.name} · {d.upgrade.code}</strong>}
+ <DesignPicker value={designCode} upgrade requested={d.upgrade?.code} onSelect={code=>{if(!busy&&confirm('Request '+code+' for Admin review?'))save('upgrade',{code})}}/>
+ </>:<>
  {d.test&&<div className="owNote" role="status"><strong>Razorpay · Test mode</strong><span>{d.testReview?'Test payment under review.':d.testComplete?'Test payment successful. Your real invoice remains unpaid.':'No money moves. Use only Razorpay test details.'}</span></div>}
  <div className="owCost"><strong>Salon CRM</strong><b>₹60,000</b></div>
  <small>Admin, Manager, Staff and Public website web apps</small>
@@ -32,13 +40,14 @@ export function Purchase({d,save,busy}){
  <div className="owCost">Cloudinary · 25 GB<b>Free</b></div><small>Monthly charges apply above 25 GB.</small>
  <div className="owCost">Hosting<b>Free</b></div></>}
  <DesignPicker value={designCode} onSelect={choose} locked={!!d.approved}/>
- <div className="owCost"><strong>Subtotal</strong><h2>{d.approved?moneyIN(d.amount):plan?moneyIN(plan.total):'—'}</h2></div>
+ <div className="owCheckout"><div className="owCost"><strong>Subtotal</strong><h2>{d.approved?moneyIN(d.amount):plan?moneyIN(plan.total):'—'}</h2></div>
  {!d.approved&&<button className="owPrimary" disabled={busy||!plan||!!unchanged} onClick={()=>save('plan',plan)}>{unchanged?'Awaiting Admin approval':d.plan?'Update purchase request':'Send purchase request'}</button>}
  {d.review&&<p role="alert">Payment under review. Please contact ApplePai before paying again.</p>}
  {d.captured&&!d.paid&&!d.review&&<p role="status">Payment received. Your invoice will be available after Admin confirmation.</p>}
  {d.approved&&!d.paid&&!d.review&&!d.captured&&<>
  <button className="owPrimary" disabled={busy||!d.online} onClick={()=>save('checkout')}>{d.testReview?'Review test payment':d.testComplete?'View test receipt':(d.test?'Test payment':'Pay')+' · '+moneyIN(d.amount)+(d.online?' with Razorpay':'')}</button>
  {!d.online&&<p>Online payments are disabled. Contact ApplePai for verified bank transfer instructions.</p>}</>}
+ </div></>}
  </>
 }
 export function OwnerHero({d,notice,select}){

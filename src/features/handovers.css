@@ -1,0 +1,6 @@
+.apHandover{padding:14px 16px;border:1px solid #8766ea42;border-radius:20px;background:#8659ee0c;margin:12px 0;font-size:14px;overflow-wrap:anywhere}
+.apHandover summary,.apHandover article span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.apHandover summary{cursor:pointer;font-weight:750}
+.apHandover summary small,.apHandover b{color:var(--accent,#7655de);font-weight:700}
+.apHandover article{display:grid;gap:8px;border-top:1px solid #947bec44;padding:14px 0 4px;margin-top:12px}
+.apHandover article>button{background:linear-gradient(125deg,#7351ed,#4c2abd);color:white;border-radius:14px;font-weight:700;padding:12px;min-height:44px;cursor:pointer}

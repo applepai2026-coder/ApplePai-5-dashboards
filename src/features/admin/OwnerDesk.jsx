@@ -55,13 +55,17 @@ function Record({o,access=false}){
  return <article className="odCard">
  <strong>{lead?.name} · {lead?.owner}</strong>
  <small>{o.email||'Registration pending'} {o.registered_at&&' · '+new Date(o.registered_at).toLocaleDateString('en-IN')}</small>
- <Contact phone={lead?.phone}/>
- {plan&&<div>{plan.branches} · {plan.years} yr domain · {moneyIN(plan.total??sale.approvedTotal)} · {sale.paidAt?'Paid':o.approved_at?'Approved':'Awaiting review'}</div>}
+ <Contact phone={o.profile?.phone||lead?.phone}/>
+ {o.owner_id&&<small>Owner ID · {o.owner_id}</small>}
+ {o.profile&&<p>{o.profile.owner} · {o.profile.salon} · {o.profile.address}</p>}
+ {o.ui_request&&<b>{o.ui_request.test?'Test · ':''}Upgrade requested · {o.ui_request.name} · {o.ui_request.code} · {moneyIN(o.ui_request.fee)}</b>}
+ {o.reports?.map(t=><p key={t.id}>{t.status} · {t.title} · {t.description}</p>)}
+ {plan&&<div>{plan.branches} · {plan.years} yr domain · {moneyIN(plan.total??sale.approvedTotal)} · {sale.paidAt?'Paid':o.test_at?'Test purchase · No funds transferred':o.approved_at?'Approved':'Awaiting review'}</div>}
  {plan&&designFor(plan.designCode)&&<div><b>{designFor(plan.designCode).name} · {designFor(plan.designCode).code} · {moneyIN(plan.designFee??0)}</b><DesignLink design={designFor(plan.designCode)}/></div>}
  {outdated&&<strong>Ask the owner to resubmit at current prices before approving.</strong>}
  {o.confirmed_at&&!o.verified_at&&<b>Owner confirmed · Call to verify setup</b>}
  {o.needs_quote&&<b>Review support request</b>}
- <div className="odRow"><button onClick={()=>go('projects?deal='+encodeURIComponent(o.sale))}>Project details</button>
+ <div className="odRow"><button onClick={()=>go(o.test_at&&!sale.paidAt?'projects?group=Development&stage=Test+purchases':'projects?deal='+encodeURIComponent(o.sale))}>Project details</button>
  {access?<button onClick={open}>{preview?'Close':'Access account · Read only'}</button>:o.registered_at&&<Brief remote={remote} sale={o.sale} admin/>}</div>
  {preview&&<><strong>Owner workspace · Read only</strong>
  <p>{preview.requirements.services}</p><p>{preview.requirements.website}</p>
@@ -79,9 +83,9 @@ export function SalonOwners(){
  const rows=directory.owners.filter(o=>{
   if(!o.registered_at)return false
   const sale=by(db.s.deals,o.sale),lead=by(db.s.leads,sale?.lead)
-  if(!match({id:o.sale,design:o.plan&&designFor(o.plan.designCode)?.code,style:o.plan&&designFor(o.plan.designCode)?.name,email:o.email,name:lead?.name,phone:lead?.phone,owner:lead?.owner}))return false
+  if(!match({ownerId:o.owner_id,profile:o.profile?.salon,upgrade:o.ui_request?.code,id:o.sale,design:o.plan&&designFor(o.plan.designCode)?.code,style:o.plan&&designFor(o.plan.designCode)?.name,email:o.email,name:lead?.name,phone:lead?.phone,owner:lead?.owner}))return false
   const recent=Date.now()-Date.parse(o.registered_at)<30*86400000
-  return tab===options[0]?recent:tab===options[1]?!recent:tab===options[2]?!!sale?.paidAt:true
+  return tab===options[0]?recent:tab===options[1]?!recent:tab===options[2]?!!sale?.paidAt||!!o.test_at:true
  })
  return <div className="odStack"><Tabs items={options} value={tab} select={select}/>
  {!directory.rates?<p>{directory.reload?'Loading owner accounts…':'Available in the live Admin workspace'}</p>:tab===options[3]?<><Rates key={JSON.stringify(directory.rates)} rates={directory.rates}/>

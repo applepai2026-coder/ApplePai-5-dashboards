@@ -1,3 +1,4 @@
+import Handovers from '../Handovers'
 import {checkpoint} from './formSave'
 import PreviewStorage from './PreviewStorage'
 import PreviewMenu from '../../components/PreviewMenu'
@@ -459,6 +460,7 @@ export default function Admin({remote}) {
                   </div>
                 )}
                 {error && <p role="alert">{error}</p>}
+                 {['overview','projects','notifications'].includes(page)&&<Handovers remote={remote} expanded={page!=='overview'}/>}
                 <Page key={page + (focus || '')} />
                 {page === 'settings' && remote?.previewStorage && <PreviewStorage request={remote.previewStorage} />}
                 {page === 'settings' && <details className="acCard"><summary>Preview options</summary><PreviewMenu /></details>}

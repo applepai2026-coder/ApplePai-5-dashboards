@@ -1,3 +1,4 @@
+import {sellerPortal} from '../server/ownerPortal.js'
 import {orderSummary} from '../server/orderSummary.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -19,7 +20,7 @@ test('Production is restricted to the owner simulation, even with live configura
 test('Owner checkout uses approved total, records test capture once and leaves financial records untouched',async t=>{
  const {pg,sql}=await checkoutFixture()
  try{
- for(const m of ['202612290001_salon_owners','202612300001_owner_workflow','202612300003_owner_test_checkout'])
+ for(const m of ['202612290001_salon_owners','202612300001_owner_workflow','202612300003_owner_test_checkout','202612310001_owner_delivery'])
    await pg.exec(readFileSync('supabase/migrations/'+m+'.sql','utf8'))
  await pg.exec(`create schema vault; create table vault.decrypted_secrets(name text,decrypted_secret text);
  insert into auth.users values('11111111-1111-1111-1111-111111111111');
@@ -53,8 +54,20 @@ test('Owner checkout uses approved total, records test capture once and leaves f
  assert.equal((await simulate(sql,raw,sig)).status,'paid')
  assert.equal((await simulate(sql,raw,sig)).reference,pay.id)
  assert.equal((await call('order')).status,'paid')
+ const db={s:{teams:[{id:'t',distributor:'dist'}],partners:[{id:'rep',name:'Partner'}],leads:[{id:'l',name:'Salon'}],
+   deals:[{id:'s',partner:'rep',team:'t',lead:'l',ownerRequired:true,status:'Approved'}]},d:{projects:[]},a:{users:[]}}
+ const portal=(role,id,stage)=>sellerPortal(sql,{role,id},{id:'s',action:stage===undefined?'deliveries':'advanceTest',stage},db,[],async()=>{})
+ assert.equal((await portal('Admin','admin')).items[0].stage,0)
+ assert.equal((await portal('Partner','rep')).items.length,1)
+ assert.equal((await portal('Distributor','dist')).items.length,1)
+ assert.equal((await portal('Distributor','other')).items.length,0)
+ await assert.rejects(portal('Partner','rep',0),{status:403})
+ for(const n of [0,1,2])await portal('Admin','admin',n)
+ await assert.rejects(portal('Distributor','dist',3),{status:403})
+ await portal('Partner','rep',3)
+ await assert.rejects(portal('Partner','rep',3),{status:409})
  assert.deepEqual(await sql`select * from applepai_ops.records order by kind`,before)
- assert.equal((await sql`select notifications from applepai_ops.salon_owners`)[0].notifications.length,1)
+ assert.equal((await sql`select notifications from applepai_ops.salon_owners`)[0].notifications.length,5)
  await sql`update vault.decrypted_secrets set decrypted_secret=${JSON.stringify({...keys,RAZORPAY_KEY_ID:'rzp_live_mock'})}`
  await assert.rejects(call('order'),{status:503})
  }finally{await pg.close()}

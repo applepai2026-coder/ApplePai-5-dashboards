@@ -94,12 +94,18 @@ function Shortcuts({items}) {
 }
 
 export function Overview(){
-  const {db,remote,count,go,match}=useAdmin()
+  const {db,remote,count,go,match,directory}=useAdmin()
   const [params,change]=useSearchParams()
   const requested=params.get('period')
   const period=/^[1-9]\d{3}(-(0[1-9]|1[0-2]))?$/.test(requested)?requested:day().slice(0,7)
   const yearly=period.length===4
   const lists=workQueues(db)
+  for(const o of directory.owners){
+   if(!o.test_at||o.stage>2)continue
+   const sale=db.s.deals.find(s=>s.id===o.sale)
+   if(!sale||sale.paidAt||sale.paymentHold||sale.captured)continue
+   lists.Development.push({id:o.sale,title:db.s.leads.find(l=>l.id===sale.lead)?.name,page:'projects?group=Development&stage=Test+purchases',detail:'Test purchase · '+['Start development','In progress','Ready'][o.stage]})
+  }
   const keys=Object.keys(lists)
   const tab=keys.includes(params.get('work'))?params.get('work'):keys.find(k=>lists[k].length)||keys[0]
   const bar=useRef(null)

@@ -1,3 +1,4 @@
+import {downloadReceipt as download} from './receipt'
 import {moneyIN} from './ownerPricing'
 import {useEffect,useState,useRef} from 'react'
 import {ArrowLeft,ArrowRight,Check,ChevronDown,Cloud,Database,Download,Globe2,Layers3,LockKeyhole,Palette,ReceiptText,ShieldCheck,Store} from 'lucide-react'
@@ -45,12 +46,6 @@ async function checkoutScript(){
   script.onerror=()=>reject(new Error('Could not load checkout. Please refresh before retrying.'))
   document.head.appendChild(script)
  })
-}
-function download(r){
- const file=new Blob([[r.test?'ApplePai · TEST receipt · No funds transferred':'ApplePai · Payment receipt','Salon CRM · '+moneyIN(r.amount)+(r.test?' simulated':' paid'),r.salon,r.owner,r.phone,...orderLines(r).map(([,label,detail,value])=>label+' · '+detail+' · '+moneyIN(value)),'Invoice '+r.invoice,'Razorpay '+r.reference,new Date(r.date).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST'].join('\n')],{type:'text/plain'})
- const a=document.createElement('a')
- a.href=URL.createObjectURL(file);a.download='ApplePai-'+r.reference+'.txt';a.click()
- setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 export default function Checkout(){
  const [data,set]=useState(null),[busy,wait]=useState(true),[error,fail]=useState('')
@@ -107,7 +102,7 @@ export default function Checkout(){
        <strong>{moneyIN(manual?data.balance:data.amount)}</strong>
        <div className="coSalon"><Store/><div>{data.salon}<small>{data.owner}{data.phone?' · '+data.phone:''}</small></div></div>
       </section>
-      {data.test&&<p className="coNote" role="status"><ShieldCheck/>{data.simulation?'No money moves. This test won’t settle your invoice or start delivery.':'Simulated payment only. No money moves.'}</p>}
+      {data.test&&<p className="coNote" role="status"><ShieldCheck/>{data.simulation?'No money moves. Your invoice stays unpaid. Delivery tracking is simulated.':'Simulated payment only. No money moves.'}</p>}
       <Inclusions/>
      </div>
      <Summary data={data}/>

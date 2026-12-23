@@ -34,6 +34,44 @@ export function imageUrls(row){
 
 export async function sellerPortal(sql,me,body,db,rows,log){
  const admin=me.role==='Admin',action=body.action||'invite'
+ if(action==='deliveries'||action==='advanceTest'){
+  check(['Admin','Partner','Distributor'].includes(me.role),403)
+  const teams=new Set(db.s.teams.filter(t=>t.distributor===me.id).map(t=>t.id))
+  const sales=new Map(db.s.deals.filter(s=>s.status==='Approved'&&s.ownerRequired&&!s.paymentHold&&
+    (admin||s.partner===me.id||me.role==='Distributor'&&teams.has(s.team))).map(s=>[s.id,s]))
+  if(action==='deliveries'){
+   if(!sales.size)return {items:[]}
+   const items=[]
+   const orders=await sql`select o.sale,o.seller,o.setup_at,o.confirmed_at,o.verified_at,o.visit,t.paid_at,t.stage
+    from applepai_ops.salon_owners o left join applepai_ops.owner_test_checkout t
+    on t.sale=o.sale and not t.review and t.amount::text=o.plan->>'total'
+    where o.sale = any(${[...sales.keys()]}::text[]) and o.approved_at is not null order by t.paid_at desc nulls last`
+   for(const o of orders){
+    const s=sales.get(o.sale)
+    if(!s||s.partner!==o.seller)continue
+    const test=!s.paidAt
+    if(test&&(!o.paid_at||s.captured||o.stage===6)||!test&&o.verified_at)continue
+    const lead=db.s.leads.find(l=>l.id===s.lead)
+    const seller=db.s.partners.find(p=>p.id===s.partner)||db.a.users.find(u=>u.id===s.partner)
+    items.push({id:s.id,partner:s.partner,ownerRequired:true,paidAt:s.paidAt,at:s.paidAt||o.paid_at,
+     name:lead?.name,seller:seller?.name||s.marketing,test,stage:test?o.stage:null,visit:test?null:o.visit,
+     status:o.confirmed_at?'Verify owner call':o.setup_at?'Awaiting owner confirmation':o.visit?'Visit scheduled':db.d.projects.some(p=>p.sale===s.id&&p.handover)?'Ready for setup':'Development'})
+   }
+   return {items}
+  }
+  const s=sales.get(body.id)
+  check(s&&!s.paidAt&&!s.captured,409)
+  const n=body.stage
+  check(Number.isInteger(n)&&(n===3?s.partner===me.id:admin&&[0,1,2,5].includes(n)),403)
+  const result=await sql`update applepai_ops.owner_test_checkout t set stage=stage+1
+   from applepai_ops.salon_owners o where o.sale=t.sale and t.sale=${s.id} and o.seller=${s.partner}
+   and t.stage=${n} and t.paid_at is not null and not t.review and o.approved_at is not null
+   and t.amount::text=o.plan->>'total' returning t.stage`
+  check(result.length,409)
+  await notifyOwner(sql,s.id,'Test delivery · '+['Under development','Development ready','Ready for setup','Confirm your handover','','Handover verified'][n],'Delivery')
+  await log('Test delivery · '+s.id+' · step '+(n+1))
+  return {saved:true}
+ }
  if(action==='directory'||action==='pricing'){
   check(admin,403)
   const [{rates}]=await sql`select rates from applepai_ops.owner_pricing where singleton`
@@ -44,9 +82,11 @@ export async function sellerPortal(sql,me,body,db,rows,log){
    await log('Updated CRM add-on rates')
    return {saved:true}
   }
-  const owners=await sql`select sale,email,registered_at,plan,approved_at,setup_at,confirmed_at,verified_at,visit,activity_at,
+  const owners=await sql`select o.sale,email,registered_at,plan,approved_at,setup_at,confirmed_at,verified_at,visit,activity_at,
+   o.profile,o.owner_id,o.ui_request,t.paid_at test_at,t.stage,t.reports,
    exists(select 1 from jsonb_array_elements(tickets) t where t->>'bug' is null) as needs_quote
-   from applepai_ops.salon_owners o
+   from applepai_ops.salon_owners o left join applepai_ops.owner_test_checkout t on t.sale=o.sale and not t.review
+    and t.amount::text=o.plan->>'total' and t.paid_at is not null
    where exists(select 1 from applepai_ops.records d where d.kind='deals' and d.id=o.sale and d.body->>'status'='Approved')
    order by coalesce(activity_at,registered_at) desc nulls last`
   return {owners,rates}

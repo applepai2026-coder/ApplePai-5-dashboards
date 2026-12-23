@@ -1,3 +1,4 @@
+import {downloadReceipt} from './receipt'
 import {Home,ShoppingBag,ClipboardList,Truck,LifeBuoy,User} from 'lucide-react'
 import {Purchase,Tracking,OwnerHero,Inbox} from './OwnerExperience'
 import {useState,useEffect} from 'react'
@@ -34,14 +35,14 @@ function Access({login}){
  async function submit(e){
   e.preventDefault()
   if(busy)return
-  const {password,code}=Object.fromEntries(new FormData(e.currentTarget))
+  const {password,code,...profile}=Object.fromEntries(new FormData(e.currentTarget))
   wait(true);say('')
   try{
    if(!auth)throw Error('Owner sign-in is unavailable.')
    if(step==='login'||step==='password'){
     if(step==='password'){
      if(!validPassword(password))throw Error('Use 8–128 characters with a letter, number and special character.')
-     await api('password',{password,ticket},false)
+     await api('password',{password,ticket,...profile},false)
      next('login')
     }
     const {data,error}=await auth.signInWithPassword({email:email.trim(),password})
@@ -67,6 +68,7 @@ function Access({login}){
  {step==='validate'&&<><strong className="owNote">Use the registration link from your partner, distributor or ApplePai Admin.</strong><label>Registration link<input required type="url" value={link} onChange={e=>setLink(e.target.value)} placeholder="Paste your invitation here"/></label></>}
  {['login','send'].includes(step)&&<label>Email address<input type="email" required autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
  {step==='verify'&&<label>Code sent to {email}<input required autoComplete="one-time-code" inputMode="numeric" name="code" pattern="[0-9]{6,10}"/></label>}
+ {step==='password'&&!reset&&<ProfileFields/>}
  {['password','login'].includes(step)&&<label>Password<input type="password" required name="password" autoComplete={step==='login'?'current-password':'new-password'}/>{step==='password'&&<small>At least 8 characters with a letter, number and special character.</small>}</label>}
  <button className="owPrimary" disabled={busy}>{busy?'Please wait…':({login:'Log in',validate:'Register',send:'Send email code',verify:'Verify code',password:'Save password'})[step]}<ArrowRight size={17}/></button>
  </form>
@@ -84,10 +86,14 @@ function QR({role,link}){
  <a href={link} target="_blank" rel="noreferrer">{link}</a></article>
 }
 function receipt(d){
- const text=[d.test?'ApplePai · TEST ONLY · No funds transferred':'ApplePai · Salon CRM','Invoice and payment receipt',d.id,d.salon,d.owner,d.plan.branches,d.plan.years+' year domain',...(d.plan.total?['CRM INR 60000','Domain INR '+d.plan.domain,'Supabase (first year) INR '+d.plan.database]:[]),'Site design '+(d.plan.designCode||'AP0001')+' INR '+(d.plan.designFee||0),'Total INR '+d.amount,'Paid '+d.paidAt,...d.receipts.map(r=>(r.test?'TEST ONLY · ':'')+r.date+' · INR '+r.amount+' · '+r.reference)].join('\n')
- const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=d.test?'ApplePai-test-receipt.txt':'ApplePai-receipt.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
+ downloadReceipt({...d,invoice:d.id,reference:d.receipts.map(r=>r.reference).join(', '),date:d.paidAt||d.date,
+  summary:d.plan?.total===d.amount?{base:60000,...d.plan}:null})
 }
+function ProfileFields({p={}}){
+ return <>{[['owner','Owner name',100],['phone','Mobile number',10],['salon','Salon name',120],['address','Salon address and city',300]].map(([key,title,n])=>
+ <label key={key}>{title}<input name={key} required maxLength={n} defaultValue={p[key]||''} {...(key==='phone'?{type:'tel',pattern:'[6-9][0-9]{9}'}:{})}/></label>)}</>
+}
+
 function Workspace({logout}){
  const [d,set]=useState(null),[page,select]=useState(()=>new URLSearchParams(location.search).get('tab')==='purchase'?'Purchase':'Home'),[message,tell]=useState(''),[busy,wait]=useState(false)
  useEffect(()=>{
@@ -117,7 +123,7 @@ function Workspace({logout}){
   }catch(e){tell(e.message||'Try again.')}finally{wait(false)}
  }
  const submit=op=>e=>{e.preventDefault();const f=e.currentTarget,v=Object.fromEntries(new FormData(f));save(op,{...v,years:Number(v.years),quote:!!v.quote},['bug','image'].includes(op)?f:null)}
- const notice=d&&(d.review?'Payment under review':d.verified?'Handover verified':d.confirmed?'Your setup confirmation is with Admin':d.setup?'Please confirm your salon setup':d.handover?'Your dashboard links are ready':d.paid?'Paid · ₹'+d.amount.toLocaleString('en-IN')+' · '+(d.status||'Awaiting development'):d.captured?'Payment received · Awaiting Admin confirmation':d.testReview?'Test payment under review':d.testComplete?'Test payment successful · No money moved':d.approved?'Plan confirmed · Ready to purchase':d.plan?'Waiting for plan confirmation':'Select your CRM plan')
+ const notice=d&&(d.review?'Payment under review':d.verified?'Handover verified':d.confirmed?'Your setup confirmation is with Admin':d.setup?'Please confirm your salon setup':d.handover?'Your dashboard links are ready':d.paid?'Paid · ₹'+d.amount.toLocaleString('en-IN')+' · '+(d.status||'Awaiting development'):d.captured?'Payment received · Awaiting Admin confirmation':d.testReview?'Test payment under review':d.testComplete?'Test purchase · '+['Awaiting development','Under development','Development ready','Ready for setup','Confirm handover','Handover confirmed','Handover verified'][d.testStage]:d.approved?'Plan confirmed · Ready to purchase':d.plan?'Waiting for plan confirmation':'Select your CRM plan')
  return <div className="owShell adl"><div className="owBar"><Brand/><Inbox {...{d,select,save}}/><ThemeSwitch/><button onClick={logout}><LogOut size={16}/> Sign out</button></div>
  <main className="owBody"><OwnerHero {...{d,notice,select}}/>
  <nav aria-label="Owner dashboard">{['Home','Purchase','Requirements','Delivery','Support','Account'].map((x,i)=>{
@@ -137,17 +143,19 @@ function Workspace({logout}){
  <form onSubmit={submit('image')}><label>Salon photos · up to 20, 2 MB each<input type="file" name="file" accept="image/jpeg,image/webp,image/png" required/></label>
  <button disabled={busy}>Upload photo</button></form><div className="owGrid">{d.images.map((src,i)=><img key={i} alt={'Salon photo '+(i+1)} src={src}/>)}</div></section>}
  {page==='Delivery'&&<><section className="owPanel"><Tracking d={d}/>
- {d.handover&&<><p>Domain expires {d.handover.expiry} · Free support ends {d.until}</p>
+ {d.testStage===4&&<button className="owPrimary" disabled={busy} onClick={()=>confirm('Confirm this simulated handover?')&&save('testConfirm',{confirm:true})}>Confirm test handover</button>}
+ {d.handover&&<><p>Domain expires {d.handover.expiry}{d.until&&' · Free support ends '+d.until}</p>
  {d.paid&&d.setup&&!d.confirmed?<button disabled={busy} className="owPrimary" onClick={()=>{if(confirm('Have all four apps been set up and demonstrated at your salon?'))save('confirm',{confirm:true})}}><CheckCircle2/> Handover completed successfully</button>:<p>{d.confirmed?notice:'Your sales representative will confirm on-site setup.'}</p>}
  <button onClick={()=>window.print()}><Printer/> Print QR codes</button></>}</section>
  <div className="owGrid">{d.handover?.links.map(x=><QR key={x.role} {...x}/>)}</div></>}
- {page==='Support'&&<section className="owPanel"><h2>Bug reports</h2>{!d.handover?<p>Free bug fixes start at handover and last one month.</p>:<form onSubmit={submit('bug')}>
- <strong>{!d.until?'Setup issues are free. Your month of support starts when you confirm handover.':d.free?'Free fixes until '+d.until:'Paid support · Request a quote before work starts'}</strong>
+ {page==='Support'&&<section className="owPanel"><h2>Bug reports</h2>{d.testComplete&&<strong>Test support · Simulated reports only</strong>}{!d.until?<p>Free bug fixes start at handover and last one month.</p>:<form onSubmit={submit('bug')}>
+ <strong>{!d.until?'Setup issues are free. Your month of support starts when you confirm handover.':d.free?'One month of free fixes · Ends '+d.until+' (IST)':'Paid support · Request a quote before work starts'}</strong>
  <label>Issue<input name="title" maxLength={120} required/></label><label>How can we reproduce it?<textarea name="description" maxLength={2000} required/></label>
  {!d.free&&<label><input type="checkbox" required name="quote"/> I understand this is a paid support request.</label>}
  <button disabled={busy} className="owPrimary">Report bug</button></form>}
  {d.tickets.map(t=><p key={t.id}>{t.date} · {t.title} · <strong>{t.status}</strong></p>)}</section>}
- {page==='Account'&&<section className="owPanel"><h2>{d.owner}</h2><p>Sign out and use “Forgot password?” to verify your email and create a new password.</p><button onClick={logout}>Sign out to reset password</button></section>}
+ {page==='Account'&&<section className="owPanel"><h2>{d.profile?.owner||d.owner}</h2><small style={{overflowWrap:'anywhere'}}>Owner ID · {d.ownerId}</small><p>{d.email}</p>
+ <form key={d.ownerId} onSubmit={submit('profile')}><ProfileFields p={d.profile}/><button disabled={busy} className="owPrimary">Save details</button></form><p>Sign out and use “Forgot password?” to verify your email and create a new password.</p><button onClick={logout}>Sign out to reset password</button></section>}
  </>}
  </main></div>
 }

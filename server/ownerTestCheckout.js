@@ -13,6 +13,8 @@ export async function testKeys(sql){
 }
 
 export async function ownerTestLink(sql,sale,amount){
+  const [existing]=await sql`select link,amount from applepai_ops.owner_test_checkout where sale=${sale}`
+  if(existing){check(existing.amount===amount,409);return {link:existing.link}}
   const [row]=await sql`insert into applepai_ops.owner_test_checkout(sale,amount) values(${sale},${amount})
     on conflict(sale) do update set sale=excluded.sale
     where owner_test_checkout.amount=excluded.amount returning link`
@@ -35,7 +37,8 @@ export async function simulate(sql,raw,signature){
   check(row,404)
   if(signature&&b.op!=='hook'){
     if(!row.payment_id||row.payment_id===b.payment)
-      await sql`update applepai_ops.owner_test_checkout set review=true where sale=${row.sale}`
+      await sql`with changed as (update applepai_ops.owner_test_checkout set review=true where sale=${row.sale} and not review returning sale)
+       update applepai_ops.workspace set revision=revision+1 where singleton and exists(select 1 from changed)`
     return {received:true}
   }
   const [plan]=await sql`select l.body->>'name' salon,o.plan as approved_plan from applepai_ops.salon_owners o
@@ -80,6 +83,7 @@ export async function simulate(sql,raw,signature){
   }
   const [saved]=await sql`update applepai_ops.owner_test_checkout set payment_id=${payment.id},paid_at=now()
     where sale=${row.sale} returning paid_at`
-  await notifyOwner(sql,row.sale,'Test payment successful. No money moved. Your real invoice remains unpaid.','Purchase')
+  await sql`update applepai_ops.workspace set revision=revision+1 where singleton`
+  await notifyOwner(sql,row.sale,'Test purchase received. Track simulated delivery. No funds transferred.','Delivery')
   return {...info,status:'paid',reference:payment.id,date:saved.paid_at}
 }

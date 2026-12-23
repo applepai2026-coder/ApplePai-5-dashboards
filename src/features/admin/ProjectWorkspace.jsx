@@ -45,7 +45,7 @@ function Identity({row:r,label}){
 
 function Record({row:r,group,open,assign,openAssigned}){
   const p=r.project
-  const label=group==='Delivered'?r.groups.Delivered.at(-1):r.groups[group][0]
+  const label=group==='Development'&&r.testStage!=null?'Test · '+['Purchase received','In progress','Development ready','Ready for setup','Awaiting owner','Owner confirmed'][r.testStage]:group==='Delivered'?r.groups.Delivered.at(-1):r.groups[group][0]
   return <article className="axCard">
     <Identity row={r} label={label==='New enquiries'?'New enquiry':label}/>
     <Facts items={[
@@ -61,7 +61,7 @@ function Record({row:r,group,open,assign,openAssigned}){
     ]}/>
     <div className="axButtons">
       {group==='Sales'&&<SaleActions row={r} openAssigned={openAssigned}/>}
-      {group==='Development'&&!p&&canDevelop(r.sale)&&<button className="acPrimary" onClick={()=>assign(r.sale)}>Assign development</button>}
+      {group==='Development'&&r.testStage==null&&!p&&canDevelop(r.sale)&&<button className="acPrimary" onClick={()=>assign(r.sale)}>Assign development</button>}
       <button onClick={open}>{group==='Delivered'?'View handover':group==='Development'&&p?.status==='Submitted'?'Review submission':'Open project'} <ChevronRight/></button>
     </div>
   </article>
@@ -133,7 +133,7 @@ function Details({row:r,back,choose,panel,delivery,assign,openAssigned}){
 }
 
 export default function ProjectWorkspace({assign,delivery}){
-  const {db,remote,focus,go}=useAdmin()
+  const {db,remote,focus,go,directory}=useAdmin()
   const [params,set]=useSearchParams()
   const create=useAssignment()
   const opened=useRef(false)
@@ -142,10 +142,17 @@ export default function ProjectWorkspace({assign,delivery}){
   const [query,search]=useState('')
   const f=Object.fromEntries(params)
   const all=projectIndex(db)
+  const tests=new Map(directory.owners.filter(o=>o.test_at&&o.stage<6).map(o=>[o.sale,o]))
+  for(const r of all){
+    const test=tests.get(r.sale?.id)
+    if(!test||r.sale.paidAt||r.sale.captured||r.sale.paymentHold||r.project)continue
+    r.groups.Development=['Test purchases']
+    r.testStage=test.stage
+  }
   const group=groups.includes(f.group)?f.group:'Sales'
   const filtered=all.filter(r=>matchesProject(r,{...f,q:query}))
   const rows=filtered.filter(r=>r.groups[group])
-  const tabs=['All',...sections[group]]
+  const tabs=['All',...sections[group],...(group==='Development'&&tests.size?['Test purchases']:[])]
   const stage=tabs.includes(f.stage)?f.stage:'All'
   const visible=stage==='All'?rows:rows.filter(r=>r.groups[group].includes(stage))
   const count=filterNames.filter(key=>f[key]).length
