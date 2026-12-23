@@ -66,7 +66,7 @@ export async function sellerPortal(sql,me,body,db,rows,log){
     const lead=db.s.leads.find(l=>l.id===s.lead)
     const seller=db.s.partners.find(p=>p.id===s.partner)||db.a.users.find(u=>u.id===s.partner)
     items.push({id:s.id,partner:s.partner,ownerRequired:true,paidAt:s.paidAt,at:s.paidAt||o.paid_at,
-     name:lead?.name,seller:seller?.name||s.marketing,test,stage:test?o.stage:null,visit:test?null:o.visit,
+     name:lead?.name,seller:seller?.name||s.marketing,test,testPayment:s.testPayment,stage:test?o.stage:null,visit:test?null:o.visit,
      status:o.confirmed_at?'Verify owner call':o.setup_at?'Awaiting owner confirmation':o.visit?'Visit scheduled':db.d.projects.some(p=>p.sale===s.id&&p.handover)?'Ready for setup':'Development'})
    }
    return {items}

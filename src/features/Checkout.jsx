@@ -102,7 +102,7 @@ export default function Checkout(){
        <strong>{moneyIN(manual?data.balance:data.amount)}</strong>
        <div className="coSalon"><Store/><div>{data.salon}<small>{data.owner}{data.phone?' · '+data.phone:''}</small></div></div>
       </section>
-      {data.test&&<p className="coNote" role="status"><ShieldCheck/>{data.simulation?'No money moves. Your invoice stays unpaid. Delivery tracking is simulated.':'Simulated payment only. No money moves.'}</p>}
+      {data.test&&<p className="coNote" role="status"><ShieldCheck/>{data.simulation?'No money moves. Your test order will appear in Delivery.':'Simulated payment only. No money moves.'}</p>}
       <Inclusions/>
      </div>
      <Summary data={data}/>

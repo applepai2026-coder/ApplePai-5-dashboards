@@ -20,6 +20,8 @@ const checkTransfer=(a,v)=>{
   check(!referenceUsed(a,v.reference),'This transfer reference is already recorded.')
 }
 function manualTransfer({form,db,commit,remote},line,request){
+ const sale=(line.role==='Developer'?db.d.projects:db.s.payments).find(x=>x.id===line.source)?.sale
+ if(by(db.s.deals,sale)?.testPayment)return alert('Test purchase only. Use Home → Pending → Simulate payout. Do not transfer funds.')
  const max=request?.amount??line.available
  const payee=line.role==='Partner'&&!line.direct?by(db.s.teams,by(db.s.payments,line.source)?.team)?.distributor:line.user
  const name=[...db.a.users,...db.s.partners].find(u=>u.id===payee)?.name
@@ -657,6 +659,7 @@ export function Finance() {
   }
   return (
     <>
+      {db.s.deals.some(s=>s.testPayment)&&<p role="status">Includes simulated orders and payouts. These totals are for testing only.</p>}
       <div className="afPeriod">
         <button aria-pressed={all} onClick={()=>setAll(!all)}>{all?'All time · Filter dates':'All time'}</button>
         {!all&&<Period value={date} change={change}/>}

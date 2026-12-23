@@ -29,6 +29,10 @@ export async function processEvent(sql,event){
   if(!event.order)return
   const [row]=await sql`select sale,payment_id from applepai_ops.checkout where order_id=${event.order} for update`
   if(!row||row.payment_id&&row.payment_id!==event.payment)return
+  return holdPayment(sql,row,event)
+}
+
+export async function holdPayment(sql,row,event){
   await sql`select revision from applepai_ops.workspace where singleton for update`
   const records=await sql`select kind,body from applepai_ops.records
     where (kind in ('invoices','deals') and id=${row.sale})

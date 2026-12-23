@@ -130,6 +130,7 @@ export function Overview(){
       {yearly?<select aria-label="Year" value={period} onChange={e=>setPeriod(e.target.value)}>{Array.from({length:12},(_,i)=><option key={i}>{year-i}</option>)}</select>:
         <input type="month" aria-label="Month" min={year-11+'-01'} max={year+'-12'} value={period} onChange={e=>setPeriod(e.target.value)}/>}
     </div>
+    {db.s.deals.some(s=>s.testPayment)&&<p role="status">Includes Razorpay test sales. Test amounts are simulated and must not be transferred.</p>}
     <div className="ahSummary">
       <Slides {...{period,lists,select}}/>
       <Shortcuts items={[[remote?.project?'New project':'Projects',Plus,remote?.project?'projects?create=1':'projects'],['Approvals',Inbox,'approvals',count],['Bugs',Bug,'bugs',db.d.projects.reduce((n,p)=>n+bugCount(p),0)],['Credentials',LockKeyhole,'credentials'],['Salon owners',Users,'owners']]}/>

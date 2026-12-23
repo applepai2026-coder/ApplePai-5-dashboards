@@ -47,7 +47,7 @@ function Panel({remote,owner,api}){
  {!list.length&&<p>No referrals in this view.</p>}
  {list.map(x=><article className="rfEntry" key={x.id}><strong>{x.salon}</strong>
  {!owner&&<small>Referred by {x.sponsor}</small>}
- <span>{x.test?'Test purchase · No payable commission':tab===2?'Paid '+moneyIN(x.received):x.amount?moneyIN(x.amount-x.received)+(x.verified?' pending':' · Awaiting verified handover'):'Awaiting plan approval'}</span></article>)}
+ <span>{(x.test?'TEST · No transfer · ':'')+(tab===2?'Paid '+moneyIN(x.received):x.amount?moneyIN(x.amount-x.received)+(x.verified?' pending':' · Awaiting verified handover'):'Awaiting plan approval')}</span></article>)}
  </>}
  {!!transfers.length&&<details className="rfEntry" open={tab===2}><summary>Payment notifications · {transfers.length}</summary>
  {transfers.map((p,i)=><div className="rfEntry" key={i}><b>{moneyIN(Number(p.amount))} · {p.date}</b><small>Transaction ID · {p.reference}</small>

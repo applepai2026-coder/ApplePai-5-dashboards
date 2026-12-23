@@ -68,6 +68,6 @@ export async function referrals(sql,id,owner=false){
  return result.map(r=>{
   const p=r.payment,amount=owner?p.partnerAmount:p.amount,received=owner?p.partnerPaid:p.paid
   return {id:r.sale,salon:r.salon,sponsor:r.sponsor,amount:r.approved==='true'?amount:null,received,
-    test:!!r.simulated&&!r.paid_at,verified:r.verified==='true',status:received>=amount&&amount>0?2:r.paid_at||r.simulated?1:0}
+    test:!!r.simulated,verified:r.verified==='true',status:received>=amount&&amount>0?2:r.paid_at||r.simulated?1:0}
  })
 }

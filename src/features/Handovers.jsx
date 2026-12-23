@@ -33,13 +33,13 @@ export default function Handovers({remote,expanded=false}){
   }catch(e){tell(e.message)}finally{wait(false)}
  }
  return <details className="apHandover" open={expanded}>
-  <summary><Bell size={18}/>Product handover · {rows.length}<small role="status">{rows[0].test?'Test purchase':'Purchase'} · {rows[0].name}</small></summary>
+  <summary><Bell size={18}/>Product handover · {rows.length}<small role="status">{rows[0].test||rows[0].testPayment?'Test purchase':'Purchase'} · {rows[0].name}</small></summary>
   {error&&<p role="alert">{error}</p>}
   {rows.map(r=>{
    const mine=r.partner===me.id,admin=me.role==='Admin'
    const can=r.stage===3?mine:admin
    return <article key={r.id}>
-    <strong>{r.name}</strong>
+    <strong>{r.testPayment?'TEST · ':''}{r.name}</strong>
     <b>{r.test?'TEST · '+labels[r.stage]:r.status}</b>
     <span><Truck size={16}/> {mine?'Your setup':me.role==='Distributor'?'Oversee partner setup':'Follow up with seller'} · {r.seller} · Due {plusWorkdays(businessDate(new Date(r.at)))}</span>
     {r.visit&&<small>{r.visit.name} · {new Date(r.visit.time).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</small>}

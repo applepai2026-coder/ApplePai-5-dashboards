@@ -137,13 +137,17 @@ export function checkFinance(previous,db,actor){
   }
   for(const p of d.projects){
     const paid=p.payment==='Received'?p.fee:p.partial||0
-    lines.set(p.id,{user:p.developer,available:canRelease(s.deals.find(x=>x.id===p.sale))&&p.status==='Completed'?p.fee-paid:0})
+    lines.set(p.id,{user:p.developer,sale:p.sale,available:canRelease(s.deals.find(x=>x.id===p.sale))&&p.status==='Completed'?p.fee-paid:0})
   }
   const additions=a.payouts.filter(r=>!payouts.has(r.id))
   const groupItems=new Set()
   for(const r of additions){
     const line=lines.get(r.item)
-    requireValid(line&&line.user&&validMoney(r.amount)&&(!r.method||methods.includes(r.method))&&(!r.date||validDate(r.date)))
+    requireValid(line&&line.user&&validMoney(r.amount)&&(!r.method||r.method==='Test'||methods.includes(r.method))&&(!r.date||validDate(r.date)))
+    const isTest=!!s.deals.find(x=>x.id===(line.source?.sale||line.sale))?.testPayment
+    requireValid(isTest===(r.method==='Test'),422)
+    if(isTest)requireValid(r.method==='Test'&&r.mediaId&&/^TEST-.+/.test(r.reference),422)
+    if(isTest)r.test=true
     const legacy=line.source&&!line.source.direct&&r.amount>0
     const group=legacy?line.source.id:null
     requireValid(!groupItems.has(r.item))

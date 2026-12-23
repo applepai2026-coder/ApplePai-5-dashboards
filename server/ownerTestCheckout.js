@@ -1,7 +1,7 @@
 import {orderSummary} from './orderSummary.js'
 import {check} from './domain.js'
 import {gateway,captured,verifySignature} from './checkout.js'
-import {signedEvent} from './paymentEvents.js'
+import {signedEvent,holdPayment} from './paymentEvents.js'
 import {notifyOwner} from './ownerUpdates.js'
 
 export async function testKeys(sql){
@@ -22,7 +22,34 @@ export async function ownerTestLink(sql,sale,amount){
   return row
 }
 
-// Never update checkout, receipts, deals or the business payment ledger here.
+import {randomUUID} from 'node:crypto'
+import {businessDate} from '../src/features/projectRules.js'
+
+// Call inside the checkout transaction with the gateway row locked.
+export async function postTestPurchase(sql,row){
+  check(row.payment_id&&row.order_id&&row.paid_at&&!row.review,409)
+  await sql`select revision from applepai_ops.workspace where singleton for update`
+  const [plan]=await sql`select d.body deal,i.body invoice from applepai_ops.salon_owners o
+    join applepai_ops.records d on d.kind='deals' and d.id=o.sale
+    join applepai_ops.records i on i.kind='invoices' and i.id=o.sale
+    where o.sale=${row.sale} and o.owner_id is not null and o.approved_at is not null and o.plan->>'total'=${String(row.amount)}`
+  const {invoice:i,deal:d}=plan||{}
+  check(d?.status==='Approved'&&d.ownerRequired&&d.planConfirmed&&d.approvedTotal===row.amount&&i.amount===row.amount,409)
+  if(i.testPayment&&d.testPayment&&i.paidAt&&d.paidAt)return false
+  check(!i.paidAt&&!d.paidAt&&!d.captured&&!d.paymentHold&&!i.paymentReview,409)
+  check(!(await sql`select id from applepai_ops.records where kind='receipts' and
+    (body->>'reference'=${row.payment_id} or (body->>'invoice'=${row.sale} and body->>'status'<>'Rejected'))`).length,409)
+  const date=businessDate(new Date(row.paid_at)),id=randomUUID()
+  const receipt={id,test:true,invoice:row.sale,amount:row.amount,reference:row.payment_id,status:'Verified',date,verified:true,verifiedAt:date,provider:'Razorpay'}
+  await sql`insert into applepai_ops.records(kind,id,body,position) values('receipts',${id},${sql.json(receipt)},-1)`
+  await sql`update applepai_ops.records set body=body||${sql.json({paidAt:date,testPayment:true,captured:true})}::jsonb where kind='deals' and id=${row.sale}`
+  await sql`update applepai_ops.records set body=body||${sql.json({paidAt:date,testPayment:true})}::jsonb where kind='invoices' and id=${row.sale}`
+  await sql`update applepai_ops.records set body=body||'{"lockReason":"Awaiting verified handover"}'::jsonb where kind='payments' and body->>'sale'=${row.sale}`
+  await notifyOwner(sql,row.sale,'Test purchase confirmed. Track development in Delivery. No funds transferred.','Delivery')
+  await sql`update applepai_ops.workspace set revision=revision+1 where singleton`
+  return true
+}
+
 export async function simulate(sql,raw,signature){
   const keys=await testKeys(sql)
   check(keys,503)
@@ -36,9 +63,10 @@ export async function simulate(sql,raw,signature){
   if(signature&&!row)return {ignored:true}
   check(row,404)
   if(signature&&b.op!=='hook'){
-    if(!row.payment_id||row.payment_id===b.payment)
-      await sql`with changed as (update applepai_ops.owner_test_checkout set review=true where sale=${row.sale} and not review returning sale)
-       update applepai_ops.workspace set revision=revision+1 where singleton and exists(select 1 from changed)`
+    if(row.payment_id&&row.payment_id!==b.payment)return {ignored:true}
+    if(row.payment_id&&!row.review)await holdPayment(sql,row,b)
+    await sql`update applepai_ops.owner_test_checkout set review=true where sale=${row.sale} and not review`
+    if(!row.payment_id&&!row.review)await sql`update applepai_ops.workspace set revision=revision+1 where singleton`
     return {received:true}
   }
   const [plan]=await sql`select l.body->>'name' salon,o.plan as approved_plan from applepai_ops.salon_owners o
@@ -47,9 +75,9 @@ export async function simulate(sql,raw,signature){
     join applepai_ops.records l on l.kind='leads' and l.id=d.body->>'lead'
     where o.sale=${row.sale} and o.approved_at is not null and o.owner_id is not null
       and d.body->>'status'='Approved' and d.body->>'ownerRequired'='true' and d.body->>'planConfirmed'='true'
-      and coalesce(d.body->>'paidAt','')='' and coalesce(i.body->>'paidAt','')=''
+      and (${!!row.payment_id} or (coalesce(d.body->>'paidAt','')='' and coalesce(i.body->>'paidAt','')=''
       and d.body->>'captured' is distinct from 'true' and d.body->>'paymentHold' is distinct from 'true'
-      and i.body->>'paymentReview' is null and i.body->>'amount'=${String(row.amount)}
+      and i.body->>'paymentReview' is null)) and i.body->>'amount'=${String(row.amount)}
       and o.plan->>'total'=i.body->>'amount' and d.body->>'approvedTotal'=i.body->>'amount'`
   check(plan,409)
   const info={summary:orderSummary(plan.approved_plan,row.amount),test:true,ownerPlan:true,simulation:true,amount:row.amount,invoice:row.sale,salon:plan.salon,owner:'Test customer',phone:''}
@@ -83,7 +111,6 @@ export async function simulate(sql,raw,signature){
   }
   const [saved]=await sql`update applepai_ops.owner_test_checkout set payment_id=${payment.id},paid_at=now()
     where sale=${row.sale} returning paid_at`
-  await sql`update applepai_ops.workspace set revision=revision+1 where singleton`
-  await notifyOwner(sql,row.sale,'Test purchase received. Track simulated delivery. No funds transferred.','Delivery')
+  await postTestPurchase(sql,{...row,payment_id:payment.id,paid_at:saved.paid_at})
   return {...info,status:'paid',reference:payment.id,date:saved.paid_at}
 }

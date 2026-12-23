@@ -17,7 +17,7 @@ test('Production is restricted to the owner simulation, even with live configura
  assert(!ownerSimulator({...env,VERCEL_ENV:'preview'}))
 })
 
-test('Owner checkout uses approved total, records test capture once and leaves financial records untouched',async t=>{
+test('Owner checkout uses approved total, records test capture once and posts a single labelled receipt to the shared workspace',async t=>{
  const {pg,sql}=await checkoutFixture()
  try{
  for(const m of ['202612290001_salon_owners','202612300001_owner_workflow','202612300003_owner_test_checkout','202612310001_owner_delivery'])
@@ -26,8 +26,8 @@ test('Owner checkout uses approved total, records test capture once and leaves f
  insert into auth.users values('11111111-1111-1111-1111-111111111111');
  insert into applepai_ops.salon_owners(sale,seller,owner_id,plan) values('s','rep','11111111-1111-1111-1111-111111111111','{"total":63000,"branches":"2–5 branches","years":3,"domain":3000,"database":0,"designCode":"AP0001","designFee":0}');
  insert into applepai_ops.records(kind,id,body,position) values
- ('invoices','s','{"amount":63000}',0),('leads','l','{"name":"Test"}',0),
- ('deals','s','{"status":"Approved","ownerRequired":true,"planConfirmed":true,"approvedTotal":63000,"lead":"l"}',0);`)
+ ('invoices','s','{"id":"s","amount":63000}',0),('leads','l','{"name":"Test"}',0),
+ ('deals','s','{"id":"s","status":"Approved","ownerRequired":true,"planConfirmed":true,"approvedTotal":63000,"lead":"l"}',0);`)
  assert.equal(await testKeys(sql),null)
  const keys={RAZORPAY_KEY_ID:'rzp_test_mock',RAZORPAY_KEY_SECRET:'fixture',RAZORPAY_WEBHOOK_SECRET:'webhook'}
  await sql`insert into vault.decrypted_secrets values('applepai_owner_test',${JSON.stringify(keys)})`
@@ -66,8 +66,16 @@ test('Owner checkout uses approved total, records test capture once and leaves f
  await assert.rejects(portal('Distributor','dist',3),{status:403})
  await portal('Partner','rep',3)
  await assert.rejects(portal('Partner','rep',3),{status:409})
- assert.deepEqual(await sql`select * from applepai_ops.records order by kind`,before)
+ const rows=await sql`select * from applepai_ops.records order by kind`
+ assert.equal(rows.length,before.length+1)
+ assert(rows.find(r=>r.kind==='deals').body.testPayment)
+ assert(rows.find(r=>r.kind==='invoices').body.paidAt)
+ assert.equal(rows.find(r=>r.kind==='receipts').body.reference,pay.id)
  assert.equal((await sql`select notifications from applepai_ops.salon_owners`)[0].notifications.length,5)
+ const refund=Buffer.from(JSON.stringify({event:'refund.processed',payload:{payment:{entity:pay},refund:{entity:{id:'rf_mock',payment_id:pay.id}}}}))
+ await simulate(sql,refund,createHmac('sha256','webhook').update(refund).digest('hex'))
+ assert.equal((await call('status')).status,'review')
+ assert.equal((await sql`select body from applepai_ops.records where kind='deals'`)[0].body.paymentHold,true)
  await sql`update vault.decrypted_secrets set decrypted_secret=${JSON.stringify({...keys,RAZORPAY_KEY_ID:'rzp_live_mock'})}`
  await assert.rejects(call('order'),{status:503})
  }finally{await pg.close()}

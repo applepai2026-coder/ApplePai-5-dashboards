@@ -1,5 +1,5 @@
 import {assemblePages,knownParts,projectBase} from './businessSnapshot'
-import {useLocation} from 'react-router-dom'
+
 import {ShieldCheck,X} from 'lucide-react'
 import {watchBusiness} from './liveBusiness'
 import {changesFor} from './businessChanges'
@@ -17,14 +17,6 @@ export default function Business({role,children}){
   const [snapshot,set]=useState(null), [session,login]=useState(null), [message,say]=useState(''), [busy,wait]=useState(false)
   const [change,requireChange]=useState(false),[inspection,inspect]=useState(null)
   const [mfa,verify]=useState(null)
-  const practice=useRef(role!=='Admin'&&new URLSearchParams(location.search).get('test')==='1')
-  const route=useLocation()
-  useEffect(()=>{
-    if(!practice.current)return
-    const url=new URL(location.href)
-    url.searchParams.set('test','1')
-    history.replaceState(history.state,'',url)
-  },[route])
   const active=useRef(null)
   const account=useRef(null)
   useEffect(()=>{
@@ -115,7 +107,7 @@ export default function Business({role,children}){
       const expires=Date.now()+600000
       const base=background?(deferred||snapshot):snapshot
       const paged=!body.inspectId&&['load','project','save','expense','bug'].includes(body.op)
-      const send=payload=>sendBusiness({...payload,role,practice:practice.current&&body.op!=='changePassword'},data.session.access_token,valid)
+      const send=payload=>sendBusiness({...payload,role},data.session.access_token,valid)
       const payload=paged?{...body,syncFormat:1,known:knownParts(base)}:body
       let response
       while(!response){
@@ -221,7 +213,7 @@ export default function Business({role,children}){
     account:<button className="pjBtn" type="button" onClick={()=>account.current.showModal()}><ShieldCheck aria-hidden="true"/>Account & security</button>,
     bug:args=>request({...args,op:'bug',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     expense:args=>request({...args,op:'expense'}),
-    project:args=>request({...args,base:snapshot.practice?undefined:projectBase(snapshot.data,args.action,args.id),op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
+    project:args=>request({...args,base:projectBase(snapshot.data,args.action,args.id),op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     network:()=>request({op:'owner',action:'network',id:'network'},true),
     deliveries:()=>request({op:'owner',id:'directory',action:'deliveries'},true),
     directory:()=>request({op:'owner',id:'directory',action:'directory'},true),
@@ -273,28 +265,13 @@ export default function Business({role,children}){
       try{const result=await request({op:'download',mediaId});window.location.assign(result.url)}catch{}
     }
   }
-  const controls=session&&<>{practice.current&&<button disabled={busy} onClick={()=>location.assign('/'+role.toLowerCase())}>Return to live data</button>}<button disabled={busy} onClick={refresh}>Refresh</button><button onClick={()=>client.auth.signOut({scope:'local'})}>Sign out</button></>
+  const controls=session&&<><button disabled={busy} onClick={refresh}>Refresh</button><button onClick={()=>client.auth.signOut({scope:'local'})}>Sign out</button></>
   if(!snapshot)return <AccessScreen key={String(change)} {...{change,role,submit,busy,message,session,controls}} configured={!!client}>
     {mfa&&<AdminVerification key={mfa} auth={client.auth} mode={mfa} onVerified={start} onExit={()=>client.auth.signOut({scope:'local'})}/>}
   </AccessScreen>
   if(inspection)return <InspectDashboard inspection={inspection} exit={()=>{inspect(null);refresh()}}/>
-  const changeMode=()=>{
-    if(editing()&&!window.confirm('Switch dashboards and discard unsaved edits?'))return
-    dirty.current.clear()
-    location.assign('/'+role.toLowerCase()+(snapshot.practice?'':'?test=1'))
-  }
-  const blocked=async()=>{throw Error('Switch to live data to use this feature.')}
-  const activeRemote=snapshot.practice?{
-    ...snapshot,refresh,readOnly:true,save:remote.save,project:remote.project,bug:remote.bug,
-    reset:blocked,inspect:blocked,upload:blocked,download:blocked,
-    account:<button className="pjBtn" onClick={changeMode}>Exit test mode</button>
-  }:remote
-  activeRemote.modeSwitch=snapshot.canPractice&&<div className="apTestSwitch">
-    <small>{snapshot.practice?'Test data · No live payments':'Live data'}</small>
-    <button type="button" disabled={busy} onClick={changeMode}>{snapshot.practice?'Show live data':'Show test data'}</button>
-  </div>
   return <>
-    {cloneElement(children,{remote:activeRemote})}
+    {cloneElement(children,{remote})}
     <dialog ref={retryDialog} className="apDialog" aria-label="Connection interrupted" onCancel={e=>{e.preventDefault();finishRetry(false)}}>
       <strong>Waiting for confirmation</strong>
       <p>The connection dropped before we could confirm this change. Retry the same request safely, or check the latest records before submitting again.</p>
@@ -304,7 +281,7 @@ export default function Business({role,children}){
     <dialog ref={account} className="apDialog pjAccount" aria-label="Account and security">
       <strong>{snapshot.me.name}</strong>
       <ResetAccess user={snapshot.me} remote={remote} self/>
-      {!snapshot.practice&&<button onClick={()=>{account.current.close();set(null);requireChange(true)}}>Change password</button>}
+      <button onClick={()=>{account.current.close();set(null);requireChange(true)}}>Change password</button>
       {controls}
       <button className="apQuiet" onClick={()=>account.current.close()}>Close</button>
     </dialog>

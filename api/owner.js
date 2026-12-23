@@ -83,9 +83,9 @@ async function onboarding(tx,b){
  await tx`update applepai_ops.salon_owners set challenge=null,ticket_hash=${hash(ticket)},ticket_until=now()+interval '10 minutes',ticket_uid=${data.user.id},ticket_email=${email} where sale=${r.sale}`
  return {ticket}
 }
-async function workspace(tx,b,user){
+export async function workspace(tx,b,user){
  if(b.op!=='load')await tx`select revision from applepai_ops.workspace where singleton for update`
- const [r]=await tx`select o.*,d.body deal,l.body lead,i.body invoice,p.body project from applepai_ops.salon_owners o
+ const [r]=await tx`select o.*,exists(select 1 from applepai_ops.owner_test_checkout ot where ot.sale=o.sale and ot.stage=1) legacy_started,d.body deal,l.body lead,i.body invoice,p.body project from applepai_ops.salon_owners o
  join applepai_ops.records d on d.kind='deals' and d.id=o.sale
  join applepai_ops.records l on l.kind='leads' and l.id=d.body->>'lead'
  join applepai_ops.records i on i.kind='invoices' and i.id=o.sale
@@ -114,7 +114,7 @@ async function workspace(tx,b,user){
   return {profile:r.profile||{salon:r.lead.name,owner:r.lead.owner,phone:r.lead.phone,address:r.lead.area},email:r.email,ownerId:r.owner_id,
     target:purchasedAt?plusWorkdays(businessDate(new Date(purchasedAt))):null,upgrade:r.ui_request?.test===simulated?r.ui_request:null,
     testStage:simulated?attempt.stage:null,simulation:simulated||testOnline,testComplete:simulated,testReview:!!attempt?.review,rates,notifications:r.notifications,readAt:r.read_at,visit:r.visit,salon:r.lead.name,owner:r.lead.owner,id:r.sale,amount:r.invoice.amount,date:r.invoice.date,paid,paidAt:deal.paidAt,review:!!deal.paymentHold,captured:deal.captured,receipts,plan:r.plan,approved:r.approved_at,
-    online:testOnline||enabled(),test:simulated||testOnline||!!r.invoice.testPayment||(!paid&&paymentMode()==='test'),requirements:r.requirements,images:imageUrls(r),status:project?.status,handover,until,free:!!until&&businessDate()<until,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,
+    online:testOnline||enabled(),test:simulated||testOnline||!!r.invoice.testPayment||(!paid&&paymentMode()==='test'),requirements:r.requirements,images:imageUrls(r),status:project?.status||(deal.testPayment&&r.legacy_started?'In progress':undefined),handover,until,free:!!until&&businessDate()<until,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,
     tickets:simulated?attempt.reports:r.tickets.map(t=>{const bug=project?.bugs?.find(x=>x.id===t.bug);return {...t,status:bug?.closedAt?'Resolved':bug?.fixedAt?'Under review':bug?'Assigned':t.paid?'Quote requested':'Reported'}})}
  }
  if(b.op==='profile'){

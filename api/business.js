@@ -1,5 +1,5 @@
 import {snapshotPage} from '../server/snapshot.js'
-import {practiceAction} from '../server/practice.js'
+
 import {claimExpense} from '../server/finance.js'
 import {businessAsset} from '../server/businessAsset.js'
 import {projectAction,handover,bugAction} from '../server/projects.js'
@@ -91,30 +91,9 @@ export default async function business(req,res){
           where j.jobname in ('applepai-monitor','applepai-business-backup','applepai-business-dispatch','applepai-preview-cleanup') order by j.jobname`
         return {backup,jobs}
       }
-      const practice=body.practice===true
-      if(practice && !['load','project','bug','save'].includes(body.op))check(false,403)
-      const canPractice=(practice||['save','project','expense','load','bug'].includes(body.op))&&['Developer','Partner','Distributor'].includes(me.role) &&
-        !!(await sql`select 1 from applepai_ops.practice where name='dashboard-tests' and members->>${me.role}::text=${me.id}`).length
-      if(practice)check(canPractice,403)
+      check(body.practice!==true,409) // Reject stale practice tabs before any write.
       if(body.op==='load'&&body.start){
         await recordSignIn(sql,me.id,claims.session_id)
-      }
-      if(practice){
-        const [test]=await sql`select state from applepai_ops.practice where name='dashboard-tests'`
-        const writing=body.op!=='load'&&!replay
-        if(writing){
-          validate(body)
-          check(key,400)
-          check(version===body.revision,409)
-        }
-        const data=practiceAction(test.state,me,writing?body:{op:'load'})
-        if(writing){
-          check(JSON.stringify(test.state).length<1500000)
-          await sql`update applepai_ops.practice set state=${sql.json(test.state)},updated_at=now() where name='dashboard-tests'`
-          await acknowledge(sql,key,version+1)
-          await log('Test dashboard · '+body.op)
-        }
-        return {revision:version,me,data,practice:true,canPractice,checkoutEnabled:false}
       }
       const needsView=['load','save','inspect','download','project','expense','link','owner','bug'].includes(body.op)
       const prefs=needsView?(await sql`select preferences from applepai_ops.workspace where singleton`)[0].preferences:{}
@@ -125,7 +104,7 @@ export default async function business(req,res){
         :needsView?await readRecords(sql,me):[]
       let db=assemble(rows,prefs)
       const currentView=async actor=>scope(assemble(await readRecords(sql,actor),prefs),actor,prefs)
-      if(replay)return {revision:version,me,canPractice,checkoutEnabled:enabled(),data:scope(db,me,prefs),replayed:true}
+      if(replay)return {revision:version,me,checkoutEnabled:enabled(),data:scope(db,me,prefs),replayed:true}
       async function log(action){
         version++
         await sql`update applepai_ops.workspace set revision=${version} where singleton`
@@ -300,7 +279,7 @@ export default async function business(req,res){
         await sql`update applepai_ops.workspace set preferences=${sql.json(prefs)},revision=${version} where singleton`
         await sql`insert into applepai_ops.audit(revision,actor,action) values(${version},${user.id},${me.role+' '+body.op})`
       }
-      return {revision:version,me,canPractice,checkoutEnabled:enabled(),data:scope(db,me,prefs)}
+      return {revision:version,me,checkoutEnabled:enabled(),data:scope(db,me,prefs)}
     })
     send(200,snapshotPage(result,body))
   }catch(e){

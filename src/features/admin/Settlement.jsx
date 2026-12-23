@@ -6,12 +6,13 @@ import {moneyIN,deliveryStep,steps} from '../ownerPricing'
 import {Segments} from '../ReferralPanel'
 
 
-function Pay({line,name,after}){
+function Pay({line,name,after,test}){
  const {db,remote}=useAdmin()
  const [bank,set]=useState(),[mark,show]=useState(false),[busy,wait]=useState(false),[error,tell]=useState('')
  const [ready,enable]=useState(false)
  const amount=line.available
  async function open(){
+  if(test)return show(true)
   wait(true);tell('')
   try{set((await remote.owner(line.user,'payee')).bank)}catch(e){tell(e.message)}finally{wait(false)}
  }
@@ -20,12 +21,18 @@ function Pay({line,name,after}){
   if(busy)return
   const data=new FormData(e.currentTarget),reference=data.get('reference').trim(),file=data.get('proof')
   if(!reference||!file?.size)return tell('Enter the transfer ID and attach a payment screenshot.')
-  if(!confirm('Confirm the completed transfer of '+moneyIN(amount)+' to '+name+'?'))return
+  if(!confirm(test?'Record a simulated payout only? No funds will move.':'Confirm the completed transfer of '+moneyIN(amount)+' to '+name+'?'))return
   wait(true);tell('')
   try{
+   const next=structuredClone(db)
+   if(test){
+    const mediaId=await remote.upload(file,'payouts')
+    recordTransfer(next,line,amount,'TEST-'+reference,{mediaId,method:'Test'})
+    await remote.save(next)
+    return
+   }
    const current=(await remote.owner(line.user,'payee')).bank
    if(!current||['name','phone','upi'].some(k=>current[k]!==bank[k]))throw Error('Payout details changed. Recheck the recipient before recording this transfer.')
-   const next=structuredClone(db)
    const mediaId=await remote.upload(file,'payouts')
    recordTransfer(next,line,amount,reference,{mediaId,method:'UPI'})
    await remote.save(next)
@@ -40,7 +47,7 @@ function Pay({line,name,after}){
  if(!amount||remote?.practice||!remote?.owner||remote.readOnly)return <small>{line.lockReason||'Review reserved funds in Finance'}</small>
  const query=bank&&new URLSearchParams({pa:bank.upi,pn:bank.name,am:amount.toFixed(2),cu:'INR',tn:'ApplePai payout'}).toString().replaceAll('+','%20')
  return <>
- <button disabled={busy} onClick={open}>Pay {moneyIN(amount)}</button>
+ <button disabled={busy} onClick={open}>{test?'Simulate payout':'Pay'} {moneyIN(amount)}</button>
  {error&&<p role="alert">{error}</p>}
  {bank===null&&<small>Ask the recipient to save payout details first.</small>}
  {bank&&<div className="rfEntry">
@@ -49,11 +56,11 @@ function Pay({line,name,after}){
  {/Android/i.test(navigator.userAgent)&&<a href={'intent://pay?'+query+'#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end'}>Open Google Pay</a>}
  <small>Verify the recipient and transfer status in your bank app. Return here after payment.</small>
  <button onClick={()=>show(true)}>Mark as paid</button>
+ </div>}
  {mark&&<form onSubmit={submit} onChange={e=>{const f=new FormData(e.currentTarget);enable(!!f.get('proof')?.size&&!!f.get('reference')?.trim())}}>
  <label>Transfer screenshot<input type="file" required name="proof" accept="image/png,image/jpeg,image/webp"/></label>
- <label>Transaction ID<input required name="reference" maxLength={120} pattern=".*[^ ].*" /></label>
- {ready&&<button disabled={busy}>Record payment & send message</button>}</form>}
- </div>}
+ <label>Transaction ID<input required name="reference" maxLength={test?115:120} pattern=".*[^ ].*" /></label>
+ {ready&&<button disabled={busy}>{test?'Save test payout only':'Record payment & send message'}</button>}</form>}
  </>
 }
 
@@ -81,11 +88,11 @@ export function Settlement(){
    by(l.role==='Partner'?db.s.partners:db.a.users,l.user)?.name
   rows.push(<article className="rfEntry" key={s.id}>
    <strong>{lead?.name} · {moneyIN(s.approvedTotal??s.price)}</strong>
-   <span>{test?'TEST · ':''}{channelId?labels[channelId]:'Admin'} · {steps[stage]}{stage===5&&!verified?' · Verification pending':''}</span>
+   <span>{test||s.testPayment?'TEST · ':''}{channelId?labels[channelId]:'Admin'} · {steps[stage]}{stage===5&&!verified?' · Verification pending':''}</span>
    {channelId===0&&<small>Admin retains {moneyIN(s.basePrice===38000?6000:10000)} marketing share</small>}
    {!sales&&items.map(l=><div key={l.id} className="rfEntry">
     <b>{l.role} · {nameFor(l)||l.role} · {moneyIN(l.amount)}</b>
-    {l.received>=l.amount?<small>Paid in full</small>:verified?<Pay line={l} name={nameFor(l)||l.role} after={set}/>:<small>Locked until handover verification</small>}
+    {l.received>=l.amount?<small>Paid in full</small>:verified?<Pay test={s.testPayment} line={l} name={nameFor(l)||l.role} after={set}/>:<small>Locked until handover verification</small>}
     {db.a.payouts.filter(x=>x.item===l.id).map(t=><button key={t.id} disabled={!t.mediaId} onClick={async()=>location.assign(await remote.proof(t.mediaId))}>{t.reference} · {moneyIN(t.amount)} · Proof</button>)}
    </div>)}
    {!sales&&!items.length&&<small>No external payment due</small>}

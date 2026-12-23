@@ -142,7 +142,7 @@ export default function ProjectWorkspace({assign,delivery}){
   const [query,search]=useState('')
   const f=Object.fromEntries(params)
   const all=projectIndex(db)
-  const tests=new Map(directory.owners.filter(o=>o.test_at&&o.stage<6).map(o=>[o.sale,o]))
+  const tests=new Map(directory.owners.filter(o=>o.test_at&&o.stage<6&&!db.s.deals.some(s=>s.id===o.sale&&s.testPayment)).map(o=>[o.sale,o]))
   for(const r of all){
     const test=tests.get(r.sale?.id)
     if(!test||r.sale.paidAt||r.sale.captured||r.sale.paymentHold||r.project)continue

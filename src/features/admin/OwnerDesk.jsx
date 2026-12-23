@@ -60,7 +60,7 @@ function Record({o,access=false}){
  {o.profile&&<p>{o.profile.owner} · {o.profile.salon} · {o.profile.address}</p>}
  {o.ui_request&&<b>{o.ui_request.test?'Test · ':''}Upgrade requested · {o.ui_request.name} · {o.ui_request.code} · {moneyIN(o.ui_request.fee)}</b>}
  {o.reports?.map(t=><p key={t.id}>{t.status} · {t.title} · {t.description}</p>)}
- {plan&&<div>{plan.branches} · {plan.years} yr domain · {moneyIN(plan.total??sale.approvedTotal)} · {sale.paidAt?'Paid':o.test_at?'Test purchase · No funds transferred':o.approved_at?'Approved':'Awaiting review'}</div>}
+ {plan&&<div>{plan.branches} · {plan.years} yr domain · {moneyIN(plan.total??sale.approvedTotal)} · {sale.testPayment?'Test purchase · No funds transferred':sale.paidAt?'Paid':o.test_at?'Test purchase · No funds transferred':o.approved_at?'Approved':'Awaiting review'}</div>}
  {plan&&designFor(plan.designCode)&&<div><b>{designFor(plan.designCode).name} · {designFor(plan.designCode).code} · {moneyIN(plan.designFee??0)}</b><DesignLink design={designFor(plan.designCode)}/></div>}
  {outdated&&<strong>Ask the owner to resubmit at current prices before approving.</strong>}
  {o.confirmed_at&&!o.verified_at&&<b>Owner confirmed · Call to verify setup</b>}

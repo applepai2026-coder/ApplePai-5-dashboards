@@ -6,7 +6,7 @@ import {ranges} from './ownerRules'
 import {basePrice,quote,moneyIN,deliveryStep,steps} from './ownerPricing'
 export function Tracking({d}){
  const current=d.testComplete?[0,1,2,3,4,5,5][d.testStage]:deliveryStep(d)
- return <><h2>Delivery tracking</h2>{d.testComplete&&<div className="owNote">Test delivery · No real order or shipment. {d.testStage===6?'Verified by Admin':d.testStage===4?'Setup simulated. Confirm below.':''}</div>}
+ return <><h2>Delivery tracking</h2>{d.paid&&d.test&&<strong>Test order · No funds transferred</strong>}{d.testComplete&&<div className="owNote">Test delivery · No real order or shipment. {d.testStage===6?'Verified by Admin':d.testStage===4?'Setup simulated. Confirm below.':''}</div>}
  <p>Target · {d.target||'Three working days from full payment'}</p>
  {d.review?<strong>Payment under review</strong>:<ol className="owSteps">{steps.map((s,i)=><li key={s} data-on={i<=current} aria-current={i===current?'step':undefined}><span>{i<current?<Check size={16}/>:i+1}</span>{d.testComplete&&i===0?'Test payment received':s}</li>)}</ol>}
  {d.visit&&<div className="owNote">Setup visit · {new Date(d.visit.time).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})} IST<a href={'tel:+91'+d.visit.phone}><Phone size={16}/>{d.visit.name} · {d.visit.phone}</a></div>}</>
