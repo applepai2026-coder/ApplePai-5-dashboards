@@ -12,6 +12,7 @@ export function Tracking({d}){
  {d.visit&&<div className="owNote">Setup visit · {new Date(d.visit.time).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})} IST<a href={'tel:+91'+d.visit.phone}><Phone size={16}/>{d.visit.name} · {d.visit.phone}</a></div>}</>
 }
 export function Purchase({d,save,busy}){
+ const delivered=d.testComplete?d.testStage>=5:!!d.verified
  const [upgrade,showUpgrade]=useState(false)
  const [branches,setBranch]=useState(ranges.slice(0,3).includes(d.plan?.branches)?d.plan.branches:ranges[0])
  const [years,setYear]=useState(d.plan?.years||0)
@@ -25,7 +26,8 @@ export function Purchase({d,save,busy}){
  {upgrade&&(d.testComplete||d.paid)?<>
  <p>{d.testComplete?'Test request · ':''}Choose a new website design for Admin review. No automatic charge or change to your original purchase.</p>
  {d.upgrade&&<strong role="status">Requested · {d.upgrade.name} · {d.upgrade.code}</strong>}
- <DesignPicker value={designCode} upgrade requested={d.upgrade?.code} onSelect={code=>{if(!busy&&confirm('Request '+code+' for Admin review?'))save('upgrade',{code})}}/>
+ {!delivered&&<p className="owNote">Explore designs now. Upgrades unlock when handover is complete.</p>}
+ <DesignPicker value={designCode} upgrade blocked={!delivered||busy} requested={d.upgrade?.code} onSelect={code=>{if(!busy&&confirm('Request '+code+' for Admin review?'))save('upgrade',{code})}}/>
  </>:<>
  {d.test&&<div className="owNote" role="status"><strong>Razorpay · Test mode</strong><span>{d.testReview?'Test payment under review.':d.testComplete?'Test payment successful. Your real invoice remains unpaid.':'No money moves. Use only Razorpay test details.'}</span></div>}
  {d.planState==="Rejected"&&<p role="status">Plan rejected by Admin. Review your choices and submit a new request.</p>}

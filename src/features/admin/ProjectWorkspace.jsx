@@ -48,9 +48,10 @@ function Record({row:r,group,open,assign,openAssigned}){
   const {remote,commit}=useAdmin()
   const p=r.project
   const label=group==='Development'&&r.testStage!=null?'Test · '+['Purchase received','In progress','Development ready','Ready for setup','Awaiting owner','Owner confirmed'][r.testStage]:group==='Delivered'?r.groups.Delivered.at(-1):r.groups[group][0]
-  return <article className="axCard">
+  return <article className="axCard statusProject">
     <Identity row={r} label={label==='New enquiries'?'New enquiry':label}/>
-    <Facts items={[
+    <div className="orderPhase">{group==='Development'?(p?.status||label):label}</div>
+    <details><summary>Project details</summary><Facts items={[
       ['Marketing',ownerOf(r)],['Team',r.team?.name],['Developer',devOf(r)],
       ['Meeting',r.meeting&&dateText(r.meeting.date)+' · '+r.meeting.time],
       ['Deadline',group==='Development'&&p?.due?dateText(p.due):null],
@@ -60,7 +61,7 @@ function Record({row:r,group,open,assign,openAssigned}){
       ['Milestones',group==='Development'&&p?.steps?.length?p.steps.filter(t=>t.done).length+' of '+p.steps.length:null],
       ['Customer',r.sale?.status==='Approved'?(r.sale.paidAt?'Paid':r.sale.captured?'Confirm receipt':'Awaiting payment')+' · '+money(r.sale.approvedTotal ?? r.sale.price):null],
       ['Reason',r.lead.rejection||r.sale?.reason||r.enquiry?.reason]
-    ]}/>
+    ]}/></details>
     <div className="axButtons">
       {group==='Sales'&&<SaleActions row={r} openAssigned={openAssigned}/>}
       {group==='Development'&&p?.selfDevelopment&&canDevelop(r.sale)&&<>

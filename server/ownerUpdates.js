@@ -22,7 +22,7 @@ export async function saleAlert(sql,sale,message){
  const admins=rows.filter(r=>r.kind==='users').map(r=>r.id)
  const distributor=rows.find(r=>r.kind==='teams')?.body.distributor
  const name=rows.find(r=>r.kind==='leads')?.body.name||sale.id
- for(const recipient of new Set([...admins,sale.partner,distributor].filter(Boolean))){
+ for(const recipient of new Set([...admins,sale.partner,distributor,sale.upstream].filter(Boolean))){
   const id=randomUUID()
   const item={id,recipient,sale:sale.id,date:businessDate(),at:new Date().toISOString(),page:'Notifications',text:name+' · '+message}
   await sql`insert into applepai_ops.records(kind,id,body,position) values('alerts',${id},${sql.json(item)},-1)`

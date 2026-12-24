@@ -1,3 +1,4 @@
+import {SaleProgress} from './SaleProgress'
 import {BriefProvider} from './ProjectBrief'
 import './ownerDesk.css'
 import {assemblePages,knownParts,projectBase} from './businessSnapshot'
@@ -216,6 +217,7 @@ export default function Business({role,children}){
     bug:args=>request({...args,op:'bug',revision:snapshot.revision,requestId:crypto.randomUUID()}),
     expense:args=>request({...args,op:'expense'}),
     project:args=>request({...args,base:projectBase(snapshot.data,args.action,args.id),op:'project',revision:snapshot.revision,requestId:crypto.randomUUID()}),
+    salesIndex:()=>request({op:'owner',id:'directory',action:'salesIndex'},true),
     briefIndex:()=>request({op:'owner',id:'directory',action:'briefIndex'},true),
     network:()=>request({op:'owner',action:'network',id:'network'},true),
     deliveries:()=>request({op:'owner',id:'directory',action:'deliveries'},true),
@@ -274,7 +276,7 @@ export default function Business({role,children}){
   </AccessScreen>
   if(inspection)return <InspectDashboard inspection={inspection} exit={()=>{inspect(null);refresh()}}/>
   return <>
-    <BriefProvider remote={remote}>{cloneElement(children,{remote})}</BriefProvider>
+    <SaleProgress key={snapshot.me.id} remote={remote}><BriefProvider remote={remote}>{cloneElement(children,{remote})}</BriefProvider></SaleProgress>
     {['Partner','Distributor','Developer'].includes(role)&&<PayoutWelcome key={snapshot.me.id} remote={remote}/>}
     <dialog ref={retryDialog} className="apDialog" aria-label="Connection interrupted" onCancel={e=>{e.preventDefault();finishRetry(false)}}>
       <strong>Waiting for confirmation</strong>

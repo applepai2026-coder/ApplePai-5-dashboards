@@ -36,7 +36,7 @@ export function Progress({ p }) {
 import {BuildActions} from '../ProjectBrief'
 export function ProjectCard({ remote, p, accept, shortcut, adminPhone }) {
   return (
-    <article className="dvBox">
+    <article className="dvBox statusProject">
       <div className="dvLine">
         <div className="dvLine">
           <Emblem p={p} />
@@ -47,7 +47,8 @@ export function ProjectCard({ remote, p, accept, shortcut, adminPhone }) {
       <h3>
         <Link to={path(p)}>{p.name}</Link>
       </h3>
-      <p>{p.scope}</p>
+      <div className="orderPhase">{p.workLock||p.status} · Due {dateText(p.due)}</div>
+      <details><summary>Project details</summary><p>{p.scope}</p>{p.instructions&&<p>{p.instructions}</p>}<p>{p.city} · {p.branches} branches</p></details>
       <div className="dvLine dvContacts">
         <Link className="dvLink" to={path(p,'Requirements')}>Requirements</Link>
         <a className="dvBtn" href={adminPhone?'tel:+91'+adminPhone:'mailto:applepai2026@gmail.com?subject='+encodeURIComponent(p.id)}>Contact Admin</a>

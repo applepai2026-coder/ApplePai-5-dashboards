@@ -55,6 +55,11 @@ async function onboarding(tx,b){
    if(r.referred_by)await createReferral(tx,r,profile)
    await tx`update applepai_ops.salon_owners set profile=${tx.json(profile)} where sale=${r.sale}`
   }
+  if(!r.owner_id){
+   const [sale]=await tx`select body from applepai_ops.records where kind='deals' and id=${r.sale}`
+   check(sale?.body?.status==='Approved',409)
+   await saleAlert(tx,sale.body,'Salon owner registered · Follow up about the purchase')
+  }
   const {error}=await auth(true).admin.updateUserById(user.id,{password:b.password})
   check(!error,422)
   await tx`update applepai_ops.salon_owners set owner_id=${user.id},email=ticket_email,registered_at=coalesce(registered_at,now()),nonce=gen_random_uuid(),ticket_hash=null,ticket_uid=null,ticket_email=null,challenge=null where sale=${r.sale}`
@@ -137,6 +142,7 @@ export async function workspace(tx,b,user){
   const profile=profileOf(b)
   await tx`update applepai_ops.salon_owners set profile=${tx.json(profile)} where sale=${r.sale}`
  }else if(b.op==='upgrade'){
+  check(simulated?!!attempt.accepted_at:paid&&!!r.verified_at&&!!deal.handoverVerified,409)
   const design=designFor(b.code)
   check((paid||simulated)&&r.plan&&typeof b.code==='string'&&design&&design!==designFor(r.plan.designCode)&&!deal.paymentHold,409)
   const request={code:design.code,name:design.name,fee:design.fee,test:simulated,at:new Date().toISOString()}

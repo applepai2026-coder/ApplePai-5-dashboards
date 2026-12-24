@@ -1,3 +1,4 @@
+import {phase} from '../src/features/saleStatus.js'
 import {randomUUID} from 'node:crypto'
 import {businessDate,allocation} from '../src/features/projectRules.js'
 import {CRM} from '../src/features/business.js'
@@ -55,19 +56,22 @@ export async function createReferral(tx,r,profile){
 
 export async function referrals(sql,id,owner=false){
  const result=await sql`select o.sale,coalesce(o.profile->>'salon',l.body->>'name') salon,
+  o.verified_at,o.setup_at,o.confirmed_at,o.visit,d.body deal,proj.body->>'status' development,t.stage,
   parent.profile->>'salon' sponsor,o.registered_at,d.body->>'paidAt' paid_at,d.body->>'handoverVerified' verified,
   d.body->>'planConfirmed' approved,p.body payment,t.paid_at as simulated
   from applepai_ops.salon_owners o join applepai_ops.salon_owners parent on o.referred_by=parent.sale
   join applepai_ops.records d on d.kind='deals' and d.id=o.sale
   join applepai_ops.records l on l.kind='leads' and l.id=d.body->>'lead'
   join applepai_ops.records p on p.kind='payments' and p.body->>'sale'=o.sale
+  left join applepai_ops.records proj on proj.kind='projects' and proj.body->>'sale'=o.sale
   left join applepai_ops.owner_test_checkout t on t.sale=o.sale and not t.review
   where o.registered_at is not null and d.body->>'status'='Approved'
    and (case when ${owner}::boolean then o.referred_by else d.body->>'upstream' end)=${id}
   order by o.registered_at desc`
  return result.map(r=>{
   const p=r.payment,amount=owner?p.partnerAmount:p.amount,received=owner?p.partnerPaid:p.paid
-  return {id:r.sale,salon:r.salon,sponsor:r.sponsor,amount:r.approved==='true'?amount:null,received,
-    test:!!r.simulated,verified:r.verified==='true',status:received>=amount&&amount>0?2:r.paid_at||r.simulated?1:0}
+  const stage=r.simulated&&!r.paid_at&&!r.deal.paymentHold?['Purchased','Under development','Development ready','Ready for setup','Out for setup','Awaiting verification','Handover complete'][r.stage]:phase(r.deal,{status:r.development},r)
+  return {id:r.sale,stage,paidAt:r.paid_at||r.simulated,verifiedAt:r.verified_at,hold:!!r.deal.paymentHold,salon:r.salon,sponsor:r.sponsor,amount:r.approved==='true'?amount:null,received,
+    test:!!r.simulated||!!r.deal.testPayment,verified:r.verified==='true',status:received>=amount&&amount>0?2:r.paid_at||r.simulated?1:0}
  })
 }

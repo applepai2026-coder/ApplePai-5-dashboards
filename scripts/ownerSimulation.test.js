@@ -117,6 +117,7 @@ test('Owner checkout uses approved total, records test capture once and posts a 
  assert.equal(await step(),4)
  assert.equal((await owner('activation')).url,original)
  await assert.rejects(owner('activation'))
+ await assert.rejects(workspace(sql,{op:'upgrade',code:'SG1002'},user),{status:409})
  await owner('handover')
  await assert.rejects(owner('handover'))
  assert.equal((await sql`select body from applepai_ops.records where kind='deals'`)[0].body.handoverVerified,true)

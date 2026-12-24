@@ -59,6 +59,8 @@ test('Owner referrals bind to seller, stay private and settle only after verifie
  const db=structuredClone(assemble(rows,{}))
  await assert.rejects(sellerPortal(sql,actor,review,db,rows,async()=>{}))
  await sellerPortal(sql,actor,{id:'child',action:'approve',plan,requestKey:db.s.deals.find(s=>s.id==='child').requestKey},db,rows,async()=>{})
+ const index=await sellerPortal(sql,actor,{id:'directory',action:'salesIndex'},db,rows,async()=>{})
+ assert.ok(index.items.some(x=>x.id==='child'&&x.registered))
  assert.equal((await referrals(sql,'s',true))[0].amount,4000)
  assert.equal((await referrals(sql,'partner'))[0].amount,2000)
  assert.equal((await referrals(sql,'other')).length,0)

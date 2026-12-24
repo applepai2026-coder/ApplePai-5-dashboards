@@ -1,7 +1,7 @@
 import {Requirements} from './ProjectBrief'
 import {downloadReceipt} from './receipt'
 import ReferralPanel from './ReferralPanel'
-import {Shield,Briefcase,Users,Globe,Gift,Home,ShoppingBag,ClipboardList,Truck,LifeBuoy,User} from 'lucide-react'
+import {Eye,EyeOff,Shield,Briefcase,Users,Globe,Gift,Home,ShoppingBag,ClipboardList,Truck,LifeBuoy,User} from 'lucide-react'
 import {Purchase,Tracking,OwnerHero,Inbox} from './OwnerExperience'
 import {useState,useEffect} from 'react'
 import {createClient} from '@supabase/supabase-js'
@@ -30,6 +30,13 @@ function invitation(text){
  return u.hash.slice(1).split('/')[0]
 }
 const titles={login:'Welcome back',validate:'Register as salon owner',send:'Verify your email',verify:'Enter your email code',password:'Create a password'}
+function PasswordField({login}){
+ const [visible,show]=useState(false)
+ return <div className="owSecret"><label htmlFor="owner-password">Password</label>
+ <div><input id="owner-password" type={visible?'text':'password'} required name="password" autoComplete={login?'current-password':'new-password'}/>
+ <button type="button" aria-label={visible?'Hide password':'Show password'} aria-pressed={visible} onClick={()=>show(!visible)}>{visible?<EyeOff size={20}/>:<Eye size={20}/>}</button></div>
+ {!login&&<small>At least 8 characters with a letter, number and special character.</small>}</div>
+}
 function Access({login}){
  const [step,next]=useState(location.hash?'validate':'login'),[reset,recover]=useState(false)
  const [link,setLink]=useState(location.hash?location.href:''),[email,setEmail]=useState(''),[ticket,setTicket]=useState('')
@@ -75,7 +82,7 @@ function Access({login}){
  <label>UPI ID<input name="upi" placeholder="name@bank"/></label>
  <label>GPay / PhonePe mobile<input name="bankPhone" pattern="[6-9][0-9]{9}"/></label>
  <small>You can also set these up later in Refer & Earn.</small></details></>}
- {['password','login'].includes(step)&&<label>Password<input type="password" required name="password" autoComplete={step==='login'?'current-password':'new-password'}/>{step==='password'&&<small>At least 8 characters with a letter, number and special character.</small>}</label>}
+ {['password','login'].includes(step)&&<PasswordField login={step==='login'}/>}
  <button className="owPrimary" disabled={busy}>{busy?'Please wait…':({login:'Log in',validate:'Register',send:'Send email code',verify:'Verify code',password:'Save password'})[step]}<ArrowRight size={17}/></button>
  </form>
  <div role="alert">{error}</div>

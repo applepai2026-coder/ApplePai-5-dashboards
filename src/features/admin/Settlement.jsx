@@ -1,3 +1,5 @@
+import {MonthTotal} from '../SaleProgress'
+import {saleKind,balance} from '../saleStatus'
 import {useRef,useState} from 'react'
 import {appUrl} from '../../pwa'
 import {useAdmin} from './ui'
@@ -140,26 +142,32 @@ export function Settlement(){
  const edit=useProjectEditor(true)
  const sales=page==='sells',lines=ledger(db)
  const owners=new Map(directory.owners.map(o=>[o.sale,o]))
- const labels=['All','Distributors','Partners','Owners']
+ const labels=['Partners','Owners','Distributors','Self']
+ const [month,changeMonth]=useState('')
+ const groups=[0,0,0,0]
+ let total=0
  const rows=[],counts=[0,0]
  for(const s of db.s.deals){
   const o=owners.get(s.id)
   const test=!s.paidAt&&!!o?.test_at&&!s.captured
   if(s.status!=='Approved'||(!s.paidAt&&!test)||s.paymentHold)continue
-  const channelId=s.referrer?3:s.marketing==='admin'||s.partner==='admin'?0:s.marketing==='distributor'?1:2
-  if(sales&&channel&&channel!==channelId)continue
+  const channelId=labels.indexOf(saleKind(s,'Admin',remote?.me.id||'admin'))
+  groups[channelId]++
+  if(sales&&channel!==channelId)continue
+  if(!sales&&month&&!String(s.paidAt||'').startsWith(month))continue
   const p=db.d.projects.find(x=>x.sale===s.id),payment=db.s.payments.find(x=>x.sale===s.id)
   const items=lines.filter(x=>x.role==='Developer'?x.source===p?.id:x.source===payment?.id)
   const verified=test?o.stage===6:s.ownerRequired?!!s.handoverVerified:!!p?.handover
   const settled=verified&&items.every(l=>l.received>=l.amount)
   if(sales)counts[Number(verified)]++
   if(!sales&&test||!!tab!==(sales?verified:settled))continue
+  if(!sales)total+=items.reduce((n,l)=>n+(tab?l.received:balance(l.amount,l.received)),0)
   const stage=test?Math.min(o.stage,5):deliveryStep({paid:true,setupReadyAt:s.setupReadyAt,status:p?.status,handover:p?.handover,visit:o?.visit,setup:o?.setup_at,confirmed:o?.confirmed_at})
   const lead=by(db.s.leads,s.lead)
   const nameFor=l=>l.role==='Owner'?owners.get(s.referrer)?.profile?.owner||by(db.s.leads,by(db.s.deals,s.referrer)?.lead)?.owner:
    by(l.role==='Partner'?db.s.partners:db.a.users,l.user)?.name
   if(sales){
-   rows.push(<SaleCard key={s.id} edit={edit} {...{s,o,p,lead,stage,test,verified,items,nameFor}} channel={channelId?labels[channelId]:'Admin'}/>)
+   rows.push(<SaleCard key={s.id} edit={edit} {...{s,o,p,lead,stage,test,verified,items,nameFor}} channel={labels[channelId]}/>)
    continue
   }
   rows.push(<article className="rfEntry apSale" key={s.id}>
@@ -167,8 +175,8 @@ export function Settlement(){
    <div><small>{s.testPayment?'Simulated':'Owner paid'}</small><strong>{moneyIN(s.approvedTotal??s.price)}</strong></div></div>
    <div className="apPeople"><div><span>{o?.profile?.owner||lead?.owner}</span><b>{verified?'Handed over':p?.status||'Awaiting assignment'}</b></div>
    <div><span>Outstanding</span><b>{moneyIN(items.reduce((n,l)=>n+Math.max(0,l.amount-l.received),0))}</b></div></div>
-   <span>{test||s.testPayment?'TEST · ':''}{channelId?labels[channelId]:'Admin'} · {steps[stage]}{stage===5&&!verified?' · Verification pending':''}</span>
-   {channelId===0&&<small>Admin retains {moneyIN(s.basePrice===38000?6000:10000)} marketing share</small>}
+   <span>{test||s.testPayment?'TEST · ':''}{labels[channelId]} · {steps[stage]}{stage===5&&!verified?' · Verification pending':''}</span>
+   {channelId===3&&<small>Admin retains {moneyIN(s.basePrice===38000?6000:10000)} marketing share</small>}
    {!sales&&items.map(l=><div key={l.id} className="rfEntry">
     <b>{l.role} · {nameFor(l)||l.role} · {moneyIN(l.amount)}</b>
     {l.received>=l.amount?<small>Paid in full</small>:verified?<Pay test={s.testPayment} line={l} name={nameFor(l)||l.role} after={set}/>:<small>Locked until handover verification</small>}
@@ -181,8 +189,9 @@ export function Settlement(){
  return <div className="rfPanel">
  {message&&<div className="rfEntry" role="status"><a href={message.url}>Open WhatsApp message</a>
  {navigator.canShare?.({files:[message.file]})&&<button onClick={()=>navigator.share({text:message.text,files:[message.file]}).catch(()=>{})}>Share screenshot and message</button>}</div>}
- {sales&&<Segments options={labels} selected={channel} choose={filter}/>}
+ {sales&&<Segments options={labels.map((label,i)=>label+' · '+groups[i])} selected={channel} choose={filter}/>}
  <Segments options={sales?['Running · '+counts[0],'Completed · '+counts[1]]:['Pending','Paid']} selected={tab} choose={select}/>
+ {!sales&&<MonthTotal {...{month,amount:total,count:rows.length}} change={changeMonth} label={tab?'Paid to associates':'Outstanding · Includes locked shares'}/>}
  {!sales&&<small>Payouts unlock at handover. Test orders allow simulation only.</small>}
  {rows.length?rows:<p>No matching projects.</p>}
  </div>

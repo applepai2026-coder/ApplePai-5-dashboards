@@ -46,6 +46,8 @@ function Panel({remote,owner,api}){
  <Segments options={['Registered · No purchase','Purchased · Pending','Paid projects']} selected={tab} choose={select}/>
  {!list.length&&<p>No referrals in this view.</p>}
  {list.map(x=><article className="rfEntry" key={x.id}><strong>{x.salon}</strong>
+ <b className="orderPhase">{x.stage}</b>
+ <details><summary>Project details</summary><p>{x.paidAt?'Purchased · '+String(x.paidAt).slice(0,10):'Awaiting purchase'}</p><p>Received · {moneyIN(x.received||0)}</p></details>
  {!owner&&<small>Referred by {x.sponsor}</small>}
  <span>{(x.test?'TEST · No transfer · ':'')+(tab===2?'Paid '+moneyIN(x.received):x.amount?moneyIN(x.amount-x.received)+(x.verified?' pending':' · Awaiting verified handover'):'Awaiting plan approval')}</span></article>)}
  </>}

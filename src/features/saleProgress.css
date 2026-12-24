@@ -1,0 +1,25 @@
+.dsQuick,.saleFollow,.monthlyBalance{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dsQuick .dsReady[aria-pressed=true]{outline:2px solid var(--accent,#6744ee)}
+:is(.desk,.partner) .dsPortfolio .dsBetween.dsHead{flex-wrap:wrap}
+.saleFollow{width:100%;font-size:14px;color:var(--accent,#7353ea)}
+.saleFollow strong{margin-right:auto}
+.saleFollow a{display:inline-grid;place-items:center;min-width:42px;min-height:42px;border-radius:14px;background:#8461f91a;color:inherit}
+.saleFollow a:first-of-type{color:#089978;background:#09aa7917}
+.statusProject,.monthlyBalance,.dsQuick{min-width:0;overflow-wrap:anywhere}
+.statusProject .orderPhase,.rfEntry .orderPhase{display:flex;align-items:center;gap:9px;font-weight:700;font-size:14px;line-height:1.45;padding:11px 14px;background:#8058ff12;border-radius:13px}
+.orderPhase:before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent,#7954f4);box-shadow:0 0 0 4px #8058ff18}
+.statusProject>details{border-block:1px solid var(--edge,#8883ab30);padding:3px 0}
+.statusProject>details>summary{cursor:pointer;font-weight:650;line-height:1.5;font-size:14px;padding:11px 2px}
+.statusProject>details[open]{padding-bottom:12px}
+.statusProject>details>small{display:block;margin:5px 0}
+.monthlyBalance{justify-content:space-between;padding:20px;gap:16px;background:linear-gradient(120deg,#36218a,#613bda 70%,#7656ec);border-radius:20px;color:white;box-shadow:0 8px 18px #38138c12}
+.monthlyBalance>div,.monthlyBalance label{display:grid;gap:5px;font-size:13px;color:white}
+.monthlyBalance>div>strong{font-size:clamp(24px,4vw,32px);letter-spacing:-.03em;color:white}
+.monthlyBalance>div :is(small,span){font-size:13px;color:#f2efff}
+.monthlyBalance>div>label input[type=month],.monthlyBalance>div>button{width:auto;max-width:100%;min-height:40px;padding:8px 12px;background:white;color:#392783;border:0;border-radius:10px;font:inherit;color-scheme:light}
+@media(max-width:760px){
+ .dsQuick{width:100%;display:grid;grid-template-columns:1.45fr 1fr 1.1fr;gap:4px}
+ :is(.desk,.partner) .dsQuick .dsReady{width:100%;min-width:0;justify-content:center;padding:6px 3px;font-size:12px;white-space:normal;gap:3px}
+ :is(.desk,.partner) .dsQuick .dsReady b{padding:2px 5px}
+ .monthlyBalance{padding:16px}
+}

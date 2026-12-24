@@ -1,3 +1,5 @@
+import {MonthTotal,useProgress} from '../SaleProgress'
+import {balance} from '../saleStatus'
 import ProjectBatch from '../ProjectBatch'
 import {periodOffset} from '../tabOffsets'
 import {useState,useEffect,useRef,useCallback} from 'react'
@@ -83,22 +85,28 @@ function visitNotes({visit}){
 }
 function Card({r,act,remote,db,partner}){
  const {lead:l,status,rep,team,sale,payment:p,meeting,bucket:k,stage}=r
+ const current=useProgress().byId.get(sale?.id)
  const location=[l.area,l.city].filter(Boolean).join(', ')||l.address
  const map=/^https:\/\/(?:maps\.app\.goo\.gl|(?:www\.|maps\.)?google\.com|goo\.gl)\//i.test(l.map)?l.map:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([l.name,location,l.address].filter(Boolean).join(' '))
  const own=partner||!rep
  const needsStart=partner&&['Assigned','Accepted'].includes(r.task?.status)
  const action=(mode,label,primary=false)=><button className={'dBtn '+(primary?'primaryD':'')} onClick={()=>act(mode,r)}>{label}</button>
- return <article className="dsCard">
+ return <article className="dsCard statusProject">
  <div className="dsBetween"><h3>{l.name}</h3><span className="dsBadge">{status}</span></div>
+  {current&&<div className="orderPhase">{sale.testPayment?'Test · ':''}{current.stage}</div>}
  <div className="dsBetween"><div>{l.owner}<small>{l.phone}</small></div><Contacts person={l}/></div>
  <div className="dsBetween dsLocation"><a className="dsMap" href={map} target="_blank" rel="noreferrer"><MapPin size={15}/>{location||'Map location'} <ArrowUpRight size={14}/></a>
  {partner?<button className="dBtn" onClick={()=>partner.details(r)}>Salon details</button>:act&&<button className="dBtn" onClick={()=>act('details',r)}>Salon details</button>}
  </div>
  {!partner&&rep&&<strong className="dsBy">{rep.name} · {team?.name}</strong>}
  {meeting&&<small>Meeting · {meeting.date} · {meeting.time}</small>}
+ <details><summary>Project details</summary>
+ <small>{l.address||location} · {l.branches||1} branch(es)</small>
+ {sale?.paidAt&&<small>Purchased · {String(sale.paidAt).slice(0,10)}</small>}
  {visitNotes(r)}
  {l.rejectedAt&&<small>{l.rejection}</small>}
  {partner&&r.task&&<small>Due · {r.task.date} · {r.task.priority} priority</small>}
+ </details>
  {partner&&p&&(sale?.captured||sale?.paidAt)&&<div className="dsSplit">{sale.paidAt&&!p.lockReason?<div className="dsBetween"><b>Pending {money(Math.max(0,p.partnerEligible-p.partnerPaid))}</b><b>Paid {money(p.partnerPaid)}</b></div>:p.lockReason||'Awaiting payment confirmation'}</div>}
  {!partner&&p&&(sale?.captured||sale?.paidAt)&&<div className="dsSplit">{[[db.profile.name||'You',p.amount,p.paid],...(rep?[[rep.name,p.partnerAmount,p.partnerPaid]]:[])].map(([name,total,n],i)=><div className="dsBetween" key={i}><span>{name}</span><b>{n>=total?'Paid '+money(n):p.lockReason?'Locked '+money(total-n):'Pending '+money(total-n)}</b></div>)}
  {p.lockReason?<small>{p.lockReason}</small>:!sale.paidAt&&<small>Awaiting Admin payment confirmation</small>}</div>}
@@ -126,6 +134,17 @@ export function Cards({rows,act,...props}){
 
 const prompts={details:'Salon details',create:'Add new project',partner:'Assign to partner',meeting:'Schedule meeting',stage:'Mark visited',reject:'Reject project',quote:'Ready for payment'}
 const subnames={1:['Partner assigned','Self assigned'],2:['Partner projects','Self projects'],3:['Partner projects','Self projects'],4:['Partner completed','Self completed'],5:['Partner paid','Self paid'],6:['Partner rejected','Self rejected']}
+function ReferralCards({rows}){
+ return rows.length?<ProjectBatch rows={rows} className="dsGrid">{x=><article key={x.id} className="dsCard statusProject">
+ <div className="dsBetween"><h3>{x.salon}</h3><span className="dsBadge">{x.status===2?'Paid':'Pending'}</span></div>
+ <div className="orderPhase">{x.test?'Test · ':''}{x.stage}</div>
+ <strong>Outstanding · {money(balance(x.amount,x.received))}</strong>
+ <details><summary>Project details</summary><small>Referred by {x.sponsor} · {String(x.paidAt).slice(0,10)}</small>
+ <small>Your share {money(x.amount||0)} · Paid {money(x.received||0)}</small></details>
+ </article>}</ProjectBatch>:<div className="dsEmpty">No projects in this view</div>
+}
+const repDue=r=>balance(r.payment?.partnerAmount,r.payment?.partnerPaid)
+const distDue=r=>balance(r.payment?.amount,r.payment?.paid)
 export function SalesPortfolio({overview=false,create=false,db,remote,go,partner}){
  const offset=partner?1:0,order=(overview?homeOrder:projectOrder).slice(offset)
  const group=row=>overview?homeBucket(row.bucket):row.bucket
@@ -135,10 +154,31 @@ export function SalesPortfolio({overview=false,create=false,db,remote,go,partner
  const all=portfolio(db,!!partner)
  const rows=overview?inPeriod(all,period):all
  const ready=rows.filter(r=>r.bucket===3)
- const visible=rows.filter(r=>group(r)===bucket)
+ const {owners,byId}=useProgress()
+ const [view,show]=useState(''),[channel,choose]=useState(0),[month,change]=useState('')
+ const purchased=all.filter(r=>r.sale?.paidAt&&r.sale.status==='Approved'&&!r.sale.paymentHold&&!r.sale.referrer)
+ const referred=owners.filter(o=>o.status>0&&!o.hold)
+ const pending=purchased.filter(r=>(r.sale.handoverVerified||byId.get(r.sale.id)?.verifiedAt)&&(repDue(r)+(partner?0:distDue(r)))>0)
+ const outstanding=referred.filter(o=>o.verified&&balance(o.amount,o.received)>0)
+ const channels=partner?['Owners','Self']:['Partners','Owners','Self']
+ function grouped(name,page){
+   if(name==='Owners')return page==='Pending'?outstanding:referred
+   return (page==='Pending'?pending:purchased).filter(r=>name==='Self'?(partner||!r.rep):!!r.rep)
+ }
+ function shortcut(page){
+   show(page);choose(Math.max(0,channels.findIndex(n=>grouped(n,page).length)));find('')
+   requestAnimationFrame(()=>section.current?.scrollIntoView({block:'start'}))
+ }
+ const completed=all.filter(r=>r.bucket===4&&!r.sale.referrer&&String(r.sale.paidAt||'').startsWith(month))
+ const upstream=referred.filter(o=>o.status===1&&String(o.paidAt).startsWith(month))
+ const visible=bucket===4?completed:rows.filter(r=>group(r)===bucket)
+ const ownerView=partner&&bucket===4&&!side
+ const selected=visible.filter(r=>partner||+!r.rep===side)
+ const ownTotal=ownerView?upstream.reduce((n,x)=>n+balance(x.amount,x.received),0):selected.reduce((n,r)=>n+(partner?repDue(r):distDue(r)),0)
+ const teamTotal=partner?0:selected.reduce((n,r)=>n+repDue(r),0)
  const matches=visible.filter(r=>(partner||!bucket||+!r.rep===side)&&[r.lead.name,r.lead.owner,r.lead.phone,r.lead.area,r.lead.city,partner?null:r.rep?.name].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
  function jump(k,list=rows,own){
-  pick(k);find('');select(own===undefined?+!list.some(r=>group(r)===k&&r.rep):+own)
+  show('');pick(k);find('');select(own===undefined?+!list.some(r=>group(r)===k&&r.rep):+own)
   requestAnimationFrame(()=>section.current?.scrollIntoView({block:'start',behavior:reduce?'instant':'smooth'}))
  }
  async function run(mode,row,data={}){
@@ -175,19 +215,30 @@ export function SalesPortfolio({overview=false,create=false,db,remote,go,partner
  const mode=dialog?.mode,partners=db.partners.filter(p=>p.status==='Active')
  return <div className="dsPortfolio">
  {overview&&<>
- <div className="dsBetween dsHead"><h1>{partner?'Home':'Overview'}</h1><button className="dsReady" onClick={()=>jump(3)}>Ready projects <b>{ready.length}</b><ChevronRight size={14}/></button></div>
+ <div className="dsBetween dsHead"><h1>{partner?'Home':'Overview'}</h1><div className="dsQuick">
+ <button className="dsReady" onClick={()=>jump(3)}>Ready projects <b>{ready.length}</b></button>
+ <button className="dsReady" aria-pressed={view==='Sales'} onClick={()=>shortcut('Sales')}>Sales <b>{purchased.length+referred.length}</b></button>
+ <button className="dsReady" aria-pressed={view==='Pending'} onClick={()=>shortcut('Pending')}>Pending <b>{pending.length+outstanding.length}</b></button></div></div>
  <Period value={period} set={v=>{set(v);select(0)}}/>
  <Summary personal={partner?.statement(period)} rows={rows} period={period} onSelect={k=>jump(k)}/>
  </>}
  <section ref={section} className="dsQueue">
+ {view?<><div className="dsBetween"><h2>{view}</h2><button className="dBtn" onClick={()=>show('')}>Back to projects</button></div>
+ <div className="dsTabStack"><Tabs value={channel} onChange={choose} options={channels.map(n=>n+' · '+grouped(n,view).length)}/></div>
+ {channels[channel]==='Owners'?<ReferralCards rows={grouped('Owners',view)}/>:<Cards key={view+channel} rows={grouped(channels[channel],view)} act={act} {...{db,remote,partner}}/>}
+ </>:<>
  <div className="dsBetween"><h2>{overview?'Projects':'Project status'}</h2>{partner?<button className="dBtn" onClick={()=>go('Opportunities')}>My sales</button>:<button className="dBtn primaryD" onClick={()=>act('create')}><Plus size={16}/>Add new project</button>}</div>
  <div className="dsTabStack">
- <Tabs value={order.indexOf(bucket)} options={order.map(i=>buckets[i]+' · '+rows.filter(r=>group(r)===i).length)} onChange={k=>jump(order[k])}/>
+ <Tabs value={order.indexOf(bucket)} options={order.map(i=>buckets[i]+' · '+(i===4?completed.length+(partner?upstream.length:0):rows.filter(r=>group(r)===i).length))} onChange={k=>jump(order[k])}/>
+ {partner&&bucket===4&&<div className="dsSub"><Tabs value={side} onChange={select} options={['Owners · '+upstream.length,'Self · '+completed.length]}/></div>}
  {!partner&&bucket>0&&<div className="dsSub"><Tabs value={side} onChange={select} options={(subnames[bucket]||subnames[2]).map((s,i)=>s+' · '+visible.filter(r=>+!r.rep===i).length)}/></div>}
  </div>
- <input type="search" aria-label="Find project" placeholder={partner?"Search salon, owner, mobile or area":"Search salon, owner, mobile or partner"} value={query} onChange={e=>find(e.target.value)}/>
+ {bucket===4&&<MonthTotal month={month} change={change} label="Outstanding commissions" amount={ownTotal+teamTotal} count={ownerView?upstream.length:selected.length}>
+ {!partner&&!side&&<span>You {money(ownTotal)} · Partners {money(teamTotal)}</span>}</MonthTotal>}
+ <input type="search" aria-label="Find project"  placeholder={partner?"Search salon, owner, mobile or area":"Search salon, owner, mobile or partner"} value={query} onChange={e=>find(e.target.value)}/>
  {error&&!dialog&&<p role="alert">{error}</p>}
- <div inert={busy||undefined}><Cards key={JSON.stringify([bucket,side,query])} rows={matches} act={act} {...{db,remote,partner}}/></div>
+ {ownerView?<ReferralCards rows={upstream.filter(o=>[o.salon,o.sponsor].join(' ').toLowerCase().includes(query.trim().toLowerCase()))}/>:<div inert={busy||undefined}><Cards key={JSON.stringify([bucket,side,query])} rows={matches} act={act} {...{db,remote,partner}}/></div>}
+ </>}
  </section>
  <dialog className="apDialog" ref={ref} onClose={()=>open(null)} onCancel={e=>busy&&e.preventDefault()} aria-label={prompts[mode]}>
  {mode==='details'?<div className="pjForm"><strong>{dialog.row.lead.name}</strong>

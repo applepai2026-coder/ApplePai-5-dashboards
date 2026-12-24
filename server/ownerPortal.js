@@ -1,3 +1,4 @@
+import {phase} from '../src/features/saleStatus.js'
 import {answers,domains,makeBrief} from './brief.js'
 import {activeBuild,roles} from '../src/features/briefFields.js'
 import {setupDetails,protectSetup} from './setup.js'
@@ -107,6 +108,18 @@ export async function sellerPortal(sql,me,body,db,rows,log){
    where exists(select 1 from applepai_ops.records d where d.kind='deals' and d.id=o.sale and d.body->>'status'='Approved')
    order by coalesce(activity_at,registered_at) desc nulls last`
   return {owners,rates}
+ }
+ if(action==='salesIndex'){
+  check(['Admin','Distributor','Partner'].includes(me.role),403)
+  const teams=new Set(db.s.teams.filter(t=>t.distributor===me.id).map(t=>t.id))
+  const deals=new Map(db.s.deals.filter(s=>s.status==='Approved'&&s.ownerRequired&&
+   (admin||me.id===s.partner||me.role==='Distributor'&&teams.has(s.team))).map(s=>[s.id,s]))
+  const projects=new Map(db.d.projects.map(p=>[p.sale,p]))
+  const rows=deals.size?await sql`select sale,registered_at,profile->>'phone' phone,setup_at,confirmed_at,verified_at,visit
+   from applepai_ops.salon_owners where sale in (select jsonb_array_elements_text(${JSON.stringify([...deals.keys()])}::text::jsonb))`:[]
+  const items=rows.map(o=>({id:o.sale,registered:!!o.registered_at,phone:o.phone,verifiedAt:o.verified_at,
+   stage:phase(deals.get(o.sale),projects.get(o.sale),o)}))
+  return {items,owners:admin?[]:await referrals(sql,me.id)}
  }
  if(action==='briefIndex'){
   check(admin||me.role==='Developer',403)

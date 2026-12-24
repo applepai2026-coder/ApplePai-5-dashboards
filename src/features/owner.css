@@ -79,3 +79,8 @@
 .owAppBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .owAppBtns :is(a,button){display:flex;align-items:center;justify-content:center;text-align:center;gap:4px;padding:10px 5px;border-radius:14px;font-size:13px}
 @media print{.owAppBtns,.owApp~.owPanel button{display:none}.owApp{break-inside:avoid}}
+
+.owSecret{display:grid;gap:8px;min-width:0}
+.owSecret>div{position:relative}
+.owPanel .owSecret input{width:100%;padding-right:54px}
+.owPanel .owSecret button{position:absolute;inset:50% 4px auto auto;transform:translateY(-50%);width:44px;height:44px;padding:0;background:transparent}
