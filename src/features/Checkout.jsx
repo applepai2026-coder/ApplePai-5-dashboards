@@ -118,7 +118,7 @@ export default function Checkout(){
      {busy?<p role="status">Checking payment securely…</p>:!paid&&(retry?
       <button onClick={()=>run()}>Check status</button>:
       <button onClick={()=>run('order')}><LockKeyhole/>{data.test?'Test payment':'Pay'} · {moneyIN(data.amount)}<ArrowRight/></button>)}
-     {data&&<small>Payments are non-refundable except where required by law.</small>}
+     {data&&<small>Payments are non-refundable except where required by law. <a href="/terms" target="_blank" rel="noreferrer">Terms</a> · <a href="/privacy" target="_blank" rel="noreferrer">Privacy</a> · <a href="/refunds" target="_blank" rel="noreferrer">Refund policy</a></small>}
      {data?.ownerPlan&&!busy&&<a href="/owner?tab=purchase"><ArrowLeft/>Return to Purchase</a>}
     </footer>
    </article>

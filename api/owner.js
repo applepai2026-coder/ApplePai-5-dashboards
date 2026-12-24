@@ -106,11 +106,13 @@ export async function workspace(tx,b,user){
  where o.owner_id=${user.id} and o.email=${user.email} and d.body->>'status'='Approved'`
  check(r,403)
  const {deal,project}=r
+ if(deal.reviewOnly)check(['load','checkout','read'].includes(b.op),403)
  const paid=!!deal.paidAt&&!deal.paymentHold
  const simulation=ownerSimulator()&&deal.ownerRequired&&!!r.approved_at&&!paid&&!deal.captured&&!deal.paymentHold&&!r.invoice.paymentReview
  const testOnline=simulation&&['load','checkout'].includes(b.op)&&!!(await testKeys(tx))
  const dispatched=!!deal.outForSetupAt&&r.visit?.phase==='out'
  const handover=paid&&(dispatched||r.setup_at||(!deal.setupReadyAt&&!project?.setupSeal))?project?.handover:null
+ if(deal.reviewOnly&&b.op==='checkout')check(testOnline,409)
  if(b.op==='activation'){
   check(paid&&handover&&dispatched&&project.status==='Completed',403)
   const url=activation(project)
@@ -132,7 +134,7 @@ export async function workspace(tx,b,user){
  if(b.op==='load'){
   const receipts=await tx`select body->>'date' date,body->>'reference' reference,body->>'amount' amount,body->'test' test from applepai_ops.records where kind='receipts' and body->>'invoice'=${r.sale} and body->>'status'='Verified'`
   const [{rates}]=await tx`select rates from applepai_ops.owner_pricing where singleton`
-  return {profile:r.profile||{salon:r.lead.name,owner:r.lead.owner,phone:r.lead.phone,address:r.lead.area},email:r.email,ownerId:r.owner_id,
+  return {reviewOnly:deal.reviewOnly===true,profile:r.profile||{salon:r.lead.name,owner:r.lead.owner,phone:r.lead.phone,address:r.lead.area},email:r.email,ownerId:r.owner_id,
     target:purchasedAt?plusWorkdays(businessDate(new Date(purchasedAt))):null,upgrade:r.ui_request?.test===simulated?r.ui_request:null,
     testStage:simulated?attempt.stage:null,simulation:simulated||testOnline,testComplete:simulated,testReview:!!attempt?.review,rates,notifications:r.notifications,readAt:r.read_at,setupReadyAt:deal.setupReadyAt,planState:deal.planState,visit:r.visit,salon:r.lead.name,owner:r.lead.owner,id:r.sale,amount:r.invoice.amount,date:r.invoice.date,paid,paidAt:deal.paidAt,review:!!deal.paymentHold,captured:deal.captured,receipts,plan:r.plan,approved:r.approved_at,
     online:testOnline||enabled(),test:simulated||testOnline||!!r.invoice.testPayment||(!paid&&paymentMode()==='test'),requirements:answers(r.requirements),requested:r.requirements._build?.request,submitted:r.requirements._build?.submittedAt,imageLabels:r.images.map(i=>[i.category,i.caption].filter(Boolean).join(' · ')),images:imageUrls(r),status:project?.status||(deal.testPayment&&r.legacy_started?'In progress':undefined),dispatched,hasActivation:!!(handover&&project?.setupSeal),handover,until,free:!!until&&businessDate()<until,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,

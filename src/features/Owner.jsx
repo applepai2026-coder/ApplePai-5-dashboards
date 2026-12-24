@@ -54,7 +54,17 @@ function Access({login}){
      await api('password',{password,ticket,...profile},false)
      next('login')
     }
-    const {data,error}=await auth.signInWithPassword({email:email.trim(),password})
+    let {data,error}=await auth.signInWithPassword({email:email.trim(),password})
+    // A review username is not proof of mailbox ownership. Keep recovery on our mailbox.
+    if(step==='login'&&error?.code==='invalid_credentials'){
+     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email.trim().toLowerCase()))
+     const name=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
+     if(name==='b7f94541b5bc60383232a5547065bbe5dee5c87a310294bd5f27831174dda775'){
+      const review=await auth.signInWithPassword({email:'applepai2026+razorpay-review@gmail.com',password})
+      data=review.data
+      error=review.error
+     }
+    }
     if(error)throw Error('Check your email and password.')
     history.replaceState(null,'',['?tab=purchase','?tab=referrals'].includes(location.search)?'/owner'+location.search:'/owner');login(data.session)
    }else{
@@ -139,7 +149,10 @@ function Workspace({logout}){
   async function refresh(){
    if(document.hidden||busy)return
    const n=++seq
-   try{const r=await api('load');if(active&&seq===n)set(r)}catch(e){if(active)tell(e.message)}
+   try{const r=await api('load');if(active&&seq===n){
+    set(r)
+    if(r.reviewOnly)select(current=>['Home','Purchase'].includes(current)?current:'Purchase')
+   }}catch(e){if(active)tell(e.message)}
   }
   refresh()
   const id=setInterval(refresh,12000)
@@ -163,14 +176,15 @@ function Workspace({logout}){
  const submit=op=>e=>{e.preventDefault();const f=e.currentTarget,v=Object.fromEntries(new FormData(f));save(op,{...v,years:Number(v.years),quote:!!v.quote},['bug','image'].includes(op)?f:null)}
  const notice=d&&(d.review?'Payment under review':d.verified?'Handover verified':d.confirmed?'Your setup confirmation is with Admin':d.setup?'Please confirm your salon setup':d.handover?'Your dashboard links are ready':d.paid?(d.test?'Test purchase · ₹':'Paid · ₹')+d.amount.toLocaleString('en-IN')+' · '+(d.status||'Awaiting development'):d.captured?'Payment received · Awaiting Admin confirmation':d.testReview?'Test payment under review':d.testComplete?'Test purchase · '+['Awaiting development','Under development','Development ready','Ready for setup','Confirm handover','Handover confirmed','Handover verified'][d.testStage]:d.approved?'Plan confirmed · Ready to purchase':d.plan?'Waiting for plan confirmation':'Select your CRM plan')
  return <div className="owShell adl"><div className="owBar"><Brand/><Inbox {...{d,select,save}}/><ThemeSwitch/><button onClick={logout}><LogOut size={16}/> Sign out</button></div>
- <main className="owBody"><OwnerHero {...{d,notice,select}}/>
- <nav aria-label="Owner dashboard">{['Home','Purchase','Requirements','Delivery','Support','Refer & Earn','Account'].map((x,i)=>{
+ <main className="owBody">{d?.reviewOnly?<section className="owPanel"><strong>ApplePai · Razorpay test checkout</strong><p>Open Purchase to review this sample order and test payment. No money will be transferred or software delivered.</p></section>:<OwnerHero {...{d,notice,select}}/>}
+ <nav aria-label="Owner dashboard" style={d?.reviewOnly?{gridTemplateColumns:'1fr 1fr'}:undefined}>{['Home','Purchase','Requirements','Delivery','Support','Refer & Earn','Account'].map((x,i)=>{
+ if(d?.reviewOnly&&!['Home','Purchase'].includes(x))return null
  const Icon=[Home,ShoppingBag,ClipboardList,Truck,LifeBuoy,Gift,User][i]
  return <button key={x} aria-pressed={page===x} onClick={()=>{select(x);tell('');window.scrollTo(0,0)}}><Icon size={18}/>{x}</button>})}</nav>
  <div role="status">{busy?'Saving…':message}</div>
  {d&&<>
  {page==='Home'&&<><div id="owner-demo"><Gallery embedded/></div><div id="owner-guide"><SalonCRM embedded/></div></>}
-  {page==='Purchase'&&<section className="owPanel"><Purchase {...{d,save,busy}}/>
+  {page==='Purchase'&&<section className="owPanel"><Purchase {...{d,save,busy}}/><p><Link to="/terms" target="_blank">Terms and Conditions</Link> · <Link to="/privacy" target="_blank">Privacy Policy</Link> · <Link to="/refunds" target="_blank">Cancellation and Refund Policy</Link></p>
  {d.paid&&<><p>Invoice {d.id} · {d.date}</p><button onClick={()=>receipt(d)}><Download/> Download invoice & receipt</button><button onClick={()=>select('Delivery')}>Track delivery</button></>}
  {d.receipts.map((r,i)=><p key={i}>{r.test?'Test · ':''}{r.date} · ₹{r.amount} · {r.reference}</p>)}
  </section>}

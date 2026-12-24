@@ -450,8 +450,11 @@ export function PublicLayout() {
           <Link to="/#features">Features</Link>
           <Link to="/#how">How it works</Link>
           <Link to="/#faq">FAQs</Link>
-          <Link to="/privacy">Privacy</Link>
-          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy Policy</Link>
+          <Link to="/terms">Terms and Conditions</Link>
+          <Link to="/refunds">Cancellation and Refund Policy</Link>
+          <Link to="/products/salon-crm">Pricing</Link>
+          <a href="/owner?tab=purchase">Owner login</a>
         </div>
       </footer>
     </>

@@ -93,7 +93,7 @@ export function SalonCRM({embedded=false}) {
       <article><h3>Public booking</h3><p>Clients choose their preferred branch, service and time. The team sees the booking in its calendar.</p></article>
     </div>}
     <div className="quote"><h2>Salon CRM from <em>₹38,000</em></h2>
-      <p>Single branch ₹38,000 · 2–5 branches ₹60,000 · 6–10 branches ₹70,000. A domain is required and charged separately. Database fees apply for 6–10 branches. Paid designs are optional. The base price includes the Admin, Manager, Staff and Client web apps, four QR codes and on-site setup within three working days of full payment. We include one month of bug fixes from handover. Purchases are non-refundable.</p>
+      <p>Single branch ₹38,000 · 2–5 branches ₹60,000 · 6–10 branches ₹70,000. A domain is required and charged separately. Database fees apply for 6–10 branches. Paid designs are optional. The base price includes the Admin, Manager, Staff and Client web apps, four QR codes and on-site setup within three working days of full payment. We include one month of bug fixes from handover. See our cancellation and refund policy for exceptions.</p>
       <div className="buttons"><Button asChild><Link to="/#contact">Request a demo</Link></Button><Button asChild variant="outline"><Link to="/?topic=Pricing%20quote#contact">Request a quote</Link></Button></div>
     </div>
   </section>
@@ -155,28 +155,43 @@ function Contact() {
   ]
   return <section className="wrap inner">
     <div className="eyebrow">Contact us</div><h1>How can we <em>help?</em></h1>
-    <p>Choose a topic to contact our team.</p>
+    <p>Email <a href="mailto:applepai2026@gmail.com">applepai2026@gmail.com</a> or choose a topic below.</p>
     <div className="gridList">{channels.map(([Icon,name,text])=><article key={name}>
       <Icon/><h3>{name}</h3><p>{text}</p><More to={'/enquiry?topic='+encodeURIComponent(name)}>Start enquiry</More>
     </article>)}</div>
   </section>
 }
 
-function Notice({privacy}) {
-  const sections = privacy ? [
-    ['Enquiry details','Your contact details, salon information and preferred time are stored in Supabase for our team to respond to your enquiry.'],
-    ['Browser storage','ApplePai saves your light or dark theme preference in local storage. Clearing site data removes that preference. The demo uses a browser key for a monthly workspace in Supabase. Photos are uploaded to Cloudinary and accessible by link. Use fictional data only. Clearing browser data disconnects the workspace. We schedule removal of demo records and images after the following calendar month.'],
-    ['CRM demo','The demo is separate from ApplePai business accounts. Never enter real passwords or client information.']
-  ] : [
-    ['Using this preview','Explore the public pages and sample software using fictional information. Submitting an enquiry contacts our team and does not create a booking or contract.'],
-    ['Example content','The portfolio and recordings show ApplePai software using sample salons, customers and figures.'],
-    ['Pricing and delivery','The branch-based (₹38,000 for one, ₹60,000 for 2–5, ₹70,000 for 6–10) base covers four web apps and four QR codes. Add a required domain, database fees for 6–10 branches and any optional paid design. We deliver and set up the apps on site within three working days of full payment. Bug fixes are included for one month from handover. Purchases are non-refundable. The demo is free.']
-  ]
-  return <section className="wrap inner reading"><div className="eyebrow">ApplePai</div>
-    <h1>{privacy?'Privacy notice':'Terms of use'}</h1>
-    {sections.map(([heading,body])=><article key={heading}><h3>{heading}</h3><p>{body}</p></article>)}
-    <More to="/contact">Contact ApplePai</More>
-  </section>
+const policies = {
+ terms:['Terms and Conditions',[
+  ['Buying ApplePai Salon CRM','ApplePai provides digital salon management software through applepai.shop. Our free demo uses fictional data. An enquiry does not place an order. Register through your representative’s invitation, choose a plan and submit it for approval. Review the approved total in Purchase before continuing to Razorpay.'],
+  ['Price and renewals','Prices are in Indian rupees. The CRM costs ₹38,000 for one branch, ₹60,000 for 2–5 or ₹70,000 for 6–10. A domain term is required. Your order lists its price, any paid design and database charges. Domain renewal, future database fees and storage above 25 GB are separate. Contact us for renewal and extra storage pricing.'],
+  ['Payment and delivery','Test checkout simulates a payment. It does not transfer funds or create a paid order. For real purchases, delivery starts after verified full payment. We provide Admin, Manager, Staff and public website apps, four QR codes and on-site setup within three working days. No physical shipment is required. Provide accurate content and arrange access for setup.'],
+  ['Your responsibilities','Keep your login private. Only upload content you have permission to use. Do not access another salon’s records, disrupt the service or submit false payment evidence.'],
+  ['After handover','Bug fixes are included for one month from handover. Later fixes and additional work may cost extra. Ask for a quote before proceeding. See our cancellation and refund policy for purchase issues.']
+ ]],
+ privacy:['Privacy Policy',[
+  ['Information we collect','When you enquire or register, we collect contact details, salon name, location and account information. We also process plan selections, service menus, uploaded photos, support requests, payment references and delivery confirmations. Participants receiving commissions may provide payout details.'],
+  ['How we use it','We use this information to respond, verify access, process purchases, build and hand over your CRM, provide support and reconcile transactions. Assigned sales, development and administration staff receive information needed for their work.'],
+  ['Service providers','Vercel hosts the website. Supabase provides authentication and database services. Images are hosted on Cloudinary. Razorpay processes checkout and returns payment status and references. Enter payment credentials only within the payment provider’s checkout. WhatsApp links open an external service when you choose to share.'],
+  ['Storage and retention','Your browser stores sign-in data, theme preferences and a demo workspace identifier. Demo photos can be accessed by link. Use fictional data only. Demo cleanup is scheduled after the following calendar month. Business records are retained for service, support, accounting and legal needs.'],
+  ['Your choices','Contact us to request access, correction or deletion, or report a privacy concern. We may verify your identity and retain records needed for disputes or legal obligations. Never send passwords, OTPs or payment PINs.']
+ ]],
+ refunds:['Cancellation and Refund Policy',[
+  ['Before payment','You can stop before paying. Contact ApplePai to cancel or change an approved plan before checkout. A test transaction transfers no money and requires no refund.'],
+  ['After payment','We customise the software for each salon. Confirmed purchases are non-refundable for a change of mind, except where applicable law requires otherwise. Contact us promptly if you need to cancel. This policy does not limit your statutory rights.'],
+  ['Duplicate charges or delivery issues','If you were charged twice, debited without confirmation or did not receive the agreed product, contact us before paying again. Include your salon name, registered email, transaction reference, amount and date. Do not share card details or OTPs.'],
+  ['How we resolve a request','We check the order and payment record and communicate the outcome to you. Where a refund is due, we arrange it through the original payment method and provide the reference when available. Bank processing times vary.']
+ ]]
+}
+function Notice({kind}){
+ const [title,sections]=policies[kind]
+ return <section className="wrap inner reading">
+  <div className="eyebrow">ApplePai · Salon CRM</div><h1>{title}</h1>
+  <nav className="footLinks" aria-label="Policies">{Object.entries(policies).map(([key,[name]])=><Link key={key} aria-current={kind===key?'page':undefined} to={'/'+key}>{name}</Link>)}</nav>
+  {sections.map(([heading,body])=><article key={heading}><h3>{heading}</h3><p>{body}</p></article>)}
+  <article><h3>Contact ApplePai</h3><p><a href="mailto:applepai2026@gmail.com">applepai2026@gmail.com</a></p><More to="/contact">Contact support</More></article>
+ </section>
 }
 
 export function NotFound() {
@@ -193,6 +208,5 @@ export const pages = {
   '/gallery':['UI gallery',Gallery],
   '/contact':['Contact',Contact],
   '/enquiry':['Enquiry',Enquiry],
-  '/privacy':['Privacy notice',()=> <Notice privacy/>],
-  '/terms':['Terms of use',Notice]
+  ...Object.fromEntries(Object.entries(policies).map(([kind,[title]])=>['/'+kind,[title,()=> <Notice kind={kind}/>]]))
 }

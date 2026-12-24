@@ -35,6 +35,8 @@ export async function postTestPurchase(sql,row){
     where o.sale=${row.sale} and o.owner_id is not null and o.approved_at is not null and o.plan->>'total'=${String(row.amount)}`
   const {invoice:i,deal:d}=plan||{}
   check(d?.status==='Approved'&&d.ownerRequired&&d.planConfirmed&&d.approvedTotal===row.amount&&i.amount===row.amount,409)
+  // A merchant review receives the simulated receipt only. Never post it to the ledger.
+  if(d.reviewOnly===true)return false
   if(i.testPayment&&d.testPayment&&i.paidAt&&d.paidAt)return false
   check(!i.paidAt&&!d.paidAt&&!d.captured&&!d.paymentHold&&!i.paymentReview,409)
   check(!(await sql`select id from applepai_ops.records where kind='receipts' and
