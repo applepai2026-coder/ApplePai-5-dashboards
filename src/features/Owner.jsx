@@ -1,3 +1,4 @@
+import {Requirements} from './ProjectBrief'
 import {downloadReceipt} from './receipt'
 import ReferralPanel from './ReferralPanel'
 import {Shield,Briefcase,Users,Globe,Gift,Home,ShoppingBag,ClipboardList,Truck,LifeBuoy,User} from 'lucide-react'
@@ -166,12 +167,7 @@ function Workspace({logout}){
  {d.paid&&<><p>Invoice {d.id} · {d.date}</p><button onClick={()=>receipt(d)}><Download/> Download invoice & receipt</button><button onClick={()=>select('Delivery')}>Track delivery</button></>}
  {d.receipts.map((r,i)=><p key={i}>{r.test?'Test · ':''}{r.date} · ₹{r.amount} · {r.reference}</p>)}
  </section>}
- {page==='Requirements'&&<section className="owPanel"><h2>Build your salon website</h2><form onSubmit={submit('requirements')}>
- <label>Services and prices<textarea name="services" maxLength={10000} defaultValue={d.requirements.services} placeholder="Haircut · ₹500"/></label>
- <label>Website content and setup notes<textarea name="website" maxLength={10000} defaultValue={d.requirements.website} placeholder="About your salon, hours, branches and contact details"/></label>
- <button className="owPrimary" disabled={busy}>Send requirements</button></form>
- <form onSubmit={submit('image')}><label>Salon photos · up to 20, 2 MB each<input type="file" name="file" accept="image/jpeg,image/webp,image/png" required/></label>
- <button disabled={busy}>Upload photo</button></form><div className="owGrid">{d.images.map((src,i)=><img key={i} alt={'Salon photo '+(i+1)} src={src}/>)}</div></section>}
+ {page==='Requirements'&&<Requirements {...{d,save,busy,submit,message}}/>}
  {page==='Delivery'&&<><section className="owPanel"><Tracking d={d}/>
  {d.testStage===4&&<button className="owPrimary" disabled={busy} onClick={()=>confirm('Confirm this simulated handover?')&&save('testConfirm',{confirm:true})}>Confirm test handover</button>}
  {d.handover&&<><h2>Project setup form</h2><p>Domain expires {d.handover.expiry}{d.until&&' · Free support ends '+d.until}</p>

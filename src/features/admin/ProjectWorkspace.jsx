@@ -1,3 +1,4 @@
+import {BuildActions} from '../ProjectBrief'
 import {Delivery,Issues} from './Delivery'
 import {useEffect, useRef, useState} from 'react'
 import {useSearchParams} from 'react-router-dom'
@@ -44,6 +45,7 @@ function Identity({row:r,label}){
 }
 
 function Record({row:r,group,open,assign,openAssigned}){
+  const {remote,commit}=useAdmin()
   const p=r.project
   const label=group==='Development'&&r.testStage!=null?'Test · '+['Purchase received','In progress','Development ready','Ready for setup','Awaiting owner','Owner confirmed'][r.testStage]:group==='Delivered'?r.groups.Delivered.at(-1):r.groups[group][0]
   return <article className="axCard">
@@ -61,6 +63,12 @@ function Record({row:r,group,open,assign,openAssigned}){
     ]}/>
     <div className="axButtons">
       {group==='Sales'&&<SaleActions row={r} openAssigned={openAssigned}/>}
+      {group==='Development'&&p?.selfDevelopment&&canDevelop(r.sale)&&<>
+       {p.status==='New assignment'&&<button className="acPrimary" onClick={()=>commit('Development started',()=>{
+        p.status='In progress'
+        p.events.unshift({time:Date.now(),date:new Date(Date.now()+19800000).toISOString().slice(0,10),text:'Development started'})
+       })}>Start project</button>}
+       <BuildActions remote={remote} p={p}/></>}
       {group==='Development'&&r.testStage==null&&!p&&canDevelop(r.sale)&&<button className="acPrimary" onClick={()=>assign(r.sale)}>Assign development</button>}
       <button onClick={open}>{group==='Delivered'?'View handover':group==='Development'&&p?.status==='Submitted'?'Review submission':'Open project'} <ChevronRight/></button>
     </div>

@@ -1,0 +1,21 @@
+
+.prdStack,.prdStack form,.prdWindow .odCard,.prdPage{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
+.prdWindow.odDialog{width:min(94vw,780px);max-height:89dvh;overflow:auto}
+.prdTools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;width:100%;margin:10px 0}
+.prdTools a,.prdTools button,.prdPage button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:42px;min-height:42px;padding:10px;border:1px solid #8874d62b;border-radius:14px;background:#886fee14;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.prdTools a:last-of-type{background:#00b88d19;color:#009871}
+.prdTools button{flex:1}
+.prdStack fieldset,.prdWindow fieldset{display:grid;gap:14px;min-width:0;padding:16px;border-radius:18px;border:1px solid #8378cd42;margin:0}
+.prdStack legend,.prdWindow legend{padding:0 8px;font-size:16px;font-weight:700}
+.prdStack legend b,.prdWindow legend b{color:#8666ed}
+.prdStack label,.prdWindow label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.prdStack :is(input,select,textarea),.prdWindow textarea{min-width:0;width:100%;box-sizing:border-box;border:1px solid #8378cd40;padding:12px;border-radius:12px;background:#8d7cee0b;font:inherit;color:inherit;font-weight:400}
+.prdPairs,.prdMedia{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.prdPairs>div{display:grid;align-content:start;gap:6px;background:#9074ff13;padding:14px;border-radius:16px}
+.prdMedia{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+.prdMedia figure{margin:0}
+.prdMedia img{display:block;width:100%;height:120px;border-radius:14px;object-fit:cover}
+.prdStack pre{font:13px/1.65 monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#171637;color:#f4f0ff;padding:18px;border-radius:16px}
+.prdPage{box-sizing:border-box;width:min(900px,100%);margin:24px auto;padding:18px;overflow-wrap:anywhere;color:#221c44;background:#faf9ff;border-radius:22px}
+.prdStack .odRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.prdStack button:disabled{opacity:.55}

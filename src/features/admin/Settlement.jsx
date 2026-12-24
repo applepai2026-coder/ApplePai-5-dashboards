@@ -6,6 +6,7 @@ import {moneyIN,deliveryStep,steps} from '../ownerPricing'
 import {canDevelop} from '../business'
 import {useProjectEditor} from './Operations'
 import OwnerActions from '../OwnerActions'
+import {BuildActions} from '../ProjectBrief'
 import {Brief,Contact} from '../OwnerBrief'
 import {Segments} from '../ReferralPanel'
 
@@ -80,7 +81,7 @@ function Pay({line,name,after,test}){
 }
 
 function SaleCard({edit,s,o,p,lead,items,nameFor,stage,test,verified,channel}){
- const {db,remote,tell,form}=useAdmin()
+ const {db,remote,tell,form,commit}=useAdmin()
 
  const [busy,set]=useState(false)
  const seller=by(db.s.partners,s.partner)||by(db.a.users,s.partner)
@@ -121,7 +122,12 @@ function SaleCard({edit,s,o,p,lead,items,nameFor,stage,test,verified,channel}){
   </details>
   {running&&<div className="apSaleButtons">
    {!p&&canDevelop(s)&&<button onClick={()=>edit(null,s.id)}>Assign developer</button>}
-   {o?.owner_id&&<Brief remote={remote} sale={s.id} admin received={o.has_brief}/>}
+   {p?.selfDevelopment&&canDevelop(s)&&p.status==='New assignment'&&<button onClick={()=>commit('Development started',()=>{
+    p.status='In progress'
+    p.events.unshift({time:Date.now(),date:new Date(Date.now()+19800000).toISOString().slice(0,10),text:'Development started'})
+   })}>Start project</button>}
+   {p?.selfDevelopment&&<BuildActions remote={remote} p={p}/>}
+   {o?.owner_id&&!p?.selfDevelopment&&<Brief remote={remote} sale={s.id} admin received={o.has_brief}/>}
    {o?.owner_id&&p?.status==='Completed'&&!s.setupReadyAt&&!o.visit&&<button className="apReady" disabled={busy} onClick={ready}>Ready for setup</button>}
   </div>}
   {running&&s.ownerRequired&&<OwnerActions remote={remote} sale={s} number={o?.profile?.phone||lead?.phone}/>}

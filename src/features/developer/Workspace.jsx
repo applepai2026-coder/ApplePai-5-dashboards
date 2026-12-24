@@ -33,7 +33,7 @@ export function Progress({ p }) {
     </>
   )
 }
-import {Brief} from '../OwnerBrief'
+import {BuildActions} from '../ProjectBrief'
 export function ProjectCard({ remote, p, accept, shortcut, adminPhone }) {
   return (
     <article className="dvBox">
@@ -53,6 +53,7 @@ export function ProjectCard({ remote, p, accept, shortcut, adminPhone }) {
         <a className="dvBtn" href={adminPhone?'tel:+91'+adminPhone:'mailto:applepai2026@gmail.com?subject='+encodeURIComponent(p.id)}>Contact Admin</a>
       </div>
       <Progress p={p} />
+      <BuildActions p={p} remote={remote}/>
       <div className="dvLine dvRule">
         <b>{p.status === 'Cancelled' ? 'No fee' : money(p.fee)}</b>
         <small className="dvPriority" data-level={p.priority}>
@@ -64,7 +65,7 @@ export function ProjectCard({ remote, p, accept, shortcut, adminPhone }) {
           </button>
         ) : (
           p.workLock || (p.status==='Completed' && p.feeLock) ? <small>{p.workLock || p.feeLock}</small> : working(p) ? <>
-            {p.sale&&p.status==='In progress'&&remote?.owner&&!remote.practice&&!remote.readOnly&&<Brief remote={remote} sale={p.sale}/>}
+
             <Link className="dvBtn" to={path(p,shortcut||'Milestones')}>{shortcut|| (p.status==='Revision requested'?'Review feedback':'Milestones')}</Link>
             <Link className="dvPrimary" to={path(p,'Submission')}>Submit project</Link>
           </> : <Link className="dvBtn" to={path(p, shortcut|| (p.status==='Submitted'?'Submission':'Overview'))}>
@@ -503,6 +504,7 @@ export default function Workspace({ remote, p, tab, detail, commit, accept, file
           ))}
       </div>
       <section key={detail} className="dvPanel">
+        <BuildActions p={p} remote={remote}/>
         {p.status === 'New assignment' && (
           <button className="dvPrimary" disabled={!!p.workLock} onClick={() => accept(p)}>
             {p.workLock || 'Start project'}

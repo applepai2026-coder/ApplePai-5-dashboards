@@ -1,3 +1,5 @@
+import {answers,submission} from '../server/brief.js'
+import {mediaKinds} from '../src/features/briefFields.js'
 import {activation} from '../server/setup.js'
 import {assemble} from '../server/domain.js'
 import {readWorkspace,sync} from '../server/records.js'
@@ -128,7 +130,7 @@ export async function workspace(tx,b,user){
   return {profile:r.profile||{salon:r.lead.name,owner:r.lead.owner,phone:r.lead.phone,address:r.lead.area},email:r.email,ownerId:r.owner_id,
     target:purchasedAt?plusWorkdays(businessDate(new Date(purchasedAt))):null,upgrade:r.ui_request?.test===simulated?r.ui_request:null,
     testStage:simulated?attempt.stage:null,simulation:simulated||testOnline,testComplete:simulated,testReview:!!attempt?.review,rates,notifications:r.notifications,readAt:r.read_at,setupReadyAt:deal.setupReadyAt,planState:deal.planState,visit:r.visit,salon:r.lead.name,owner:r.lead.owner,id:r.sale,amount:r.invoice.amount,date:r.invoice.date,paid,paidAt:deal.paidAt,review:!!deal.paymentHold,captured:deal.captured,receipts,plan:r.plan,approved:r.approved_at,
-    online:testOnline||enabled(),test:simulated||testOnline||!!r.invoice.testPayment||(!paid&&paymentMode()==='test'),requirements:r.requirements,images:imageUrls(r),status:project?.status||(deal.testPayment&&r.legacy_started?'In progress':undefined),dispatched,hasActivation:!!(handover&&project?.setupSeal),handover,until,free:!!until&&businessDate()<until,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,
+    online:testOnline||enabled(),test:simulated||testOnline||!!r.invoice.testPayment||(!paid&&paymentMode()==='test'),requirements:answers(r.requirements),requested:r.requirements._build?.request,submitted:r.requirements._build?.submittedAt,imageLabels:r.images.map(i=>[i.category,i.caption].filter(Boolean).join(' · ')),images:imageUrls(r),status:project?.status||(deal.testPayment&&r.legacy_started?'In progress':undefined),dispatched,hasActivation:!!(handover&&project?.setupSeal),handover,until,free:!!until&&businessDate()<until,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,
     tickets:simulated?attempt.reports:r.tickets.map(t=>{const bug=project?.bugs?.find(x=>x.id===t.bug);return {...t,status:bug?.closedAt?'Resolved':bug?.fixedAt?'Under review':bug?'Assigned':t.paid?'Quote requested':'Reported'}})}
  }
  if(b.op==='profile'){
@@ -171,16 +173,29 @@ export async function workspace(tx,b,user){
   check(row,409)
   return row
  }else if(b.op==='requirements'){
-  const content={services:clean(b.services,10000),website:clean(b.website,10000)}
+  const content=submission(b,clean)
+  const config=r.requirements._build||{}
+  check((config.submittedAt||'')===(b.previous||''),409)
+  content._build={...config,submittedAt:new Date().toISOString()}
+  if(project&&paid){
+   await developmentNotice(tx,project,'Salon requirements submitted · Open PRD')
+   const admins=await tx`select id from applepai_ops.records where kind='users' and body->>'role'='Admin' and body->>'status'='Active'`
+   for(const {id:recipient} of admins){
+    const id=randomUUID()
+    await tx`insert into applepai_ops.records(kind,id,body,position) values('alerts',${id},${tx.json({id,recipient,date:businessDate(),at:content._build.submittedAt,sale:r.sale,page:'Notifications',text:r.lead.name+' · Requirements received'})},-1)`
+   }
+  }
   await tx`update applepai_ops.salon_owners set activity_at=now(),requirements=${tx.json(content)} where sale=${r.sale}`
  }else if(b.op==='image'){
+  check(mediaKinds.includes(b.category))
+  const caption=clean(b.caption||'',120)
   check(r.images.length<20&&typeof b.file==='string'&&b.file.length<2800000&&/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(b.file))
   const config=new URL(process.env.CLOUDINARY_URL)
   cloud.config({cloud_name:config.hostname,api_key:decodeURIComponent(config.username),api_secret:decodeURIComponent(config.password),secure:true})
   const asset=await cloud.uploader.upload(b.file,{asset_folder:'applepai/business/owners/'+user.id,type:'authenticated',resource_type:'image',allowed_formats:['png','jpg','jpeg','webp'],public_id:randomUUID(),overwrite:false})
   const url=asset.secure_url.replace(/\/s--[\w-]+--\//,'/')
   imageUrls({images:[{url}]})
-  await tx`update applepai_ops.salon_owners set activity_at=now(),images=${tx.json([...r.images,{url}])} where sale=${r.sale}`
+  await tx`update applepai_ops.salon_owners set activity_at=now(),images=${tx.json([...r.images,{url,category:b.category,caption}])} where sale=${r.sale}`
  }else if(b.op==='handover'){
   check(b.confirm===true&&paid&&dispatched&&handover?.links?.length===4&&project.status==='Completed'&&r.approved_at&&!r.confirmed_at&&!deal.handoverVerified,409)
   const rows=await readWorkspace(tx)

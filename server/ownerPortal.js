@@ -1,3 +1,5 @@
+import {answers,domains,makeBrief} from './brief.js'
+import {activeBuild,roles} from '../src/features/briefFields.js'
 import {setupDetails,protectSetup} from './setup.js'
 import {businessAsset} from './businessAsset.js'
 import {bank,referrals} from './referrals.js'
@@ -98,7 +100,7 @@ export async function sellerPortal(sql,me,body,db,rows,log){
   }
   const owners=await sql`select o.sale,email,registered_at,plan,approved_at,setup_at,confirmed_at,verified_at,visit,activity_at,
    o.profile,o.owner_id,o.ui_request,
-   (jsonb_array_length(o.images)>0 or exists(select 1 from jsonb_each_text(o.requirements) x where trim(x.value)<>'')) as has_brief,t.paid_at test_at,t.stage,t.reports,
+   (jsonb_array_length(o.images)>0 or exists(select 1 from jsonb_each_text(o.requirements-'_build') x where trim(x.value)<>'')) as has_brief,t.paid_at test_at,t.stage,t.reports,
    exists(select 1 from jsonb_array_elements(tickets) t where t->>'bug' is null) as needs_quote
    from applepai_ops.salon_owners o left join applepai_ops.owner_test_checkout t on t.sale=o.sale and not t.review
     and t.amount::text=o.plan->>'total' and t.paid_at is not null
@@ -106,18 +108,55 @@ export async function sellerPortal(sql,me,body,db,rows,log){
    order by coalesce(activity_at,registered_at) desc nulls last`
   return {owners,rates}
  }
+ if(action==='briefIndex'){
+  check(admin||me.role==='Developer',403)
+  const paid=new Set(db.s.deals.filter(s=>s.paidAt&&!s.paymentHold&&s.status==='Approved').map(s=>s.id))
+  const ids=db.d.projects.filter(p=>activeBuild(p)&&paid.has(p.sale)&&(admin||p.developer===me.id)).map(p=>p.sale)
+  if(!ids.length)return {items:[]}
+  const items=await sql`select sale,profile->>'phone' phone,requirements->'_build'->>'submittedAt' submitted,
+    requirements->'_build'->>'request' request from applepai_ops.salon_owners where owner_id is not null and sale in (select jsonb_array_elements_text(${JSON.stringify(ids)}::text::jsonb))`
+  for(const item of items)if(!item.phone)item.phone=db.s.leads.find(l=>l.id===db.s.deals.find(s=>s.id===item.sale)?.lead)?.phone
+  return {items}
+ }
  const deal=db.s.deals.find(d=>d.id===body.id)
  const project=db.d.projects.find(p=>p.sale===body.id)
- const developer=me.role==='Developer'&&project?.developer===me.id&&project.status==='In progress'&&!!deal?.paidAt&&!deal.paymentHold
- check(deal?.status==='Approved'&&(admin||(['Partner','Distributor'].includes(me.role)&&deal.partner===me.id)||(developer&&['brief','request'].includes(action))),403)
+ const developer=me.role==='Developer'&&project?.developer===me.id&&activeBuild(project)&&!!deal?.paidAt&&!deal.paymentHold
+ check(deal?.status==='Approved'&&(admin||(['Partner','Distributor'].includes(me.role)&&deal.partner===me.id)||(developer&&['brief','request','prd','configure'].includes(action))),403)
  const [r]=await sql`select * from applepai_ops.salon_owners where sale=${body.id} for update`
  if(!r)return {legacy:true}
  check(r.seller===deal.partner,409)
+ if(action==='prd'||action==='configure'){
+  const config=r.requirements._build
+  check((admin||developer)&&activeBuild(project)&&deal.paidAt&&!deal.paymentHold&&r.owner_id&&config?.submittedAt,403)
+  if(action==='configure'){
+   check(config.submittedAt===body.submittedAt&&config.updatedAt===body.updatedAt,409)
+   const hosts=domains(body.hosts),icons={...config.icons}
+   for(const role of roles){
+    const id=body.icons?.[role]
+    if(id){
+     check(typeof id==='string')
+     const [asset]=await sql`select m.url from applepai_ops.media m join applepai_ops.identities i on i.user_id=m.owner_id
+      where i.member_id=${me.id} and m.folder='projects' and m.id::text=${id}`
+     check(asset&&businessAsset(asset.url,new URL(process.env.CLOUDINARY_URL).hostname)?.format==='png',403)
+     icons[role]={url:asset.url}
+    }
+    check(icons[role])
+   }
+   r.requirements._build={...config,icons,hosts,updatedAt:new Date().toISOString()}
+   await sql`update applepai_ops.salon_owners set requirements=${sql.json(r.requirements)} where sale=${r.sale}`
+   await log('Updated app domains and icons · '+project.id)
+  }
+  return makeBrief(r,project,images=>imageUrls({images}))
+ }
  if(action==='brief'||action==='request'||action==='message'){
   check((admin||developer)&&r.owner_id,403)
   const lead=db.s.leads.find(l=>l.id===deal.lead)
-  if(action==='brief')return {phone:r.profile?.phone||lead?.phone,requirements:r.requirements,images:imageUrls(r)}
+  if(action==='brief')return {phone:r.profile?.phone||lead?.phone,requirements:answers(r.requirements),images:imageUrls(r)}
   check(typeof body.text==='string'&&body.text.trim()&&body.text.length<=2000)
+  if(action==='request'){
+   r.requirements._build={...r.requirements._build,request:body.text.trim()}
+   await sql`update applepai_ops.salon_owners set requirements=${sql.json(r.requirements)} where sale=${r.sale}`
+  }
   await notifyOwner(sql,r.sale,body.text.trim(),action==='request'?'Requirements':'Home')
   await log('Owner message · '+r.sale)
   return {saved:true}
@@ -125,7 +164,7 @@ export async function sellerPortal(sql,me,body,db,rows,log){
  if(action==='preview'){
   check(admin&&r.owner_id,403)
   await log('Viewed owner workspace · '+r.sale)
-  return {preview:true,notifications:r.notifications,visit:r.visit,plan:r.plan,requirements:r.requirements,images:imageUrls(r),tickets:r.tickets,handover:project?.handover}
+  return {preview:true,notifications:r.notifications,visit:r.visit,plan:r.plan,requirements:answers(r.requirements),images:imageUrls(r),tickets:r.tickets,handover:project?.handover}
  }
  if(['ready','schedule','dispatch'].includes(action)){
   check(r.owner_id&&r.approved_at&&project?.status==='Completed'&&deal.paidAt&&!deal.paymentHold&&!r.setup_at&&!r.verified_at&&!deal.outForSetupAt,409)
@@ -174,7 +213,7 @@ export async function sellerPortal(sql,me,body,db,rows,log){
   return {link:r.nonce}
  }
  if(action==='info')return {requestKey:deal.requestKey,phone:r.profile?.phone||db.s.leads.find(l=>l.id===deal.lead)?.phone,visit:r.visit,registered:!!r.owner_id,approved:r.approved_at,setup:r.setup_at,confirmed:r.confirmed_at,verified:r.verified_at,delivered:!!project?.handover,
-  ...(admin?{plan:r.plan,email:r.email,requirements:r.requirements,images:imageUrls(r),tickets:r.tickets}: {})}
+  ...(admin?{plan:r.plan,email:r.email,requirements:answers(r.requirements),images:imageUrls(r),tickets:r.tickets}: {})}
  if(action==='forward'){
   check(admin&&project?.handover&&deal.paidAt&&!deal.paymentHold,403)
   const t=r.tickets.find(t=>t.id===body.ticket)

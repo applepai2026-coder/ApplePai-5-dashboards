@@ -1,3 +1,4 @@
+import {BuildActions} from '../ProjectBrief'
 import {mobile} from '../mobile'
 import ProjectWorkspace from './ProjectWorkspace'
 import {plusWorkdays} from '../projectRules'
@@ -602,7 +603,8 @@ export function Projects(){
           {canDevelop(by(s.deals,p.sale))&&p.selfDevelopment&&p.status==='New assignment'&&<button className="acPrimary" onClick={()=>commit('Development started',()=>{
             p.status='In progress'
             logProject(p,'Development started')
-          })}>Start development</button>}
+          })}>Start project</button>}
+          {p.selfDevelopment&&<BuildActions p={p} remote={remote}/>}
           {canDevelop(by(s.deals,p.sale))&&p.selfDevelopment&&['In progress','Revision requested'].includes(p.status)&&
               <button onClick={()=>form('Submit my development', [['live','Live URL','url'],['notes','Completion notes','textarea'],['admin','Admin URL','url'],['manager','Manager URL','url'],['staff','Staff URL','url'],['client','Public site URL','url'],['expiry','Domain expiry','date'],['activation','One-time setup URL on Admin domain','url']],v=>commit('Self development submitted',()=>{
                 check(v.live.startsWith('https://'),'Use a secure project URL.')
